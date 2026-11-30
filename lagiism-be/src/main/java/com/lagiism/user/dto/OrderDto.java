@@ -17,6 +17,8 @@ public record OrderDto(
         String shippingAddress,
         String shippingCity,
         String note,
+        String shippingCode,
+        String trackingUrl,
         List<OrderItemDto> items,
         Instant createdAt
 ) {}

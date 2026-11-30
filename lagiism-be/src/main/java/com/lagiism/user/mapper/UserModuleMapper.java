@@ -53,6 +53,8 @@ public class UserModuleMapper {
                 order.getShippingAddress(),
                 order.getShippingCity(),
                 order.getNote(),
+                order.getShippingCode(),
+                order.getTrackingUrl(),
                 itemDtos,
                 order.getCreatedAt()
         );

@@ -4,6 +4,7 @@ import com.lagiism.shared.ApiResponse;
 import com.lagiism.user.dto.AdminCreateOrderRequest;
 import com.lagiism.user.dto.OrderDto;
 import com.lagiism.user.dto.UpdateOrderStatusRequest;
+import com.lagiism.user.dto.UpdateOrderTrackingRequest;
 import com.lagiism.user.service.UserProfileService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -41,5 +42,13 @@ public class AdminOrderController {
                                               Authentication authentication) {
         return ApiResponse.ok("Order status updated",
                 userProfileService.updateOrderStatus(id, request, authentication.getName()));
+    }
+
+    @PutMapping("/{id}/tracking")
+    public ApiResponse<OrderDto> updateTracking(@PathVariable Long id,
+                                                @RequestBody UpdateOrderTrackingRequest request,
+                                                Authentication authentication) {
+        return ApiResponse.ok("Shipping tracking updated",
+                userProfileService.updateOrderTracking(id, request, authentication.getName()));
     }
 }

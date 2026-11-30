@@ -137,6 +137,10 @@ public class UserProfileService {
                 request.items()
         );
 
+        if (targetUser != null) {
+            syncUserDefaultsIfEmpty(targetUser, saved);
+        }
+
         auditLogService.record(actorEmail, "ADMIN_ORDER_CREATED", "ORDER", saved.getOrderCode(),
                 "Created " + source + " order for " + saved.getRecipientName());
         return mapper.toOrderDto(saved);
@@ -150,6 +154,27 @@ public class UserProfileService {
         Order saved = orderRepository.save(order);
         auditLogService.record(actorEmail, "ORDER_STATUS_UPDATED", "ORDER", saved.getOrderCode(),
                 "Status updated to " + saved.getStatus());
+        return mapper.toOrderDto(saved);
+    }
+
+    @Transactional
+    public OrderDto updateOrderTracking(Long orderId, UpdateOrderTrackingRequest request, String actorEmail) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + orderId));
+        String code = request.shippingCode() != null && !request.shippingCode().isBlank()
+                ? request.shippingCode().trim()
+                : null;
+        String url = request.trackingUrl() != null && !request.trackingUrl().isBlank()
+                ? request.trackingUrl().trim()
+                : null;
+        if (url != null && !url.startsWith("http://") && !url.startsWith("https://")) {
+            throw new BadRequestException("Tracking link must start with http:// or https://");
+        }
+        order.setShippingCode(code);
+        order.setTrackingUrl(url);
+        Order saved = orderRepository.save(order);
+        auditLogService.record(actorEmail, "ORDER_TRACKING_UPDATED", "ORDER", saved.getOrderCode(),
+                "Tracking code: " + (code != null ? code : "cleared"));
         return mapper.toOrderDto(saved);
     }
 
@@ -212,10 +237,10 @@ public class UserProfileService {
 
     private String normalizePayment(String paymentMethod) {
         if (paymentMethod == null || paymentMethod.isBlank()) {
-            return "COD";
+            return "BANK";
         }
         String upper = paymentMethod.trim().toUpperCase();
-        return (upper.equals("BANK") || upper.equals("COD")) ? upper : "COD";
+        return (upper.equals("BANK") || upper.equals("PAYOS") || upper.equals("COD")) ? upper : "BANK";
     }
 
     private String normalizeStatus(String status) {

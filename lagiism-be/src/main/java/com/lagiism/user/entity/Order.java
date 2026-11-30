@@ -38,7 +38,7 @@ public class Order {
 
     @Column(name = "payment_method", nullable = false, length = 32)
     @Builder.Default
-    private String paymentMethod = "COD";
+    private String paymentMethod = "BANK";
 
     @Column(name = "total_vnd", nullable = false)
     private long totalVnd;
@@ -57,6 +57,12 @@ public class Order {
 
     @Column(columnDefinition = "TEXT")
     private String note;
+
+    @Column(name = "shipping_code", length = 120)
+    private String shippingCode;
+
+    @Column(name = "tracking_url", columnDefinition = "TEXT")
+    private String trackingUrl;
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     @Builder.Default
