@@ -22,14 +22,31 @@ import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 @Component
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    private static final Set<String> PUBLIC_AUTH_PATHS = Set.of(
+            "/api/auth/login",
+            "/api/auth/register",
+            "/api/auth/google",
+            "/api/auth/refresh",
+            "/api/auth/csrf",
+            "/api/auth/forgot-password",
+            "/api/auth/reset-password"
+    );
+
     private final JwtService jwtService;
     private final TokenBlacklistService tokenBlacklistService;
     private final ObjectMapper objectMapper;
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        return PUBLIC_AUTH_PATHS.contains(path) || path.startsWith("/api/public/");
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
