@@ -1,0 +1,153 @@
+# LAGIISM
+
+Full-stack e-commerce storefront and Admin Portal for **LAGIISM** (monorepo containing the Spring Boot backend in `lagiism-be/` and React + Vite frontend in `lagiism-fe/`).
+
+---
+
+## Tech Stack
+
+- **Frontend (`lagiism-fe/`):** React 19, TypeScript, Vite, Tailwind CSS v4, Zustand, Axios, GSAP, Lucide Icons
+- **Backend (`lagiism-be/`):** Java 21, Spring Boot 4.1, Maven, Spring Security (JWT + Redis blacklist + Hybrid CSRF), Spring Data JPA, Flyway, Spring Mail + Thymeleaf, SpringDoc OpenAPI
+- **Data & Infrastructure:** PostgreSQL 16, Redis 7, Cloudinary CDN, Docker Compose, Cloudflare Workers Static Assets (`wrangler.toml` + `worker.js`), GitHub Actions
+
+---
+
+## Monorepo Layout
+
+```text
+lagiism/
+├── lagiism-be/                   # Spring Boot 4.1 backend (Java 21)
+│   └── src/main/
+│       ├── java/com/lagiism/
+│       │   ├── account/          # Admin/Staff account CRUD & audit logs
+│       │   ├── analytics/        # Public visit tracking & admin visitor summary
+│       │   ├── auth/             # JWT, Redis blacklist, OTP recovery, Google OAuth, CSRF
+│       │   ├── catalog/          # Products & categories CRUD
+│       │   ├── cloudinary/       # Dynamic AES-256-GCM Cloudinary config & safe image upload
+│       │   ├── cms/              # Public homepage aggregate & Admin CMS
+│       │   ├── database/         # Admin DB status, pg_dump export, preview & restore
+│       │   ├── email/            # Dynamic AES-256-GCM SMTP config & OTP emails
+│       │   ├── platform/         # Order sales channel / platform CRUD
+│       │   ├── shared/           # ApiResponse<T>, GlobalExceptionHandler, OpenAPI, health
+│       │   └── user/             # Customer profile, storefront checkout, admin order & tracking
+│       └── resources/db/migration/  # Flyway SQL migrations (V1–V11)
+├── lagiism-fe/                   # React 19 + Vite storefront & Admin Portal
+│   └── src/
+│       ├── components/           # Shared storefront UI (Header, Footer, ProductCard, BagDrawer, etc.)
+│       ├── features/
+│       │   ├── home/             # Public landing page sections
+│       │   ├── profile/          # Dedicated customer /profile page (Profile/Password + Order History)
+│       │   └── admin/            # Admin Portal (/admin/*, /admin/login)
+│       ├── lib/                  # Axios client (withCredentials, JWT & CSRF interceptors)
+│       ├── services/             # Typed API service adapters
+│       ├── stores/               # Zustand stores (auth, ui)
+│       └── utils/                # Store formatting, order status & platform brand colors
+├── docker-compose.yml            # Local full-stack dev (Postgres 16, Redis 7, Backend)
+├── docker-compose.prod.yml       # Production VPS stack (memory-constrained)
+├── wrangler.toml / worker.js     # Cloudflare Workers Static Assets + /api/* edge proxy
+├── .env.example                  # Environment variable template
+└── RULES.md / AGENTS.md          # Architecture contract & agent rules
+```
+
+---
+
+## Key Features
+
+### Public Storefront
+- **Editorial Homepage & Catalog:** Hero banner, Lookbook / Origin Story sections, Shop All grid with front/back hover image cross-fade, and 2D Product Detail view with vertical snap gallery and hover preview strip.
+- **Customer Accounts & Profile (`/profile`):** Email/password registration & login, Google OAuth, OTP password recovery, dedicated profile & password management, and order history with shipping codes and clickable tracking links.
+- **Guest & Member Checkout:** Cart drawer (`BagDrawer`) supporting member and guest orders.
+- **Visitor Tracking:** Lightweight public visit telemetry (`POST /api/public/analytics/visit`).
+
+### Admin Portal (`/admin`)
+- **Overview (`/admin/overview`):** Realized revenue (`DELIVERED` only) vs. `ON HOLD` (`PENDING`, `CONFIRMED`, `SHIPPING`) KPIs, site visitor counter, `WEEK` / `MONTH` / `YEAR` / `ALL` range filters, and stacked channel timelines (`ORDERS` / `REVENUE` toggle).
+- **Orders & Platforms (`/admin/orders`, `/admin/orders/platforms`):**
+  - Searchable orders list with custom colored status & platform channel filter dropdowns, color-coded status badges, and one-click colored next-status buttons (`PENDING → CONFIRMED → SHIPPING → DELIVERED`).
+  - Order Detail modal with shipping code & tracking URL editor, status progression rules, and cancel confirmation.
+  - Manual order creation for registered users (auto-syncing missing profile defaults) or social/guest orders (defaulting to `BANK` payment).
+  - Full CRUD for sales channels/platforms (`WEBSITE` and `INSTAGRAM` seeded as locked defaults) with brand logo color themes.
+- **Catalog (`/admin/catalog/products`, `/admin/catalog/categories`):** Product CRUD with Front & Back image uploaders and `SWAP FRONT ⇄ BACK`, plus category management.
+- **CMS (`/admin/cms`):** Hero, sections, reviews, and site settings with an interactive HTML5 canvas image cropper (`ImageCropModal`) and live Hero / Origin Story previews.
+- **Integrations (`/admin/integrations/smtp`, `/admin/integrations/cloudinary`):** Dynamic SMTP and Cloudinary credentials stored encrypted in PostgreSQL using AES-256-GCM.
+- **Users & Database (`/admin/users`, `/admin/database`):** Account management, audit logs, and PostgreSQL status, `pg_dump` export, preview, and restore.
+
+---
+
+## Local Development
+
+### Prerequisites
+- Docker & Docker Compose
+- Node.js 20+ and npm
+
+### 1. Configure Environment Variables
+Copy `.env.example` to `.env` and fill in your local values (never commit `.env`):
+
+```bash
+cp .env.example .env
+```
+
+Key variables in `.env.example`:
+- **Database:** `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`
+- **Redis:** `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`
+- **Auth & Security:** `JWT_SECRET`, `JWT_ACCESS_EXPIRATION_MS`, `JWT_REFRESH_EXPIRATION_MS`, `ENCRYPTION_KEY`, `CORS_ALLOWED_ORIGINS`, `GOOGLE_CLIENT_ID`, `VITE_GOOGLE_CLIENT_ID`
+- **Admin Bootstrap:** `ADMIN_EMAIL`, `ADMIN_PASSWORD` (seeded on startup only if no admin exists)
+- **Media (optional env fallback; can also be configured in Admin UI):** `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
+- **Frontend:** `VITE_API_BASE_URL` (defaults to `http://localhost:8080/api` in dev)
+
+### 2. Start Backend, PostgreSQL & Redis
+
+```bash
+docker compose up -d --build
+```
+
+Flyway automatically applies migrations `V1`–`V11` on startup. Swagger UI is available at `http://localhost:8080/swagger-ui.html` (dev profile).
+
+### 3. Run Frontend Dev Server
+
+```bash
+npm --prefix lagiism-fe install
+npm run dev:fe
+```
+
+### Root npm Scripts
+
+```bash
+npm run dev:fe      # Start Vite dev server (lagiism-fe)
+npm run lint:fe     # Run TypeScript check (tsc --noEmit)
+npm run build:fe    # Production Vite build (lagiism-fe/dist)
+npm run preview:fe  # Preview production build
+```
+
+---
+
+## API Overview
+
+All REST endpoints return the unified `ApiResponse<T>` envelope (`{ success, message, data, timestamp }`).
+
+| Area | Endpoints |
+| :--- | :--- |
+| **Auth** | `GET /api/auth/csrf`, `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/google`, `POST /api/auth/refresh`, `GET /api/auth/me`, `POST /api/auth/logout`, `POST /api/auth/change-password`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` |
+| **Public** | `GET /api/public/health`, `GET /api/public/homepage`, `GET /api/public/catalog/products`, `GET /api/public/catalog/categories`, `POST /api/public/orders`, `POST /api/public/analytics/visit` |
+| **User** | `GET/PUT /api/user/profile`, `GET/POST /api/user/orders` |
+| **Admin** | `/api/admin/cms/*`, `/api/admin/catalog/products`, `/api/admin/catalog/categories`, `/api/admin/accounts`, `/api/admin/orders` (+ `/{id}/tracking`), `/api/admin/platforms`, `/api/admin/audit-logs`, `/api/admin/analytics/visits`, `/api/admin/smtp`, `/api/admin/cloudinary`, `/api/admin/media/upload`, `/api/admin/database/*` |
+
+---
+
+## Database Migrations (Flyway)
+
+Migrations live in `lagiism-be/src/main/resources/db/migration/` (`V1` through `V11`):
+- `V1`–`V2`: Initial schema & seed data
+- `V3`–`V4`: User auth, Google OAuth, role refactoring
+- `V5`–`V6`: User profiles, member & guest/admin orders
+- `V7`: Site visit analytics (`site_visits`)
+- `V8`: Updated homepage hero banner asset
+- `V9`: Encrypted dynamic Cloudinary configuration (`cloudinary_configs`)
+- `V10`: Order shipping code & tracking URL columns
+- `V11`: Order platforms table (`order_platforms`, seeding `WEBSITE` & `INSTAGRAM`)
+
+---
+
+## Deployment
+
+- **Frontend:** Deployed to Cloudflare Workers Static Assets using root `wrangler.toml` and `worker.js` (proxies `/api/*` and `/actuator/*` to the backend origin).
+- **Backend:** Built and deployed via Docker Compose (`docker-compose.prod.yml`) and `.github/workflows/deploy-backend.yml` with `/actuator/health` verification and automatic `:previous` rollback.

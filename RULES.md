@@ -215,6 +215,11 @@ lagiism/
 - Split work into focused, atomic commits scoped to one logical concern (e.g., `chore(infra): ...`, `feat(be-auth): ...`, `feat(be-cms): ...`, `feat(be-catalog): ...`, `feat(fe-admin): ...`, `test(be): ...`).
 - Each commit should leave the repository in a coherent, reviewable state.
 
+### README Maintenance on Every Commit (MANDATORY)
+- Whenever the user asks to **commit**, you MUST activate the `commit-with-readme-maintenance` skill before running `git commit`.
+- Audit `README.md` against the actual `git status` / `git diff`, update it only where needed without inventing undocumented features, and include it in the commit when modified.
+- Never `push`, `amend`, `squash`, or `force-push` without explicit user permission.
+
 ### Verification Checklist
 Before finishing any change:
 1. **Secrets Hygiene:** Verify no `.env`, API keys, SMTP secrets, or passwords are committed.
