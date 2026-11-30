@@ -64,11 +64,28 @@ export const axiosInstance = axios.create({
 });
 
 const MUTATING_METHODS = new Set(['post', 'put', 'patch', 'delete']);
+const PUBLIC_AUTH_PATHS = new Set([
+  '/auth/login',
+  '/auth/register',
+  '/auth/google',
+  '/auth/refresh',
+  '/auth/csrf',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+]);
+
+function isPublicAuthRequest(url?: string): boolean {
+  if (!url) return false;
+  const path = url.split('?')[0];
+  return PUBLIC_AUTH_PATHS.has(path) || path.startsWith('/public/');
+}
 
 axiosInstance.interceptors.request.use((config) => {
-  const accessToken = getAccessToken();
-  if (accessToken) {
-    config.headers.set('Authorization', `Bearer ${accessToken}`);
+  if (!isPublicAuthRequest(config.url)) {
+    const accessToken = getAccessToken();
+    if (accessToken) {
+      config.headers.set('Authorization', `Bearer ${accessToken}`);
+    }
   }
 
   const method = (config.method || 'get').toLowerCase();

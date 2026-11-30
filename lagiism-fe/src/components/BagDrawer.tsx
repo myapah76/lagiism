@@ -28,7 +28,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<'COD' | 'BANK'>('COD');
+  const [paymentMethod, setPaymentMethod] = useState<'BANK' | 'COD'>('BANK');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [confirmedOrderCode, setConfirmedOrderCode] = useState<string | null>(
@@ -246,25 +246,25 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                 <div className="grid grid-cols-2 border border-black">
                   <button
                     type="button"
-                    onClick={() => setPaymentMethod('COD')}
-                    className={`py-2.5 font-mono text-[10px] font-bold uppercase cursor-pointer ${
-                      paymentMethod === 'COD'
-                        ? 'bg-black text-white'
-                        : 'bg-white text-black'
-                    }`}
-                  >
-                    CASH ON DELIVERY
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => setPaymentMethod('BANK')}
-                    className={`py-2.5 font-mono text-[10px] font-bold uppercase border-l border-black cursor-pointer ${
+                    className={`py-2.5 font-mono text-[10px] font-bold uppercase cursor-pointer ${
                       paymentMethod === 'BANK'
                         ? 'bg-black text-white'
                         : 'bg-white text-black'
                     }`}
                   >
                     BANK TRANSFER
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod('COD')}
+                    className={`py-2.5 font-mono text-[10px] font-bold uppercase border-l border-black cursor-pointer ${
+                      paymentMethod === 'COD'
+                        ? 'bg-black text-white'
+                        : 'bg-white text-black'
+                    }`}
+                  >
+                    CASH ON DELIVERY
                   </button>
                 </div>
               </div>

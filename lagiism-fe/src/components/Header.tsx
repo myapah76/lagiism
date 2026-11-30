@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { LogOut, Menu, Search, User as UserIcon, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ChevronDown, LogOut, Menu, Package, Search, User as UserIcon, X } from 'lucide-react';
 import { BRAND_INFO, PRODUCTS } from '../data/catalog';
 import { useAuthStore } from '../stores/auth.store';
 import { useUiStore } from '../stores/ui.store';
@@ -29,8 +29,37 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement | null>(null);
   const { user, logout } = useAuthStore();
-  const { openAuthModal, openAccountModal } = useUiStore();
+  const { openAuthModal } = useUiStore();
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setProfileMenuOpen(false);
+    };
+    const onPointerDown = (e: MouseEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('mousedown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('mousedown', onPointerDown);
+    };
+  }, [profileMenuOpen]);
+
+  const handleProfileSignOut = async () => {
+    setProfileMenuOpen(false);
+    setMobileMenuOpen(false);
+    await logout();
+    if (activeView === 'PROFILE') {
+      onNavigate('HOME');
+    }
+  };
 
   const trimmed = searchQuery.trim().toLowerCase();
   const quickMatches = trimmed
@@ -125,25 +154,98 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
 
           {user ? (
-            <div className="hidden sm:flex items-center gap-2">
+            <div
+              ref={profileMenuRef}
+              onMouseEnter={() => setProfileMenuOpen(true)}
+              onMouseLeave={() => setProfileMenuOpen(false)}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                  setProfileMenuOpen(false);
+                }
+              }}
+              className="relative hidden sm:flex items-center"
+            >
               <button
                 type="button"
-                onClick={() => openAccountModal('PROFILE')}
-                aria-label="Open member profile and order history"
-                className="min-h-[44px] inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase text-[#111111] hover:text-[#1D2B44] hover:underline underline-offset-4 max-w-[140px] truncate cursor-pointer"
+                onClick={() => setProfileMenuOpen((prev) => !prev)}
+                aria-haspopup="menu"
+                aria-expanded={profileMenuOpen}
+                aria-label="Open member menu"
+                className={`min-h-[44px] inline-flex items-center gap-1.5 px-2 font-mono text-[11px] font-bold uppercase max-w-[180px] cursor-pointer transition-colors ${
+                  activeView === 'PROFILE' || profileMenuOpen
+                    ? 'text-[#9E3E24]'
+                    : 'text-[#111111] hover:text-[#9E3E24]'
+                }`}
               >
                 <UserIcon size={13} strokeWidth={2} className="shrink-0" aria-hidden="true" />
                 <span className="truncate">{user.fullName}</span>
+                <ChevronDown
+                  size={12}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className={`shrink-0 transition-transform duration-150 ${
+                    profileMenuOpen ? 'rotate-180' : ''
+                  }`}
+                />
               </button>
-              <button
-                type="button"
-                onClick={() => logout()}
-                aria-label="Sign out"
-                title="Sign out"
-                className="w-10 h-10 inline-flex items-center justify-center text-[#6E6D68] hover:text-[#9E3E24] cursor-pointer"
-              >
-                <LogOut size={14} strokeWidth={2} aria-hidden="true" />
-              </button>
+
+              {profileMenuOpen && (
+                <div className="absolute right-0 top-full pt-1.5 z-50 w-60">
+                  <div
+                    role="menu"
+                    aria-label="Member account menu"
+                    className="bg-[#F4F3EF] border border-[#111111] shadow-xl divide-y divide-[#D4D2CA]"
+                  >
+                    <div className="px-4 py-3 bg-[#EAE8E1]/70">
+                      <p className="font-mono text-[11px] font-bold uppercase text-[#111111] truncate">
+                        {user.fullName}
+                      </p>
+                      <p className="font-mono text-[10px] text-[#6E6D68] truncate mt-0.5">
+                        {user.email}
+                      </p>
+                    </div>
+
+                    <div className="py-1">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setProfileMenuOpen(false);
+                          handleNavClick('PROFILE');
+                        }}
+                        className="w-full min-h-[42px] px-4 py-2.5 flex items-center gap-2.5 text-left font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[#111111] hover:bg-[#0E0E0E] hover:text-[#F4F3EF] transition-colors cursor-pointer"
+                      >
+                        <UserIcon size={13} aria-hidden="true" />
+                        <span>PROFILE</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setProfileMenuOpen(false);
+                          handleNavClick('PROFILE', 'history');
+                        }}
+                        className="w-full min-h-[42px] px-4 py-2.5 flex items-center gap-2.5 text-left font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[#111111] hover:bg-[#0E0E0E] hover:text-[#F4F3EF] transition-colors cursor-pointer"
+                      >
+                        <Package size={13} aria-hidden="true" />
+                        <span>ORDER HISTORY</span>
+                      </button>
+                    </div>
+
+                    <div className="py-1">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={handleProfileSignOut}
+                        className="w-full min-h-[42px] px-4 py-2.5 flex items-center gap-2.5 text-left font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[#9E3E24] hover:bg-[#9E3E24] hover:text-[#F4F3EF] transition-colors cursor-pointer"
+                      >
+                        <LogOut size={13} aria-hidden="true" />
+                        <span>SIGN OUT</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <button
@@ -281,20 +383,21 @@ export const Header: React.FC<HeaderProps> = ({
             <>
               <button
                 type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  openAccountModal('PROFILE');
-                }}
+                onClick={() => handleNavClick('PROFILE')}
                 className="min-h-[48px] px-4 py-3.5 text-left font-mono text-xs font-bold uppercase tracking-[0.08em] text-[#111111] hover:bg-[#EAE8E1]"
               >
-                MY PROFILE &amp; ORDER HISTORY
+                PROFILE
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  logout();
-                }}
+                onClick={() => handleNavClick('PROFILE', 'history')}
+                className="min-h-[48px] px-4 py-3.5 text-left font-mono text-xs font-bold uppercase tracking-[0.08em] text-[#111111] hover:bg-[#EAE8E1]"
+              >
+                ORDER HISTORY
+              </button>
+              <button
+                type="button"
+                onClick={handleProfileSignOut}
                 className="min-h-[48px] px-4 py-3.5 text-left font-mono text-xs font-bold uppercase tracking-[0.08em] text-[#9E3E24] hover:bg-[#EAE8E1]"
               >
                 SIGN OUT ({user.fullName})

@@ -26,7 +26,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ onNavigate }) => {
       <div className="grid grid-cols-1 lg:grid-cols-12 border-x border-b border-black">
         <div className="lg:col-span-6 p-6 md:p-10 space-y-5 border-b lg:border-b-0 lg:border-r border-black bg-white">
           <div className="font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[#555555]">
-            01 // MANIFESTO
+            MANIFESTO
           </div>
           {ABOUT_STORY.paragraphs.map((p, idx) => (
             <p key={idx} className="text-sm md:text-base leading-relaxed text-black">
@@ -46,7 +46,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ onNavigate }) => {
 
         <div className="lg:col-span-6 bg-[#F4F4F4] p-6 md:p-10 flex flex-col justify-between">
           <div className="font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[#555555] mb-4">
-            02 // ORIGIN & ATELIER SPECS
+            ORIGIN &amp; ATELIER SPECS
           </div>
           <dl className="border border-black bg-white divide-y divide-[#E0E0E0] font-mono text-xs">
             <div className="grid grid-cols-2 px-4 py-3">

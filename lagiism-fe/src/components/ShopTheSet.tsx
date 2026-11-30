@@ -380,7 +380,7 @@ export const ShopTheSet: React.FC<ShopTheSetProps> = ({
               >
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <span className="font-mono text-[10px] font-bold uppercase text-[#6E6D68]">
-                    01 // TOP LAYER {!activeTopId ? '(UNBOUND)' : ''}
+                    TOP LAYER {!activeTopId ? '(UNBOUND)' : ''}
                   </span>
                   <span className="font-mono-tabular text-xs font-bold text-[#111111]">
                     {activeTopId ? formatVND(displayTop.priceVnd) : '—'}
@@ -434,7 +434,7 @@ export const ShopTheSet: React.FC<ShopTheSetProps> = ({
               >
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <span className="font-mono text-[10px] font-bold uppercase text-[#6E6D68]">
-                    02 // BOTTOM LAYER {!activeBottomId ? '(UNBOUND)' : ''}
+                    BOTTOM LAYER {!activeBottomId ? '(UNBOUND)' : ''}
                   </span>
                   <span className="font-mono-tabular text-xs font-bold text-[#111111]">
                     {activeBottomId ? formatVND(displayBottom.priceVnd) : '—'}

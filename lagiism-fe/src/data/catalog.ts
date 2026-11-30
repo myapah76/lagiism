@@ -11,7 +11,7 @@ export const BRAND_INFO = {
   locations: 'LA GI, BÌNH THUẬN & TP.HCM',
   coordinates: '10°39\'40"N 107°46\'22"E',
   dropLabel: 'DROP 01 // NEW COLLECTION',
-  heroImage: '/src/assets/images/hero_campaign_lagi_1795607741441.jpg',
+  heroImage: '/images/hero-banner.jpg',
   lookbookImage: '/src/assets/images/lookbook_saigon_skate_1795607747130.jpg',
 };
 
@@ -27,7 +27,7 @@ export const PRODUCTS: Product[] = [
     colorHex: '#2C2C2E',
     sizes: ['S', 'M', 'L', 'XL'],
     image: '/src/assets/images/tee_boxy_washed_black_1795607742483.jpg',
-    secondaryImage: '/src/assets/images/hero_campaign_lagi_1795607741441.jpg',
+    secondaryImage: '/images/hero-banner.jpg',
     glbModelSlot: '/models/lg_boxy_washed_tee.glb',
     description:
       'Dropped-shoulder boxy silhouette enzyme-washed to replicate sun-bleached La Gi coastal concrete. Cut from dense 280GSM combed Vietnamese cotton with reinforced rib collar.',
@@ -51,7 +51,7 @@ export const PRODUCTS: Product[] = [
     colorHex: '#8E8E8B',
     sizes: ['S', 'M', 'L', 'XL'],
     image: '/src/assets/images/tee_coastal_acid_ash_1795607742449.jpg',
-    secondaryImage: '/src/assets/images/hero_campaign_lagi_1795607741441.jpg',
+    secondaryImage: '/images/hero-banner.jpg',
     glbModelSlot: '/models/lg_coastal_raw_ls.glb',
     description:
       'Overdyed bone-ash long-sleeve jersey featuring inverted raw-edge shoulder seams that fray naturally through wear and salt air.',
@@ -99,7 +99,7 @@ export const PRODUCTS: Product[] = [
     colorHex: '#1B2436',
     sizes: ['S', 'M', 'L', 'XL'],
     image: '/src/assets/images/denim_raw_wide_indigo_1795607742352.jpg',
-    secondaryImage: '/src/assets/images/hero_campaign_lagi_1795607741441.jpg',
+    secondaryImage: '/images/hero-banner.jpg',
     glbModelSlot: '/models/lg_raw_wide_denim.glb',
     description:
       'Unwashed 14oz rigid indigo denim cut with double front pleats and monolithic wide-leg volume designed to stack cleanly over skate footwear.',
@@ -147,7 +147,7 @@ export const PRODUCTS: Product[] = [
     colorHex: '#0E0E10',
     sizes: ['S', 'M', 'L', 'XL'],
     image: '/src/assets/images/outerwear_shell_jacket_1795607744107.jpg',
-    secondaryImage: '/src/assets/images/hero_campaign_lagi_1795607741441.jpg',
+    secondaryImage: '/images/hero-banner.jpg',
     glbModelSlot: '/models/lg_seawall_shell.glb',
     description:
       'Cropped windproof matte nylon shell built for coastal squalls and tropical downpours. Features stand funnel collar and concealed storm placket.',
@@ -195,7 +195,7 @@ export const PRODUCTS: Product[] = [
     colorHex: '#141414',
     sizes: ['S', 'M', 'L', 'XL'],
     image: '/src/assets/images/accessory_canvas_tote_1795607745951.jpg',
-    secondaryImage: '/src/assets/images/hero_campaign_lagi_1795607741441.jpg',
+    secondaryImage: '/images/hero-banner.jpg',
     glbModelSlot: '/models/lg_waxed_tote.glb',
     description:
       'Architectural cross-body utility tote built from 18oz dry-waxed canvas with industrial webbing strap and matte hardware.',
@@ -245,7 +245,7 @@ export const PRESET_SETS: PresetSet[] = [
     subtitle: 'BOXY WASHED TEE + RAW WIDE-LEG DENIM',
     topId: 'lg-tee-01',
     bottomId: 'lg-denim-01',
-    lookbookImage: '/src/assets/images/hero_campaign_lagi_1795607741441.jpg',
+    lookbookImage: '/images/hero-banner.jpg',
   },
   {
     id: 'set-02',
@@ -263,7 +263,7 @@ export const PRESET_SETS: PresetSet[] = [
     subtitle: '500GSM FADED ZIP HOODIE + RAW WIDE-LEG DENIM',
     topId: 'lg-outer-02',
     bottomId: 'lg-denim-01',
-    lookbookImage: '/src/assets/images/hero_campaign_lagi_1795607741441.jpg',
+    lookbookImage: '/images/hero-banner.jpg',
   },
 ];
 
@@ -281,7 +281,7 @@ export const ABOUT_STORY = {
       id: 'lb-01',
       caption: 'LOOK 01 — LA GI CONCRETE BREAKWATER // DROP 01 CAMPAIGN',
       coordinates: '10°39\'40"N 107°46\'22"E',
-      image: '/src/assets/images/hero_campaign_lagi_1795607741441.jpg',
+      image: '/images/hero-banner.jpg',
     },
     {
       id: 'lb-02',

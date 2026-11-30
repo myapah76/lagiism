@@ -47,28 +47,28 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               onClick={() => onNavigate('HOME', 'drop-collection')}
               className="min-h-[40px] text-left font-mono text-xs font-bold uppercase text-[#F4F3EF] hover:text-[#9E3E24] transition-colors cursor-pointer"
             >
-              01 // NEW IN
+              NEW IN
             </button>
             <button
               type="button"
               onClick={() => onNavigate('SHOP_ALL')}
               className="min-h-[40px] text-left font-mono text-xs font-bold uppercase text-[#F4F3EF] hover:text-[#9E3E24] transition-colors cursor-pointer"
             >
-              02 // SHOP ALL
+              SHOP ALL
             </button>
             <button
               type="button"
               onClick={() => onNavigate('HOME', 'shop-the-set')}
               className="min-h-[40px] text-left font-mono text-xs font-bold uppercase text-[#F4F3EF] hover:text-[#9E3E24] transition-colors cursor-pointer"
             >
-              03 // SETS
+              SETS
             </button>
             <button
               type="button"
               onClick={() => onNavigate('ABOUT')}
               className="min-h-[40px] text-left font-mono text-xs font-bold uppercase text-[#F4F3EF] hover:text-[#9E3E24] transition-colors cursor-pointer"
             >
-              04 // ABOUT STORY
+              ABOUT STORY
             </button>
           </nav>
         </div>

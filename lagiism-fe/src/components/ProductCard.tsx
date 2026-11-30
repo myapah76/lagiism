@@ -14,6 +14,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   onQuickAdd,
 }) => {
   const [imgError, setImgError] = useState(false);
+  const [backImgError, setBackImgError] = useState(false);
+
+  const hasBackImage =
+    Boolean(product.secondaryImage) &&
+    product.secondaryImage !== product.image &&
+    !backImgError;
 
   return (
     <article
@@ -28,15 +34,30 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         className="relative w-full aspect-[3/4] bg-[#EAE8E1] overflow-hidden cursor-pointer block text-left"
       >
         {!imgError ? (
-          <img
-            src={product.image}
-            alt={product.name}
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            onError={() => setImgError(true)}
-            className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.02]"
-          />
+          <>
+            <img
+              src={product.image}
+              alt={`${product.name} front`}
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onError={() => setImgError(true)}
+              className={`w-full h-full object-cover object-center transition-all duration-300 group-hover:scale-[1.02] ${
+                hasBackImage ? 'group-hover:opacity-0 group-focus-within:opacity-0' : ''
+              }`}
+            />
+            {hasBackImage && (
+              <img
+                src={product.secondaryImage}
+                alt={`${product.name} back`}
+                loading="lazy"
+                decoding="async"
+                referrerPolicy="no-referrer"
+                onError={() => setBackImgError(true)}
+                className="absolute inset-0 w-full h-full object-cover object-center opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-all duration-300 group-hover:scale-[1.02]"
+              />
+            )}
+          </>
         ) : (
           <div className="w-full h-full flex items-center justify-center p-4 text-center">
             <span className="font-mono text-xs uppercase text-[#6E6D68]">

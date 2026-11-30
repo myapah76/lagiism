@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AboutView } from '../../components/AboutView';
-import { AccountModal } from '../../components/AccountModal';
 import { AuthModal } from '../../components/AuthModal';
 import { BagDrawer } from '../../components/BagDrawer';
 import { Footer } from '../../components/Footer';
@@ -9,6 +8,7 @@ import { Header } from '../../components/Header';
 import { ProductDetailView } from '../../components/ProductDetailView';
 import { ShopAllView } from '../../components/ShopAllView';
 import { ShopTheSet } from '../../components/ShopTheSet';
+import { ProfilePage } from '../profile/ProfilePage';
 import { HomeHero } from './components/HomeHero';
 import { HomeDropCollection } from './components/HomeDropCollection';
 import { HomeEditorialFilm } from './components/HomeEditorialFilm';
@@ -16,6 +16,7 @@ import { HomeCategoryArchive } from './components/HomeCategoryArchive';
 import { useHomeScrollAnimations } from './hooks/useHomeScrollAnimations';
 import { BRAND_INFO, CATEGORY_STRIP, PRODUCTS } from '../../data/catalog';
 import { useInfiniteScroll } from '../../hooks/useInfiniteScroll';
+import { analyticsService } from '../../services/analytics.service';
 import { catalogService } from '../../services/catalog.service';
 import { cmsService } from '../../services/cms.service';
 import { getAccessToken } from '../../lib/axios';
@@ -143,6 +144,10 @@ export function StorefrontApp() {
   const { initialized: authInitialized, checkSession } = useAuthStore();
 
   useEffect(() => {
+    analyticsService.recordVisitOncePerSession(location.pathname);
+  }, []);
+
+  useEffect(() => {
     if (!authInitialized && getAccessToken()) {
       checkSession();
     }
@@ -172,6 +177,7 @@ export function StorefrontApp() {
     if (location.pathname.startsWith('/shop')) return 'SHOP_ALL';
     if (location.pathname.startsWith('/product/')) return 'PRODUCT_DETAIL';
     if (location.pathname === '/about') return 'ABOUT';
+    if (location.pathname.startsWith('/profile')) return 'PROFILE';
     return 'HOME';
   }, [location.pathname]);
 
@@ -206,11 +212,16 @@ export function StorefrontApp() {
   const heroHeadline = homepage?.hero?.headline || 'LAGIISM // DROP 01';
   const heroSubheadline =
     homepage?.hero?.subheadline || `${BRAND_INFO.established} | ${BRAND_INFO.locations}`;
-  const heroImage = homepage?.hero?.imageUrl || BRAND_INFO.heroImage;
+  const cmsHeroImage = homepage?.hero?.imageUrl;
+  const heroImage =
+    cmsHeroImage && cmsHeroImage !== '/src/assets/images/hero_campaign_lagi_1795607741441.jpg'
+      ? cmsHeroImage
+      : BRAND_INFO.heroImage;
   const primaryCta = homepage?.hero?.primaryCtaLabel || 'EXPLORE DROP 01';
   const secondaryCta = homepage?.hero?.secondaryCtaLabel || 'SHOP THE SET';
   const dropLabel = homepage?.settings?.drop_label || BRAND_INFO.dropLabel;
   const coordinates = homepage?.settings?.brand_coordinates || BRAND_INFO.coordinates;
+  const originStorySection = homepage?.sections?.find((s) => s.sectionKey === 'origin-story');
 
   const buildShopUrl = (
     category: ShopAllCategory,
@@ -251,6 +262,12 @@ export function StorefrontApp() {
 
     if (view === 'ABOUT') {
       navigate('/about');
+      window.scrollTo({ top: 0 });
+      return;
+    }
+
+    if (view === 'PROFILE') {
+      navigate(anchor === 'history' ? '/profile?tab=history' : '/profile');
       window.scrollTo({ top: 0 });
       return;
     }
@@ -365,7 +382,13 @@ export function StorefrontApp() {
               onQuickAdd={handleQuickAdd}
             />
 
-            <HomeEditorialFilm onNavigate={handleNavigate} />
+            <HomeEditorialFilm
+              imageUrl={originStorySection?.imageUrl || undefined}
+              eyebrow={originStorySection?.subtitle || undefined}
+              title={originStorySection?.title || undefined}
+              content={originStorySection?.content || undefined}
+              onNavigate={handleNavigate}
+            />
 
             <HomeCategoryArchive
               categories={CATEGORY_STRIP}
@@ -410,6 +433,8 @@ export function StorefrontApp() {
         )}
 
         {activeView === 'ABOUT' && <AboutView onNavigate={handleNavigate} />}
+
+        {activeView === 'PROFILE' && <ProfilePage />}
       </main>
 
       <Footer onNavigate={handleNavigate} />
@@ -426,7 +451,6 @@ export function StorefrontApp() {
       />
 
       <AuthModal />
-      <AccountModal />
     </div>
   );
 }
