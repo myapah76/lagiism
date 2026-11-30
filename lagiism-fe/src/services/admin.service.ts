@@ -4,8 +4,10 @@ import {
   AccountDto,
   AdminCreateOrderRequest,
   AuditLogDto,
+  CloudinaryConfigDto,
   CloudinaryUploadResult,
   OrderDto,
+  OrderPlatformDto,
   SmtpConfigDto,
 } from '../types/api';
 
@@ -47,6 +49,37 @@ export const adminService = {
     });
   },
 
+  updateOrderTracking(
+    orderId: number,
+    payload: { shippingCode?: string; trackingUrl?: string }
+  ): Promise<OrderDto> {
+    return apiPut<OrderDto>(`${API_ENDPOINTS.ADMIN.ORDERS}/${orderId}/tracking`, payload);
+  },
+
+  listPlatforms(): Promise<OrderPlatformDto[]> {
+    return apiGet<OrderPlatformDto[]>(API_ENDPOINTS.ADMIN.PLATFORMS);
+  },
+
+  createPlatform(payload: {
+    code: string;
+    name: string;
+    active?: boolean;
+    sortOrder?: number;
+  }): Promise<OrderPlatformDto> {
+    return apiPost<OrderPlatformDto>(API_ENDPOINTS.ADMIN.PLATFORMS, payload);
+  },
+
+  updatePlatform(
+    id: number,
+    payload: { code: string; name: string; active?: boolean; sortOrder?: number }
+  ): Promise<OrderPlatformDto> {
+    return apiPut<OrderPlatformDto>(`${API_ENDPOINTS.ADMIN.PLATFORMS}/${id}`, payload);
+  },
+
+  deletePlatform(id: number): Promise<void> {
+    return apiDelete(`${API_ENDPOINTS.ADMIN.PLATFORMS}/${id}`);
+  },
+
   listAuditLogs(): Promise<AuditLogDto[]> {
     return apiGet<AuditLogDto[]>(API_ENDPOINTS.ADMIN.AUDIT_LOGS);
   },
@@ -71,6 +104,20 @@ export const adminService = {
 
   sendTestEmail(toEmail: string): Promise<void> {
     return apiPost<void>(`${API_ENDPOINTS.ADMIN.SMTP}/test`, { toEmail });
+  },
+
+  getCloudinaryConfig(): Promise<CloudinaryConfigDto | null> {
+    return apiGet<CloudinaryConfigDto | null>(API_ENDPOINTS.ADMIN.CLOUDINARY);
+  },
+
+  updateCloudinaryConfig(payload: {
+    cloudName: string;
+    apiKey: string;
+    apiSecret?: string;
+    folderPrefix: string;
+    enabled: boolean;
+  }): Promise<CloudinaryConfigDto> {
+    return apiPut<CloudinaryConfigDto>(API_ENDPOINTS.ADMIN.CLOUDINARY, payload);
   },
 
   uploadImage(

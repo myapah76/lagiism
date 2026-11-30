@@ -8,6 +8,8 @@ import { CategoryDto, ProductDto } from '../../types/api';
 interface AdminCatalogPanelProps {
   products: ProductDto[];
   categories: CategoryDto[];
+  activeSection?: 'PRODUCTS' | 'CATEGORIES';
+  onSectionChange?: (section: 'PRODUCTS' | 'CATEGORIES') => void;
   onRefresh: () => Promise<void>;
 }
 
@@ -53,9 +55,18 @@ const AVAILABLE_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'OS'] as const;
 export function AdminCatalogPanel({
   products,
   categories,
+  activeSection,
+  onSectionChange,
   onRefresh,
 }: AdminCatalogPanelProps) {
-  const [subTab, setSubTab] = useState<'PRODUCTS' | 'CATEGORIES'>('PRODUCTS');
+  const [internalSubTab, setInternalSubTab] = useState<'PRODUCTS' | 'CATEGORIES'>(
+    activeSection || 'PRODUCTS'
+  );
+  const subTab = activeSection ?? internalSubTab;
+  const setSubTab = (next: 'PRODUCTS' | 'CATEGORIES') => {
+    setInternalSubTab(next);
+    onSectionChange?.(next);
+  };
   const [productSearch, setProductSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
 
@@ -126,12 +137,46 @@ export function AdminCatalogPanel({
         imageUrl: uploaded.secureUrl,
         imagePublicId: uploaded.publicId,
       }));
-      setNotice('Product image uploaded to Cloudinary.');
+      setNotice('Front image uploaded to Cloudinary.');
     } catch (err) {
       setError(extractErr(err, 'Image upload failed (check Cloudinary env vars).'));
     } finally {
       setUploading(false);
     }
+  };
+
+  const handleBackImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setError(null);
+    try {
+      const uploaded = await adminService.uploadImage(
+        file,
+        'products',
+        productForm.secondaryImagePublicId || undefined
+      );
+      setProductForm((prev) => ({
+        ...prev,
+        secondaryImageUrl: uploaded.secureUrl,
+        secondaryImagePublicId: uploaded.publicId,
+      }));
+      setNotice('Back image uploaded to Cloudinary.');
+    } catch (err) {
+      setError(extractErr(err, 'Back image upload failed (check Cloudinary env vars).'));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleSwapFrontBackImages = () => {
+    setProductForm((prev) => ({
+      ...prev,
+      imageUrl: prev.secondaryImageUrl || prev.imageUrl,
+      imagePublicId: prev.secondaryImagePublicId || '',
+      secondaryImageUrl: prev.imageUrl,
+      secondaryImagePublicId: prev.imagePublicId || '',
+    }));
   };
 
   const handleCategoryUpload = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -662,29 +707,106 @@ export function AdminCatalogPanel({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-                <div className="sm:col-span-2">
-                  <label className="block font-mono text-[10px] uppercase mb-1">Image URL</label>
-                  <input
-                    required
-                    value={productForm.imageUrl}
-                    onChange={(e) => setProductForm({ ...productForm, imageUrl: e.target.value })}
-                    placeholder="https://res.cloudinary.com/... or /src/assets/images/..."
-                    className="w-full border border-black bg-white px-2.5 py-2 text-xs font-mono"
-                  />
+              {/* Front & Back Product Images */}
+              <div className="border border-[#D4D2CA] bg-[#F9F9F9] p-3.5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-black">
+                    PRODUCT IMAGES (FRONT &amp; BACK HOVER)
+                  </span>
+                  {productForm.imageUrl && productForm.secondaryImageUrl && (
+                    <button
+                      type="button"
+                      onClick={handleSwapFrontBackImages}
+                      className="border border-black bg-white px-2.5 py-1 font-mono text-[10px] font-bold uppercase hover:bg-black hover:text-white transition-colors cursor-pointer"
+                    >
+                      SWAP FRONT ⇄ BACK
+                    </button>
+                  )}
                 </div>
-                <div>
-                  <label className="block font-mono text-[10px] uppercase mb-1">
-                    Or Upload (Cloudinary)
-                  </label>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    disabled={uploading}
-                    onChange={handleProductUpload}
-                    className="w-full text-xs font-mono"
-                  />
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                  <div className="sm:col-span-2">
+                    <label className="block font-mono text-[10px] uppercase mb-1">
+                      Front Image URL
+                    </label>
+                    <input
+                      required
+                      value={productForm.imageUrl}
+                      onChange={(e) => setProductForm({ ...productForm, imageUrl: e.target.value })}
+                      placeholder="https://res.cloudinary.com/... or /src/assets/images/..."
+                      className="w-full border border-black bg-white px-2.5 py-2 text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase mb-1">
+                      Upload Front
+                    </label>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={uploading}
+                      onChange={handleProductUpload}
+                      className="w-full text-xs font-mono"
+                    />
+                  </div>
                 </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                  <div className="sm:col-span-2">
+                    <label className="block font-mono text-[10px] uppercase mb-1">
+                      Back Image URL (Shown on Card Hover)
+                    </label>
+                    <input
+                      value={productForm.secondaryImageUrl || ''}
+                      onChange={(e) =>
+                        setProductForm({ ...productForm, secondaryImageUrl: e.target.value })
+                      }
+                      placeholder="https://res.cloudinary.com/... or /src/assets/images/..."
+                      className="w-full border border-black bg-white px-2.5 py-2 text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase mb-1">
+                      Upload Back
+                    </label>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={uploading}
+                      onChange={handleBackImageUpload}
+                      className="w-full text-xs font-mono"
+                    />
+                  </div>
+                </div>
+
+                {(productForm.imageUrl || productForm.secondaryImageUrl) && (
+                  <div className="flex items-center gap-4 pt-1">
+                    {productForm.imageUrl && (
+                      <div className="flex items-center gap-2">
+                        <img
+                          src={productForm.imageUrl}
+                          alt="Front preview"
+                          className="w-12 h-16 object-cover border border-black bg-[#EAE8E1]"
+                        />
+                        <span className="font-mono text-[10px] uppercase text-[#555555]">
+                          FRONT
+                        </span>
+                      </div>
+                    )}
+                    {productForm.secondaryImageUrl && (
+                      <div className="flex items-center gap-2">
+                        <img
+                          src={productForm.secondaryImageUrl}
+                          alt="Back preview"
+                          className="w-12 h-16 object-cover border border-black bg-[#EAE8E1]"
+                        />
+                        <span className="font-mono text-[10px] uppercase text-[#555555]">
+                          BACK
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div>

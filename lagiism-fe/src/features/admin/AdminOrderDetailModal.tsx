@@ -1,0 +1,442 @@
+import axios from 'axios';
+import { AlertTriangle, ExternalLink, Truck, X } from 'lucide-react';
+import { FormEvent, useEffect, useState } from 'react';
+import { adminService } from '../../services/admin.service';
+import { OrderDto } from '../../types/api';
+import { getOrderStatusBadgeClass } from '../../utils/orderStatus';
+import { getPlatformColorTheme } from '../../utils/platformColors';
+import { formatVND } from '../../utils/storeLogic';
+
+export const NEXT_STATUS_RULE: Record<string, { next: string; label: string } | undefined> = {
+  PENDING: { next: 'CONFIRMED', label: 'CONFIRM' },
+  CONFIRMED: { next: 'SHIPPING', label: 'SHIPPING' },
+  SHIPPING: { next: 'DELIVERED', label: 'DELIVERED' },
+};
+
+const NON_CANCEL_STATUSES = ['PENDING', 'CONFIRMED', 'SHIPPING', 'DELIVERED'] as const;
+
+interface AdminOrderDetailModalProps {
+  order: OrderDto | null;
+  onClose: () => void;
+  onUpdated: (updated: OrderDto, message: string) => void;
+}
+
+export function AdminOrderDetailModal({
+  order,
+  onClose,
+  onUpdated,
+}: AdminOrderDetailModalProps) {
+  const [shippingCode, setShippingCode] = useState('');
+  const [trackingUrl, setTrackingUrl] = useState('');
+  const [savingTracking, setSavingTracking] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [pendingConfirmStatus, setPendingConfirmStatus] = useState<string | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [localNotice, setLocalNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!order) return;
+    setShippingCode(order.shippingCode || '');
+    setTrackingUrl(order.trackingUrl || '');
+    setPendingConfirmStatus(null);
+    setLocalError(null);
+    setLocalNotice(null);
+  }, [order?.id, order?.shippingCode, order?.trackingUrl]);
+
+  useEffect(() => {
+    if (!order) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (pendingConfirmStatus) {
+          setPendingConfirmStatus(null);
+        } else {
+          onClose();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [order, pendingConfirmStatus, onClose]);
+
+  if (!order) return null;
+
+  const currentStatus = order.status.toUpperCase();
+  const nextRule = NEXT_STATUS_RULE[currentStatus];
+
+  const executeStatusUpdate = async (targetStatus: string) => {
+    setUpdatingStatus(true);
+    setLocalError(null);
+    setLocalNotice(null);
+    try {
+      const updated = await adminService.updateOrderStatus(order.id, targetStatus);
+      setPendingConfirmStatus(null);
+      setLocalNotice(`Status updated to ${updated.status}.`);
+      onUpdated(updated, `Order ${updated.orderCode} updated to ${updated.status}.`);
+    } catch (err) {
+      setLocalError(
+        axios.isAxiosError(err)
+          ? err.response?.data?.message || 'Failed to update status.'
+          : 'Failed to update status.'
+      );
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
+  const handleRequestStatusChange = (targetStatus: string) => {
+    if (targetStatus === currentStatus) return;
+    setLocalError(null);
+    setLocalNotice(null);
+
+    // Rule 1: Cancel ALWAYS requires confirmation modal
+    if (targetStatus === 'CANCELLED') {
+      setPendingConfirmStatus('CANCELLED');
+      return;
+    }
+
+    // Rule 2: Normal forward step applies immediately without confirmation
+    if (nextRule && nextRule.next === targetStatus) {
+      executeStatusUpdate(targetStatus);
+      return;
+    }
+
+    // Rule 3: Any status change against the progression rule requires confirmation modal
+    setPendingConfirmStatus(targetStatus);
+  };
+
+  const handleSaveTracking = async (e: FormEvent) => {
+    e.preventDefault();
+    setSavingTracking(true);
+    setLocalError(null);
+    setLocalNotice(null);
+    try {
+      const updated = await adminService.updateOrderTracking(order.id, {
+        shippingCode: shippingCode.trim() || undefined,
+        trackingUrl: trackingUrl.trim() || undefined,
+      });
+      setLocalNotice('Shipping code and tracking link saved.');
+      onUpdated(updated, `Shipping tracking updated for ${updated.orderCode}.`);
+    } catch (err) {
+      setLocalError(
+        axios.isAxiosError(err)
+          ? err.response?.data?.message || 'Failed to save shipping tracking.'
+          : 'Failed to save shipping tracking.'
+      );
+    } finally {
+      setSavingTracking(false);
+    }
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Order details for ${order.orderCode}`}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !pendingConfirmStatus) onClose();
+      }}
+      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-md flex items-center justify-center p-4"
+    >
+      <div className="relative w-full max-w-3xl bg-white text-black border border-black p-6 md:p-8 shadow-2xl max-h-[92vh] overflow-y-auto space-y-6">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close order details"
+          className="absolute top-4 right-4 p-1.5 border border-transparent hover:border-black cursor-pointer"
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
+
+        {/* Header */}
+        <div className="border-b border-black pb-4 pr-8 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#555555]">
+              ORDER DETAILS // {new Date(order.createdAt).toLocaleString('vi-VN')}
+            </p>
+            <h3 className="text-2xl font-black uppercase tracking-[-0.03em] mt-1">
+              {order.orderCode}
+            </h3>
+          </div>
+          <span
+            className={`px-3 py-1 font-mono text-xs font-bold uppercase border ${getOrderStatusBadgeClass(currentStatus)}`}
+          >
+            {currentStatus}
+          </span>
+        </div>
+
+        {localNotice && (
+          <div role="status" className="border border-black bg-[#F4F4F4] px-4 py-2.5 font-mono text-xs">
+            {localNotice}
+          </div>
+        )}
+        {localError && (
+          <div role="alert" className="border border-red-700 bg-red-50 px-4 py-2.5 font-mono text-xs text-red-700">
+            {localError}
+          </div>
+        )}
+
+        {/* Order Metadata Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div className="border border-[#D4D2CA] p-4 space-y-1.5">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#555555]">
+              CUSTOMER &amp; SHIPPING
+            </p>
+            <p className="font-bold text-sm">{order.recipientName}</p>
+            <p className="font-mono">{order.recipientPhone}</p>
+            {order.userEmail && <p className="font-mono text-[#555555]">{order.userEmail}</p>}
+            <p className="text-[#333333] pt-1">
+              {order.shippingAddress}
+              {order.shippingCity ? `, ${order.shippingCity}` : ''}
+            </p>
+          </div>
+
+          <div className="border border-[#D4D2CA] p-4 space-y-1.5 font-mono">
+            <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#555555]">
+              CHANNEL &amp; PAYMENT
+            </p>
+            <p className="flex items-center gap-2">
+              <span className="text-[#555555]">CHANNEL:</span>
+              <span
+                style={getPlatformColorTheme(order.orderSource).badgeStyle}
+                className="inline-flex items-center gap-1.5 border px-2 py-0.5 text-[10px] font-bold uppercase"
+              >
+                <span
+                  className="w-2 h-2 inline-block"
+                  style={{ background: getPlatformColorTheme(order.orderSource).barBackground }}
+                />
+                {order.orderSource}
+              </span>
+            </p>
+            <p>
+              <span className="text-[#555555]">CUSTOMER:</span>{' '}
+              <span className="font-bold">{order.userId ? 'REGISTERED MEMBER' : 'GUEST'}</span>
+            </p>
+            <p>
+              <span className="text-[#555555]">PAYMENT:</span>{' '}
+              <span className="font-bold">{order.paymentMethod}</span>
+            </p>
+            {order.note && (
+              <p className="pt-1 font-sans text-xs text-[#333333]">
+                <span className="font-mono text-[10px] text-[#555555] uppercase">NOTE: </span>
+                {order.note}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Order Items */}
+        <div className="border border-black">
+          <div className="bg-[#F4F4F4] px-4 py-2 border-b border-black font-mono text-[10px] font-bold uppercase tracking-[0.08em]">
+            ITEMS ({order.items.length})
+          </div>
+          <div className="divide-y divide-[#E0E0E0]">
+            {order.items.map((item) => (
+              <div
+                key={item.id}
+                className="px-4 py-3 flex items-center justify-between gap-3 text-xs"
+              >
+                <div className="min-w-0">
+                  <span className="font-bold uppercase">{item.productName}</span>
+                  <span className="ml-2 font-mono text-[11px] text-[#555555]">
+                    SIZE {item.size} × {item.quantity}
+                  </span>
+                </div>
+                <span className="font-mono font-bold shrink-0">
+                  {formatVND(item.unitPriceVnd * item.quantity)}
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className="px-4 py-3 border-t border-black bg-[#FAFAFA] flex items-center justify-between font-mono text-xs font-bold">
+            <span>TOTAL</span>
+            <span>{formatVND(order.totalVnd)}</span>
+          </div>
+        </div>
+
+        {/* Shipping Code & Optional Tracking Link */}
+        <form onSubmit={handleSaveTracking} className="border border-black p-4 space-y-3 bg-[#FAFAFA]">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase">
+              <Truck size={14} aria-hidden="true" />
+              <span>SHIPPING CODE &amp; TRACKING LINK</span>
+            </div>
+            {order.trackingUrl && (
+              <a
+                href={order.trackingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase underline text-[#9E3E24]"
+              >
+                <span>OPEN TRACKING</span>
+                <ExternalLink size={11} aria-hidden="true" />
+              </a>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-mono text-[10px] uppercase mb-1">
+                Shipping Code
+              </label>
+              <input
+                type="text"
+                value={shippingCode}
+                onChange={(e) => setShippingCode(e.target.value)}
+                placeholder="e.g. GHTK-84920192 / SPXVN..."
+                className="w-full border border-black bg-white px-3 py-2 font-mono text-xs"
+              />
+            </div>
+            <div>
+              <label className="block font-mono text-[10px] uppercase mb-1">
+                Tracking Link (Optional)
+              </label>
+              <input
+                type="url"
+                value={trackingUrl}
+                onChange={(e) => setTrackingUrl(e.target.value)}
+                placeholder="https://i.ghtk.vn/..."
+                className="w-full border border-black bg-white px-3 py-2 font-mono text-xs"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={savingTracking}
+              className="bg-black text-white px-5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.06em] hover:bg-[#222222] disabled:opacity-50 cursor-pointer"
+            >
+              {savingTracking ? 'SAVING...' : 'SAVE TRACKING'}
+            </button>
+          </div>
+        </form>
+
+        {/* Status Control (Free update with confirmation rules + Cancel) */}
+        <div className="border border-black p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-mono text-[11px] font-bold uppercase">
+              UPDATE STATUS
+            </p>
+            <span className="font-mono text-[10px] text-[#555555] uppercase">
+              FLOW: PENDING → CONFIRMED → SHIPPING → DELIVERED
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              {NON_CANCEL_STATUSES.map((st) => {
+                const isCurrent = st === currentStatus;
+                const isNextStep = nextRule?.next === st;
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    disabled={isCurrent || updatingStatus}
+                    onClick={() => handleRequestStatusChange(st)}
+                    className={`px-3.5 py-2 font-mono text-[11px] font-bold uppercase border transition-colors ${
+                      isCurrent
+                        ? 'bg-black text-white border-black cursor-default'
+                        : isNextStep
+                          ? 'bg-[#EAE8E1] text-black border-black hover:bg-black hover:text-white cursor-pointer'
+                          : 'bg-white text-black border-[#D4D2CA] hover:border-black cursor-pointer'
+                    }`}
+                  >
+                    {isNextStep ? `→ ${st}` : st}
+                  </button>
+                );
+              })}
+            </div>
+
+            {currentStatus !== 'CANCELLED' && (
+              <button
+                type="button"
+                disabled={updatingStatus}
+                onClick={() => handleRequestStatusChange('CANCELLED')}
+                className="px-4 py-2 font-mono text-[11px] font-bold uppercase border border-red-700 text-red-700 bg-white hover:bg-red-700 hover:text-white transition-colors cursor-pointer"
+              >
+                CANCEL ORDER
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Confirmation Popup Modal (Always for CANCELLED, and whenever status change violates forward flow) */}
+      {pendingConfirmStatus && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-md bg-white text-black border-2 border-black p-6 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle
+                size={20}
+                className={
+                  pendingConfirmStatus === 'CANCELLED'
+                    ? 'text-red-700 shrink-0 mt-0.5'
+                    : 'text-[#9E3E24] shrink-0 mt-0.5'
+                }
+                aria-hidden="true"
+              />
+              <div>
+                <h4 className="font-mono text-sm font-black uppercase">
+                  {pendingConfirmStatus === 'CANCELLED'
+                    ? 'CONFIRM ORDER CANCELLATION'
+                    : 'CONFIRM STATUS OVERRIDE'}
+                </h4>
+                <p className="text-xs text-[#333333] mt-2 leading-relaxed">
+                  {pendingConfirmStatus === 'CANCELLED' ? (
+                    <>
+                      Are you sure you want to cancel order{' '}
+                      <strong className="font-mono">{order.orderCode}</strong>?
+                    </>
+                  ) : (
+                    <>
+                      Changing <strong className="font-mono">{order.orderCode}</strong> from{' '}
+                      <strong className="font-mono">{currentStatus}</strong> to{' '}
+                      <strong className="font-mono">{pendingConfirmStatus}</strong> skips or
+                      reverses the standard order flow. Do you want to proceed?
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#E0E0E0]">
+              <button
+                type="button"
+                disabled={updatingStatus}
+                onClick={() => setPendingConfirmStatus(null)}
+                className="border border-black px-4 py-2 font-mono text-xs font-bold uppercase hover:bg-[#F4F4F4] cursor-pointer"
+              >
+                BACK
+              </button>
+              <button
+                type="button"
+                disabled={updatingStatus}
+                onClick={() => executeStatusUpdate(pendingConfirmStatus)}
+                className={`px-5 py-2 font-mono text-xs font-bold uppercase text-white cursor-pointer disabled:opacity-50 ${
+                  pendingConfirmStatus === 'CANCELLED'
+                    ? 'bg-red-700 hover:bg-red-800'
+                    : 'bg-black hover:bg-[#222222]'
+                }`}
+              >
+                {updatingStatus
+                  ? 'UPDATING...'
+                  : pendingConfirmStatus === 'CANCELLED'
+                    ? 'YES, CANCEL ORDER'
+                    : `CONFIRM ${pendingConfirmStatus}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

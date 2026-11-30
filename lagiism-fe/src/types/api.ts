@@ -50,6 +50,8 @@ export interface OrderDto {
   shippingAddress: string;
   shippingCity?: string;
   note?: string;
+  shippingCode?: string | null;
+  trackingUrl?: string | null;
   items: OrderItemDto[];
   createdAt: string;
 }
@@ -195,6 +197,24 @@ export interface AuditLogDto {
   createdAt: string;
 }
 
+export interface VisitSummaryDto {
+  totalVisits: number;
+  uniqueVisitors: number;
+  todayVisits: number;
+  todayUniqueVisitors: number;
+}
+
+export interface OrderPlatformDto {
+  id: number;
+  code: string;
+  name: string;
+  isDefault: boolean;
+  active: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface SmtpConfigDto {
   id: number;
   host: string;
@@ -212,6 +232,17 @@ export interface SmtpConfigDto {
 export interface CloudinaryUploadResult {
   secureUrl: string;
   publicId: string;
+}
+
+export interface CloudinaryConfigDto {
+  id?: number;
+  cloudName: string;
+  apiKey: string;
+  hasApiSecret: boolean;
+  folderPrefix: string;
+  enabled: boolean;
+  source: 'DATABASE' | 'ENV' | 'UNCONFIGURED' | string;
+  updatedAt?: string;
 }
 
 export interface DatabaseStatusDto {
