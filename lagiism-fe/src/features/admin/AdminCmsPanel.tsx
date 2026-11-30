@@ -391,7 +391,7 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
               <img
                 src={originImageUrl}
                 alt="Origin story live preview"
-                className="w-full aspect-[16/10] object-cover"
+                className="w-full aspect-[16/10] object-cover object-[50%_26%]"
               />
             )}
             <div className="absolute bottom-2.5 left-2.5 bg-[#0E0E0E]/85 text-[#F4F3EF] px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em]">

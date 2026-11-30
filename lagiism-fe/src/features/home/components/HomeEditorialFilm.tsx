@@ -34,7 +34,7 @@ export const HomeEditorialFilm: React.FC<HomeEditorialFilmProps> = ({
               alt="Fishing boats at LAGI harbor, Bình Thuận — the origin behind LAGIISM"
               loading="lazy"
               decoding="async"
-              className="w-full aspect-[16/10] object-cover scale-[1.12]"
+              className="w-full aspect-[16/10] object-cover object-[50%_26%] scale-[1.12]"
             />
           </div>
           <div className="absolute bottom-3 left-3 bg-[#0E0E0E]/85 backdrop-blur-sm text-[#F4F3EF] border border-[#F4F3EF]/20 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.1em]">
