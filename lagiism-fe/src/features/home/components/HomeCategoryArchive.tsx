@@ -38,10 +38,7 @@ export const HomeCategoryArchive: React.FC<HomeCategoryArchiveProps> = ({
     >
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#111111]">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#6E6D68]">
-            INDEX 01–04 // DROP 01 SPECIFICATIONS
-          </p>
-          <h2 className="text-2xl md:text-4xl font-black uppercase tracking-[-0.035em] text-[#111111] mt-1">
+          <h2 className="text-2xl md:text-4xl font-black uppercase tracking-[-0.035em] text-[#111111]">
             ARCHIVE BY CATEGORY
           </h2>
         </div>
@@ -76,14 +73,9 @@ export const HomeCategoryArchive: React.FC<HomeCategoryArchiveProps> = ({
               />
             </div>
 
-            <div className="p-5 bg-[#F4F3EF] border-t border-[#D4D2CA] group-hover:bg-[#0E0E0E] group-hover:text-[#F4F3EF] transition-colors flex items-end justify-between gap-4">
-              <div>
-                <div className="font-mono text-[10px] uppercase tracking-[0.1em] opacity-65">
-                  0{idx + 1} // {cat.subtitle}
-                </div>
-                <div className="text-lg md:text-xl font-black uppercase tracking-[-0.025em] mt-1">
-                  {cat.title}
-                </div>
+            <div className="p-5 bg-[#F4F3EF] border-t border-[#D4D2CA] group-hover:bg-[#0E0E0E] group-hover:text-[#F4F3EF] transition-colors flex items-center justify-between gap-4">
+              <div className="text-lg md:text-xl font-black uppercase tracking-[-0.025em]">
+                {cat.title}
               </div>
               <ArrowUpRight
                 className="w-5 h-5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"

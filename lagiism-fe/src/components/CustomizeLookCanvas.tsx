@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { CUSTOMIZE_ARTIFACTS } from '../data/catalog';
 import { CustomizeArtifact } from '../types/store';
 import { formatVND } from '../utils/storeLogic';
@@ -14,31 +14,6 @@ export const CustomizeLookCanvas: React.FC<CustomizeLookCanvasProps> = ({
   activeBottomId,
   onToggleArtifact,
 }) => {
-  const [coords, setCoords] = useState<{ x: string; y: string }>({
-    x: '00',
-    y: '00',
-  });
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const xPct = Math.max(
-      0,
-      Math.min(99, Math.round(((e.clientX - rect.left) / rect.width) * 99))
-    );
-    const yPct = Math.max(
-      0,
-      Math.min(99, Math.round(((e.clientY - rect.top) / rect.height) * 99))
-    );
-    setCoords({
-      x: String(xPct).padStart(2, '0'),
-      y: String(yPct).padStart(2, '0'),
-    });
-  };
-
-  const handleMouseLeave = () => {
-    setCoords({ x: '00', y: '00' });
-  };
-
   return (
     <div
       data-testid="customize-look-section"
@@ -55,17 +30,11 @@ export const CustomizeLookCanvas: React.FC<CustomizeLookCanvasProps> = ({
             className="w-2 h-2 bg-[#9E3E24] inline-block shrink-0"
           />
           <h3 className="font-mono text-xs font-bold uppercase tracking-[0.08em] text-[#111111]">
-            CUSTOMIZE LOOK // SELECT TOP, BOTTOM, OR BOTH
+            SELECT TOP, BOTTOM, OR BOTH
           </h3>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 md:gap-4 font-mono text-[10px] uppercase tracking-[0.06em]">
-          <span className="font-mono-tabular text-[#6E6D68]">
-            [ X: {coords.x} // Y: {coords.y} ]
-          </span>
-          <span className="text-[#6E6D68]">
-            CANVAS // FREEFORM RIGGING ENGINE
-          </span>
           <span className="border border-[#111111] bg-[#EAE8E1] px-2.5 py-1 font-bold text-[#111111] whitespace-nowrap">
             {CUSTOMIZE_ARTIFACTS.length} ARTIFACTS LOADED
           </span>
@@ -75,8 +44,6 @@ export const CustomizeLookCanvas: React.FC<CustomizeLookCanvasProps> = ({
       {/* Editorial Drafting-Grid Interactive Studio Canvas */}
       <div
         data-studio-reveal
-        onMouseMove={handleMouseMove}
-        onMouseLeave={handleMouseLeave}
         data-testid="customize-look-grid"
         className="border border-[#111111] p-5 sm:p-8 lg:p-10 bg-[#EAE8E1]"
         style={{

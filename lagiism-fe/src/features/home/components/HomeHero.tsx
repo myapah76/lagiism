@@ -50,16 +50,8 @@ export const HomeHero: React.FC<HomeHeroProps> = ({
           data-hero-content
           className="relative z-10 flex-1 flex flex-col justify-between"
         >
-          {/* Top Editorial Metadata Strip (Sparing Frosted Glass Pill) */}
-          <div className="max-w-[1440px] w-full mx-auto px-4 md:px-8 pt-6 md:pt-8 flex flex-wrap items-center justify-between gap-3">
-            <div
-              data-hero-meta
-              className="inline-flex items-center gap-2.5 bg-[#0E0E0E]/55 backdrop-blur-md border border-[#F4F3EF]/25 px-3.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#F4F3EF]"
-            >
-              <span className="w-1.5 h-1.5 bg-[#9E3E24] inline-block" aria-hidden="true" />
-              <span>NEW ARRIVALS // {coordinates}</span>
-            </div>
-
+          {/* Top Editorial Metadata Strip */}
+          <div className="max-w-[1440px] w-full mx-auto px-4 md:px-8 pt-6 md:pt-8 flex flex-wrap items-center justify-end gap-3">
             <div
               data-hero-meta
               className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#EAE8E1]/90"

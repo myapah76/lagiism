@@ -39,10 +39,7 @@ export const HomeDropCollection: React.FC<HomeDropCollectionProps> = ({
       <div className="sticky top-14 z-30 bg-[#F4F3EF]/94 backdrop-blur-md border-y border-[#111111]">
         <div className="max-w-[1440px] mx-auto px-4 md:px-8 py-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#6E6D68]">
-              NEW ARRIVALS // {coordinates}
-            </p>
-            <h2 className="text-2xl md:text-4xl font-black uppercase tracking-[-0.035em] text-[#111111] mt-1 leading-none">
+            <h2 className="text-2xl md:text-4xl font-black uppercase tracking-[-0.035em] text-[#111111] leading-none">
               {dropLabel}
             </h2>
           </div>

@@ -183,10 +183,7 @@ export const ShopAllView: React.FC<ShopAllViewProps> = ({
     <section ref={sectionRef} className="pt-20 pb-20">
       {/* Page Title */}
       <div className="max-w-[1440px] mx-auto px-4 md:px-8 pt-4 pb-5">
-        <p data-shop-header className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#555555]">
-          ARCHIVE INDEX // {filtered.length} ITEMS
-        </p>
-        <h1 data-shop-header className="text-3xl md:text-5xl font-black uppercase tracking-[-0.03em] text-black mt-1">
+        <h1 data-shop-header className="text-3xl md:text-5xl font-black uppercase tracking-[-0.03em] text-black">
           SHOP ALL — DROP 01
         </h1>
       </div>
@@ -296,7 +293,7 @@ export const ShopAllView: React.FC<ShopAllViewProps> = ({
                 </div>
               ) : (
                 <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#767676] py-3 border-t border-[#E0E0E0] w-full text-center">
-                  SHOWING ALL {filtered.length} ARCHIVE ITEMS
+                  SHOWING ALL {filtered.length}
                 </div>
               )}
             </div>

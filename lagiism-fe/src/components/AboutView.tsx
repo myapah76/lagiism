@@ -89,22 +89,16 @@ export const AboutView: React.FC<AboutViewProps> = ({ onNavigate }) => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-          {ABOUT_STORY.lookbookShots.map((shot) => (
+          {ABOUT_STORY.lookbookShots.map((shot, idx) => (
             <figure key={shot.id} className="border border-black bg-[#F4F4F4]">
               <div className="aspect-[4/3] overflow-hidden">
                 <img
                   src={shot.image}
-                  alt={shot.caption}
+                  alt={`LAGIISM Drop 01 lookbook ${idx + 1}`}
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
                 />
               </div>
-              <figcaption className="px-4 py-3 border-t border-black bg-white flex items-center justify-between gap-2 font-mono text-[10px] uppercase">
-                <span className="font-bold text-black">{shot.caption}</span>
-                <span className="text-[#555555] shrink-0">
-                  {shot.coordinates}
-                </span>
-              </figcaption>
             </figure>
           ))}
         </div>

@@ -89,10 +89,9 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
         </div>
       </div>
 
-      {/* Bottom Legal & Campaign Strip */}
+      {/* Bottom Legal Strip */}
       <div className="max-w-[1440px] mx-auto px-4 md:px-8 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.1em] text-[#6E6D68]">
         <span>© 2026 {BRAND_INFO.name}. ALL RIGHTS RESERVED.</span>
-        <span>DROP 01 // COASTAL CONCRETE &amp; URBAN ASPHALT</span>
       </div>
     </footer>
   );

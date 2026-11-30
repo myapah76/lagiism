@@ -219,7 +219,7 @@ export const CATEGORY_STRIP: CategoryStripItem[] = [
   },
   {
     id: 'DENIM',
-    title: 'RAW DENIM',
+    title: 'DENIM',
     subtitle: '14 OZ SELVEDGE & CARPENTER',
     image: '/src/assets/images/denim_raw_wide_indigo_1795607742352.jpg',
   },
