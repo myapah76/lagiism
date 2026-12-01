@@ -1,6 +1,6 @@
 import axios from 'axios';
-import React, { useEffect, useState } from 'react';
-import { Minus, Plus, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { CheckCircle2, Minus, Plus, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { PaymentQrCard } from '../../payment/components/PaymentQrCard';
 import { userService } from '../../../services/user.service';
@@ -32,10 +32,10 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [address, setAddress] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<'BANK' | 'COD'>('BANK');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState<OrderDto | null>(null);
+  const paymentSectionRef = useRef<HTMLDivElement | null>(null);
 
   // Auto-prefill shipping manifest from signed-in member's default profile
   useEffect(() => {
@@ -50,25 +50,30 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
     }
   }, [isOpen, user]);
 
+  // Smoothly scroll inline QR payment section into view once payment is created
+  useEffect(() => {
+    if (confirmedOrder && paymentSectionRef.current) {
+      paymentSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [confirmedOrder?.orderCode]);
+
   if (!isOpen) return null;
 
   const subtotal = calculateBagSubtotal(items);
+  const trimmedEmail = email.trim();
+  const isEmailValid = trimmedEmail
+    ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)
+    : Boolean(user);
+  const isCheckoutValid =
+    customerName.trim().length > 0 &&
+    phone.trim().length > 0 &&
+    address.trim().length > 0 &&
+    isEmailValid;
+  const isOrderPaid = (confirmedOrder?.paymentStatus || '').toUpperCase() === 'PAID';
 
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!customerName.trim() || !phone.trim() || !address.trim()) {
-      setFormError('REQUIRED: ENTER FULL NAME, PHONE, AND SHIPPING ADDRESS.');
-      return;
-    }
-    const trimmedEmail = email.trim();
-    if (!user && !trimmedEmail) {
-      setFormError('REQUIRED: ENTER YOUR EMAIL TO RECEIVE ORDER DETAILS.');
-      return;
-    }
-    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setFormError('PLEASE ENTER A VALID EMAIL ADDRESS.');
-      return;
-    }
+    if (!isCheckoutValid || confirmedOrder) return;
     setFormError('');
     setSubmitting(true);
     try {
@@ -78,7 +83,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
         recipientEmail: trimmedEmail || undefined,
         shippingAddress: address.trim(),
         shippingCity: user?.defaultCity || undefined,
-        paymentMethod,
+        paymentMethod: 'BANK',
         items: items.map((item) => ({
           productSlug: item.productId,
           productName: item.name,
@@ -94,11 +99,10 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
         : await userService.placeGuestOrder(payload);
       setConfirmedOrder(created);
       onClearBag();
-      setCheckoutMode(false);
     } catch (err) {
       const msg = axios.isAxiosError(err)
-        ? err.response?.data?.message || 'UNABLE TO PLACE ORDER. PLEASE CHECK YOUR DETAILS.'
-        : 'UNABLE TO PLACE ORDER. PLEASE TRY AGAIN.';
+        ? err.response?.data?.message || 'UNABLE TO CREATE PAYMENT. PLEASE CHECK YOUR DETAILS.'
+        : 'UNABLE TO CREATE PAYMENT. PLEASE TRY AGAIN.';
       setFormError(msg.toUpperCase());
     } finally {
       setSubmitting(false);
@@ -145,45 +149,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
 
         {/* Drawer Body */}
         <div className="flex-1 overflow-y-auto p-5">
-          {confirmedOrder ? (
-            <div className="border border-black p-5 bg-[#F4F4F4] space-y-3">
-              <div className="font-mono text-[10px] font-bold uppercase tracking-[0.06em] text-[#555555]">
-                ORDER CONFIRMED
-              </div>
-              <div className="font-mono-tabular text-lg font-bold text-black">
-                #{confirmedOrder.orderCode}
-              </div>
-              <p className="text-xs leading-relaxed text-black">
-                Thank you, {customerName.toUpperCase()}. Your LAGIISM Drop 01
-                manifest is queued for dispatch from TP.HCM Atelier.
-              </p>
-              <div className="border-t border-black pt-3 font-mono text-[11px] uppercase text-[#444444]">
-                PAYMENT: {confirmedOrder.paymentMethod === 'COD' ? 'CASH ON DELIVERY' : 'BANK TRANSFER'}
-                {confirmedOrder.paymentStatus ? ` · ${confirmedOrder.paymentStatus}` : ''}
-              </div>
-              <PaymentQrCard
-                order={confirmedOrder}
-                mode="customer"
-                onOrderUpdated={setConfirmedOrder}
-              />
-              {confirmedOrder.publicAccessToken && (
-                <Link
-                  to={`/order/${confirmedOrder.orderCode}?token=${confirmedOrder.publicAccessToken}`}
-                  onClick={handleClose}
-                  className="block w-full text-center border border-black bg-white text-black hover:bg-black hover:text-white py-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors"
-                >
-                  VIEW ORDER DETAILS →
-                </Link>
-              )}
-              <button
-                type="button"
-                onClick={handleClose}
-                className="w-full mt-2 bg-black text-white border border-black py-3 text-xs font-bold uppercase tracking-[0.08em] cursor-pointer"
-              >
-                CONTINUE BROWSING
-              </button>
-            </div>
-          ) : items.length === 0 ? (
+          {!checkoutMode && !confirmedOrder && items.length === 0 ? (
             <div className="py-16 text-center border border-[#E0E0E0] bg-[#F4F4F4]">
               <p className="font-mono text-xs uppercase text-[#555555]">
                 YOUR SHOPPING BAG IS EMPTY
@@ -196,132 +162,241 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                 EXPLORE DROP 01
               </button>
             </div>
-          ) : checkoutMode ? (
-            <form onSubmit={handlePlaceOrder} className="space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-black">
-                <span className="font-mono text-xs font-bold uppercase">
-                  SHIPPING MANIFEST
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setCheckoutMode(false)}
-                  className="font-mono text-[10px] uppercase underline cursor-pointer"
-                >
-                  EDIT BAG
-                </button>
-              </div>
+          ) : checkoutMode || confirmedOrder ? (
+            <div className="space-y-5">
+              <form onSubmit={handlePlaceOrder} className="space-y-4">
+                <div className="flex items-center justify-between pb-2 border-b border-black">
+                  <span className="font-mono text-xs font-bold uppercase">
+                    SHIPPING MANIFEST
+                  </span>
+                  {!confirmedOrder ? (
+                    <button
+                      type="button"
+                      onClick={() => setCheckoutMode(false)}
+                      className="font-mono text-[10px] uppercase underline cursor-pointer"
+                    >
+                      EDIT BAG
+                    </button>
+                  ) : (
+                    <span className="font-mono text-[10px] font-bold uppercase text-[#555555]">
+                      #{confirmedOrder.orderCode}
+                    </span>
+                  )}
+                </div>
 
-              {formError && (
-                <div className="border border-black bg-[#F4F4F4] px-3 py-2 font-mono text-[11px] font-bold text-[#BA1A1A]">
-                  {formError}
+                {formError && (
+                  <div className="border border-black bg-[#F4F4F4] px-3 py-2 font-mono text-[11px] font-bold text-[#BA1A1A]">
+                    {formError}
+                  </div>
+                )}
+
+                <div>
+                  <label
+                    htmlFor="checkout-name"
+                    className="block font-mono text-[10px] font-bold uppercase mb-1"
+                  >
+                    FULL NAME <span className="text-[#BA1A1A]" aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    id="checkout-name"
+                    type="text"
+                    required
+                    disabled={Boolean(confirmedOrder)}
+                    value={customerName}
+                    onChange={(e) => {
+                      setCustomerName(e.target.value);
+                      if (formError) setFormError('');
+                    }}
+                    className="w-full border border-black bg-[#F4F4F4] px-3 py-2.5 text-xs uppercase text-black disabled:opacity-75"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="checkout-phone"
+                    className="block font-mono text-[10px] font-bold uppercase mb-1"
+                  >
+                    PHONE NUMBER (VN) <span className="text-[#BA1A1A]" aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    id="checkout-phone"
+                    type="tel"
+                    required
+                    disabled={Boolean(confirmedOrder)}
+                    value={phone}
+                    onChange={(e) => {
+                      setPhone(e.target.value);
+                      if (formError) setFormError('');
+                    }}
+                    placeholder="0901 234 567"
+                    className="w-full border border-black bg-[#F4F4F4] px-3 py-2.5 font-mono text-xs text-black disabled:opacity-75"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="checkout-email"
+                    className="block font-mono text-[10px] font-bold uppercase mb-1"
+                  >
+                    EMAIL {user ? '(OPTIONAL)' : '(FOR ORDER DETAILS)'}{' '}
+                    {!user && <span className="text-[#BA1A1A]" aria-hidden="true">*</span>}
+                  </label>
+                  <input
+                    id="checkout-email"
+                    type="email"
+                    required={!user}
+                    disabled={Boolean(confirmedOrder)}
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (formError) setFormError('');
+                    }}
+                    placeholder="you@example.com"
+                    className="w-full border border-black bg-[#F4F4F4] px-3 py-2.5 font-mono text-xs text-black disabled:opacity-75"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="checkout-address"
+                    className="block font-mono text-[10px] font-bold uppercase mb-1"
+                  >
+                    DELIVERY ADDRESS <span className="text-[#BA1A1A]" aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    id="checkout-address"
+                    type="text"
+                    required
+                    disabled={Boolean(confirmedOrder)}
+                    value={address}
+                    onChange={(e) => {
+                      setAddress(e.target.value);
+                      if (formError) setFormError('');
+                    }}
+                    placeholder="QUAN 1, TP.HCM / LA GI, BINH THUAN"
+                    className="w-full border border-black bg-[#F4F4F4] px-3 py-2.5 text-xs uppercase text-black disabled:opacity-75"
+                  />
+                </div>
+
+                <div>
+                  <div className="font-mono text-[10px] font-bold uppercase mb-1.5">
+                    PAYMENT METHOD
+                  </div>
+                  <div className="border border-black bg-[#F4F4F4] px-3 py-2.5 flex items-center justify-between">
+                    <span className="font-mono text-[11px] font-bold uppercase text-black">
+                      BANK TRANSFER · QR PAYMENT
+                    </span>
+                    <span className="font-mono text-[9px] uppercase text-[#555555]">
+                      INSTANT VERIFY
+                    </span>
+                  </div>
+                </div>
+
+                {!confirmedOrder && (
+                  <button
+                    type="submit"
+                    disabled={submitting || !isCheckoutValid}
+                    className="w-full bg-black text-white border border-black py-3.5 text-xs font-bold uppercase tracking-[0.08em] hover:bg-white hover:text-black disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-black disabled:hover:text-white cursor-pointer transition-colors"
+                  >
+                    {submitting
+                      ? 'CREATING PAYMENT QR...'
+                      : `CREATE PAYMENT — ${formatVND(subtotal)}`}
+                  </button>
+                )}
+              </form>
+
+              {/* Inline QR Payment Panel directly under Shipping Information */}
+              {confirmedOrder && (
+                <div
+                  ref={paymentSectionRef}
+                  className="border-t-2 border-black pt-4 space-y-3"
+                >
+                  <div
+                    className={`border p-3.5 space-y-2 ${
+                      isOrderPaid
+                        ? 'border-emerald-700 bg-emerald-50/70'
+                        : 'border-black bg-[#F4F4F4]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.06em] ${
+                          isOrderPaid ? 'text-emerald-800' : 'text-[#9E3E24]'
+                        }`}
+                      >
+                        {isOrderPaid && <CheckCircle2 size={13} aria-hidden="true" />}
+                        {isOrderPaid ? 'PAYMENT CONFIRMED' : 'AWAITING PAYMENT'}
+                      </span>
+                      <span className="font-mono text-[10px] uppercase text-[#555555]">
+                        BANK TRANSFER
+                      </span>
+                    </div>
+
+                    <div className="font-mono-tabular text-sm font-bold text-black">
+                      {isOrderPaid
+                        ? `ORDER #${confirmedOrder.orderCode} PAID`
+                        : `PAYING FOR ORDER #${confirmedOrder.orderCode}`}
+                    </div>
+
+                    <p className="text-xs leading-relaxed text-[#333333]">
+                      {isOrderPaid
+                        ? 'Payment received. Your order is confirmed and a confirmation email has been sent.'
+                        : 'Scan the QR code below to pay for this order. Status updates automatically once your transfer completes.'}
+                    </p>
+
+                    {confirmedOrder.items && confirmedOrder.items.length > 0 && (
+                      <div className="border-t border-black/20 pt-2 mt-2 space-y-1">
+                        {confirmedOrder.items.map((item, idx) => (
+                          <div
+                            key={`${item.productName}-${item.size}-${idx}`}
+                            className="flex items-baseline justify-between gap-2 font-mono text-[10px] text-[#333333]"
+                          >
+                            <span className="truncate uppercase">
+                              {item.productName} ({item.size}
+                              {item.colorName ? ` / ${item.colorName}` : ''}) × {item.quantity}
+                            </span>
+                            <span className="font-mono-tabular font-bold text-black shrink-0">
+                              {formatVND(item.unitPriceVnd * item.quantity)}
+                            </span>
+                          </div>
+                        ))}
+                        <div className="flex items-baseline justify-between border-t border-black/20 pt-1.5 font-mono text-[11px] font-bold text-black">
+                          <span>{isOrderPaid ? 'TOTAL PAID' : 'TOTAL DUE'}</span>
+                          <span className="font-mono-tabular">
+                            {formatVND(confirmedOrder.totalVnd)}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <PaymentQrCard
+                    order={confirmedOrder}
+                    mode="customer"
+                    onOrderUpdated={setConfirmedOrder}
+                  />
+
+                  <div className="space-y-2 pt-1">
+                    {confirmedOrder.publicAccessToken && (
+                      <Link
+                        to={`/order/${confirmedOrder.orderCode}?token=${confirmedOrder.publicAccessToken}`}
+                        onClick={handleClose}
+                        className="block w-full text-center border border-black bg-white text-black hover:bg-black hover:text-white py-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors"
+                      >
+                        VIEW ORDER DETAILS →
+                      </Link>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleClose}
+                      className="w-full bg-black text-white border border-black py-3 text-xs font-bold uppercase tracking-[0.08em] cursor-pointer"
+                    >
+                      CONTINUE BROWSING
+                    </button>
+                  </div>
                 </div>
               )}
-
-              <div>
-                <label
-                  htmlFor="checkout-name"
-                  className="block font-mono text-[10px] font-bold uppercase mb-1"
-                >
-                  FULL NAME
-                </label>
-                <input
-                  id="checkout-name"
-                  type="text"
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  className="w-full border border-black bg-[#F4F4F4] px-3 py-2.5 text-xs uppercase text-black"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="checkout-phone"
-                  className="block font-mono text-[10px] font-bold uppercase mb-1"
-                >
-                  PHONE NUMBER (VN)
-                </label>
-                <input
-                  id="checkout-phone"
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="0901 234 567"
-                  className="w-full border border-black bg-[#F4F4F4] px-3 py-2.5 font-mono text-xs text-black"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="checkout-email"
-                  className="block font-mono text-[10px] font-bold uppercase mb-1"
-                >
-                  EMAIL {user ? '(OPTIONAL)' : '(FOR ORDER DETAILS)'}
-                </label>
-                <input
-                  id="checkout-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="w-full border border-black bg-[#F4F4F4] px-3 py-2.5 font-mono text-xs text-black"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="checkout-address"
-                  className="block font-mono text-[10px] font-bold uppercase mb-1"
-                >
-                  DELIVERY ADDRESS
-                </label>
-                <input
-                  id="checkout-address"
-                  type="text"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder="QUAN 1, TP.HCM / LA GI, BINH THUAN"
-                  className="w-full border border-black bg-[#F4F4F4] px-3 py-2.5 text-xs uppercase text-black"
-                />
-              </div>
-
-              <div>
-                <div className="font-mono text-[10px] font-bold uppercase mb-1.5">
-                  PAYMENT METHOD
-                </div>
-                <div className="grid grid-cols-2 border border-black">
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('BANK')}
-                    className={`py-2.5 font-mono text-[10px] font-bold uppercase cursor-pointer ${
-                      paymentMethod === 'BANK'
-                        ? 'bg-black text-white'
-                        : 'bg-white text-black'
-                    }`}
-                  >
-                    BANK TRANSFER
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('COD')}
-                    className={`py-2.5 font-mono text-[10px] font-bold uppercase border-l border-black cursor-pointer ${
-                      paymentMethod === 'COD'
-                        ? 'bg-black text-white'
-                        : 'bg-white text-black'
-                    }`}
-                  >
-                    CASH ON DELIVERY
-                  </button>
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full bg-black text-white border border-black py-3.5 text-xs font-bold uppercase tracking-[0.08em] hover:bg-white hover:text-black disabled:opacity-50 cursor-pointer transition-colors"
-              >
-                {submitting ? 'PLACING ORDER...' : `CONFIRM ORDER — ${formatVND(subtotal)}`}
-              </button>
-            </form>
+            </div>
           ) : (
             <ul className="divide-y divide-[#E0E0E0] border-b border-[#E0E0E0]">
               {items.map((item) => (

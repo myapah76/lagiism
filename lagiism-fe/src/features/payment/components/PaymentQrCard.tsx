@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { QrCode, RefreshCw } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { adminService } from '../../../services/admin.service';
 import { userService } from '../../../services/user.service';
@@ -34,7 +34,30 @@ export function PaymentQrCard({ order, mode, onOrderUpdated }: PaymentQrCardProp
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  if (!isPendingTransferOrder(order)) {
+  const pending = isPendingTransferOrder(order);
+
+  // Auto-poll payment status every 5s in customer mode so scanning QR confirms automatically
+  useEffect(() => {
+    if (mode !== 'customer' || !pending || !order.payosQrCode) return;
+    let active = true;
+    const timer = window.setInterval(async () => {
+      try {
+        const updated = await userService.syncOrderPayment(order.orderCode);
+        if (!active) return;
+        if ((updated.paymentStatus || '').toUpperCase() !== (order.paymentStatus || '').toUpperCase()) {
+          onOrderUpdated?.(updated);
+        }
+      } catch {
+        // Silent retry on next poll interval
+      }
+    }, 5000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [mode, pending, order.orderCode, order.payosQrCode, order.paymentStatus, onOrderUpdated]);
+
+  if (!pending) {
     return null;
   }
 
