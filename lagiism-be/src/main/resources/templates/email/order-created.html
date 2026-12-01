@@ -1,80 +1,233 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8"/>
-    <title>LAGIISM Order Confirmation</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title th:text="'Xác nhận đơn hàng #' + ${orderCode} + ' — LAGIISM'">Xác nhận đơn hàng — LAGIISM</title>
 </head>
-<body style="margin:0;padding:24px;background:#ffffff;color:#111111;font-family:Inter,Arial,sans-serif;">
-<div style="max-width:560px;margin:0 auto;border:1px solid #111111;padding:28px;">
-    <p style="font-family:'Courier New',monospace;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#555555;margin:0;">
-        LAGIISM // ORDER CONFIRMATION
-    </p>
-    <h1 style="font-size:20px;font-weight:900;letter-spacing:-0.02em;text-transform:uppercase;margin:10px 0 12px;">
-        ĐÃ NHẬN ĐƠN HÀNG · ORDER RECEIVED
-    </h1>
-    <p style="font-size:13px;line-height:1.55;margin:0 0 6px;">
-        <strong>VN:</strong> Cảm ơn <span th:text="${recipientName}">bạn</span>! Đơn hàng <strong th:text="${orderCode}">LG-000000</strong> đã được tạo. Bạn có thể xem chi tiết đơn hàng và thanh toán bất cứ lúc nào qua nút bên dưới.
-    </p>
-    <p style="font-size:13px;line-height:1.55;color:#444444;margin:0 0 20px;">
-        <strong>EN:</strong> Thank you, <span th:text="${recipientName}">Customer</span>! Your order <strong th:text="${orderCode}">LG-000000</strong> has been placed. View your order details and payment status anytime using the button below.
-    </p>
+<body style="margin:0;padding:0;background-color:#F7F6F3;color:#111111;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F7F6F3;padding:32px 12px;">
+    <tr>
+        <td align="center">
+            <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;background-color:#FFFFFF;border:1px solid #E5E4DF;">
 
-    <div style="margin:0 0 22px;">
-        <a th:href="${orderDetailUrl}"
-           style="display:inline-block;background:#111111;color:#ffffff;text-decoration:none;padding:12px 20px;font-family:'Courier New',monospace;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;">
-            XEM ĐƠN HÀNG / VIEW ORDER DETAILS &rarr;
-        </a>
-    </div>
+                <!-- A. Brand Header -->
+                <tr>
+                    <td style="padding:32px 36px 24px 36px;border-bottom:1px solid #111111;">
+                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                            <tr>
+                                <td align="left" valign="middle">
+                                    <img th:src="${logoSrc}" src="cid:lagiism-logo" alt="LAGIISM" width="144" style="display:block;width:144px;height:auto;border:0;outline:none;text-decoration:none;"/>
+                                </td>
+                                <td align="right" valign="middle" style="font-family:'Courier New',Courier,monospace;font-size:11px;letter-spacing:0.08em;color:#6E6D68;text-transform:uppercase;">
+                                    <span th:text="'#' + ${orderCode}">#LG-20261201-000000</span>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
 
-    <table style="width:100%;border-collapse:collapse;border:1px solid #111111;font-size:12px;margin-bottom:18px;">
-        <tr>
-            <td style="padding:8px 10px;border-bottom:1px solid #e0e0e0;background:#f4f4f4;font-family:'Courier New',monospace;font-weight:700;width:42%;">Mã đơn / Order Code</td>
-            <td style="padding:8px 10px;border-bottom:1px solid #e0e0e0;font-family:'Courier New',monospace;font-weight:700;" th:text="${orderCode}">LG-000000</td>
-        </tr>
-        <tr>
-            <td style="padding:8px 10px;border-bottom:1px solid #e0e0e0;background:#f4f4f4;font-family:'Courier New',monospace;font-weight:700;">Người nhận / Recipient</td>
-            <td style="padding:8px 10px;border-bottom:1px solid #e0e0e0;" th:text="${recipientName}">Customer</td>
-        </tr>
-        <tr>
-            <td style="padding:8px 10px;border-bottom:1px solid #e0e0e0;background:#f4f4f4;font-family:'Courier New',monospace;font-weight:700;">Điện thoại / Phone</td>
-            <td style="padding:8px 10px;border-bottom:1px solid #e0e0e0;font-family:'Courier New',monospace;" th:text="${recipientPhone}">0900000000</td>
-        </tr>
-        <tr>
-            <td style="padding:8px 10px;border-bottom:1px solid #e0e0e0;background:#f4f4f4;font-family:'Courier New',monospace;font-weight:700;">Địa chỉ / Address</td>
-            <td style="padding:8px 10px;border-bottom:1px solid #e0e0e0;" th:text="${shippingAddress}">Address</td>
-        </tr>
-        <tr>
-            <td style="padding:8px 10px;border-bottom:1px solid #e0e0e0;background:#f4f4f4;font-family:'Courier New',monospace;font-weight:700;">Thanh toán / Payment</td>
-            <td style="padding:8px 10px;border-bottom:1px solid #e0e0e0;font-family:'Courier New',monospace;" th:text="${paymentSummary}">BANK · PENDING</td>
-        </tr>
-    </table>
+                <!-- B. Order Confirmation Message -->
+                <tr>
+                    <td style="padding:36px 36px 24px 36px;">
+                        <h1 style="margin:0 0 6px 0;font-size:22px;line-height:1.3;font-weight:700;letter-spacing:-0.02em;color:#111111;">
+                            Cảm ơn bạn đã đặt hàng tại LAGIISM.
+                        </h1>
+                        <p style="margin:0 0 22px 0;font-size:14px;line-height:1.45;font-weight:500;color:#6E6D68;">
+                            Thank you for shopping with LAGIISM.
+                        </p>
 
-    <table style="width:100%;border-collapse:collapse;border:1px solid #111111;font-size:12px;">
-        <thead>
-        <tr style="background:#111111;color:#ffffff;font-family:'Courier New',monospace;text-transform:uppercase;font-size:11px;">
-            <th style="padding:8px 10px;text-align:left;">Sản phẩm / Item</th>
-            <th style="padding:8px 10px;text-align:center;">Size × SL</th>
-            <th style="padding:8px 10px;text-align:right;">Thành tiền / Amount</th>
-        </tr>
-        </thead>
-        <tbody>
-        <tr th:each="item : ${items}">
-            <td style="padding:8px 10px;border-bottom:1px solid #e0e0e0;font-weight:700;" th:text="${item.name}">Product</td>
-            <td style="padding:8px 10px;border-bottom:1px solid #e0e0e0;text-align:center;font-family:'Courier New',monospace;" th:text="${item.sizeQty}">L × 1</td>
-            <td style="padding:8px 10px;border-bottom:1px solid #e0e0e0;text-align:right;font-family:'Courier New',monospace;" th:text="${item.lineTotal}">500,000 VND</td>
-        </tr>
-        </tbody>
-        <tfoot>
-        <tr style="background:#f4f4f4;font-family:'Courier New',monospace;font-weight:700;">
-            <td colspan="2" style="padding:10px;text-align:left;">TỔNG CỘNG / TOTAL</td>
-            <td style="padding:10px;text-align:right;" th:text="${totalFormatted}">500,000 VND</td>
-        </tr>
-        </tfoot>
-    </table>
+                        <p style="margin:0 0 12px 0;font-size:14px;line-height:1.65;color:#1F1F1F;">
+                            Xin chào <strong th:text="${customerNameVi}">Quý khách</strong>,
+                            <span th:text="${statusMessageVi}">LAGIISM đã tiếp nhận đơn hàng của bạn và đang tiến hành xử lý. Thông tin chi tiết được hiển thị bên dưới.</span>
+                        </p>
+                        <p style="margin:0 0 28px 0;font-size:13px;line-height:1.65;color:#555555;">
+                            Hello <strong th:text="${customerNameEn}">Valued Customer</strong>,
+                            <span th:text="${statusMessageEn}">We have received your order and it is now being processed. Please find your order details below.</span>
+                        </p>
 
-    <p style="font-size:11px;color:#555555;margin:18px 0 0;line-height:1.5;">
-        Giữ lại email này để theo dõi đơn hàng bất cứ lúc nào. / Keep this email to track your order anytime.
-    </p>
-</div>
+                        <!-- C. Primary CTA & Secondary Store Link -->
+                        <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                            <tr>
+                                <td align="center" bgcolor="#111111" style="background-color:#111111;">
+                                    <a th:href="${orderDetailUrl}"
+                                       target="_blank"
+                                       style="display:inline-block;padding:14px 26px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#FFFFFF;text-decoration:none;border:1px solid #111111;">
+                                        XEM CHI TIẾT ĐƠN HÀNG / VIEW ORDER
+                                    </a>
+                                </td>
+                                <td th:if="${storeUrl != null and !storeUrl.isEmpty()}" style="padding-left:18px;">
+                                    <a th:href="${storeUrl}"
+                                       target="_blank"
+                                       style="font-size:12px;font-weight:600;color:#111111;text-decoration:underline;letter-spacing:0.04em;">
+                                        Ghé thăm cửa hàng / Visit Store
+                                    </a>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+
+                <!-- Divider -->
+                <tr>
+                    <td style="padding:0 36px;">
+                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                            <tr><td style="border-top:1px solid #E5E4DF;font-size:1px;line-height:1px;">&nbsp;</td></tr>
+                        </table>
+                    </td>
+                </tr>
+
+                <!-- D. Order Items -->
+                <tr>
+                    <td style="padding:28px 36px 8px 36px;">
+                        <p style="margin:0 0 18px 0;font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#6E6D68;">
+                            CHI TIẾT SẢN PHẨM / ORDER SUMMARY
+                        </p>
+
+                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                            <tr th:each="item : ${items}">
+                                <td width="76" valign="top" style="padding:0 16px 20px 0;">
+                                    <img th:if="${item.hasPublicImage}"
+                                         th:src="${item.imageUrl}"
+                                         th:alt="${item.name}"
+                                         width="64"
+                                         height="80"
+                                         style="display:block;width:64px;height:80px;object-fit:cover;border:1px solid #E5E4DF;background-color:#F4F3EF;"/>
+                                    <table th:unless="${item.hasPublicImage}" role="presentation" width="64" height="80" cellspacing="0" cellpadding="0" border="0" style="width:64px;height:80px;border:1px solid #E5E4DF;background-color:#F4F3EF;">
+                                        <tr>
+                                            <td align="center" valign="middle" style="font-family:'Courier New',Courier,monospace;font-size:9px;font-weight:700;letter-spacing:0.08em;color:#6E6D68;">
+                                                LAGIISM
+                                            </td>
+                                        </tr>
+                                    </table>
+                                </td>
+                                <td valign="top" style="padding:0 12px 20px 0;">
+                                    <p style="margin:0 0 4px 0;font-size:14px;font-weight:700;line-height:1.35;color:#111111;" th:text="${item.name}">
+                                        LAGIISM Product
+                                    </p>
+                                    <p style="margin:0 0 4px 0;font-size:12px;line-height:1.45;color:#6E6D68;" th:text="${item.variantLine}">
+                                        Washed Charcoal · Size L
+                                    </p>
+                                    <p style="margin:0;font-size:12px;line-height:1.45;color:#6E6D68;" th:text="'Số lượng / Qty: ' + ${item.quantity} + ' × ' + ${item.unitPrice}">
+                                        Số lượng / Qty: 1 × 450.000 ₫
+                                    </p>
+                                </td>
+                                <td align="right" valign="top" style="padding:0 0 20px 0;white-space:nowrap;font-size:14px;font-weight:600;color:#111111;" th:text="${item.lineTotal}">
+                                    450.000 ₫
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+
+                <!-- E. Order Totals -->
+                <tr>
+                    <td style="padding:0 36px 28px 36px;">
+                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-top:1px solid #E5E4DF;padding-top:16px;">
+                            <tr>
+                                <td style="padding:6px 0;font-size:13px;color:#6E6D68;">Tạm tính / Subtotal</td>
+                                <td align="right" style="padding:6px 0;font-size:13px;color:#111111;" th:text="${subtotalFormatted}">450.000 ₫</td>
+                            </tr>
+                            <tr>
+                                <td style="padding:6px 0;font-size:13px;color:#6E6D68;">Giảm giá / Discount</td>
+                                <td align="right" style="padding:6px 0;font-size:13px;color:#111111;" th:text="${discountFormatted}">0 ₫</td>
+                            </tr>
+                            <tr>
+                                <td style="padding:6px 0 14px 0;font-size:13px;color:#6E6D68;">Vận chuyển / Shipping</td>
+                                <td align="right" style="padding:6px 0 14px 0;font-size:13px;color:#111111;" th:text="${shippingFeeLabel}">Miễn phí / Free</td>
+                            </tr>
+                            <tr>
+                                <td style="padding:16px 0 0 0;border-top:1px solid #111111;font-size:14px;font-weight:700;color:#111111;text-transform:uppercase;letter-spacing:0.04em;">
+                                    Tổng cộng / Total
+                                </td>
+                                <td align="right" style="padding:16px 0 0 0;border-top:1px solid #111111;font-size:18px;font-weight:700;color:#111111;" th:text="${totalFormatted}">
+                                    450.000 ₫
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+
+                <!-- Divider -->
+                <tr>
+                    <td style="padding:0 36px;">
+                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                            <tr><td style="border-top:1px solid #E5E4DF;font-size:1px;line-height:1px;">&nbsp;</td></tr>
+                        </table>
+                    </td>
+                </tr>
+
+                <!-- F. Customer Information -->
+                <tr>
+                    <td style="padding:28px 36px 32px 36px;">
+                        <p style="margin:0 0 18px 0;font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#6E6D68;">
+                            THÔNG TIN KHÁCH HÀNG / CUSTOMER INFORMATION
+                        </p>
+
+                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                            <tr>
+                                <td width="50%" valign="top" style="padding:0 16px 20px 0;">
+                                    <p style="margin:0 0 6px 0;font-size:12px;font-weight:700;color:#111111;">
+                                        Địa chỉ giao hàng / Shipping Address
+                                    </p>
+                                    <p style="margin:0 0 3px 0;font-size:13px;line-height:1.55;color:#333333;" th:text="${customerNameEn}">Valued Customer</p>
+                                    <p style="margin:0 0 3px 0;font-size:13px;line-height:1.55;color:#333333;" th:text="${recipientPhone}">0900 000 000</p>
+                                    <p style="margin:0;font-size:13px;line-height:1.55;color:#555555;" th:text="${shippingAddress}">Address</p>
+                                </td>
+                                <td width="50%" valign="top" style="padding:0 0 20px 16px;">
+                                    <p style="margin:0 0 6px 0;font-size:12px;font-weight:700;color:#111111;">
+                                        Thanh toán / Payment
+                                    </p>
+                                    <p style="margin:0 0 4px 0;font-size:13px;line-height:1.55;color:#333333;" th:text="${paymentMethodLabel}">
+                                        Chuyển khoản / Bank Transfer
+                                    </p>
+                                    <p style="margin:0 0 14px 0;font-size:12px;line-height:1.5;color:#6E6D68;" th:text="${paymentStatusLabel}">
+                                        Chờ xác nhận thanh toán / Awaiting Payment
+                                    </p>
+
+                                    <p style="margin:0 0 6px 0;font-size:12px;font-weight:700;color:#111111;">
+                                        Trạng thái đơn / Order Status
+                                    </p>
+                                    <p style="margin:0;font-size:13px;line-height:1.55;color:#333333;" th:text="${orderStatusLabel}">
+                                        Đang chờ xác nhận / Pending Confirmation
+                                    </p>
+                                </td>
+                            </tr>
+                            <tr th:if="${shippingCode != null and !shippingCode.isEmpty()}">
+                                <td colspan="2" style="padding-top:4px;">
+                                    <p style="margin:0 0 4px 0;font-size:12px;font-weight:700;color:#111111;">
+                                        Vận chuyển / Shipping Tracking
+                                    </p>
+                                    <p style="margin:0;font-size:13px;line-height:1.55;color:#333333;">
+                                        <span th:text="${shippingCode}">TRACK123</span>
+                                        <span th:if="${trackingUrl != null and !trackingUrl.isEmpty()}">
+                                            &nbsp;·&nbsp;<a th:href="${trackingUrl}" target="_blank" style="color:#111111;font-weight:600;text-decoration:underline;">Theo dõi đơn hàng / Track Package</a>
+                                        </span>
+                                    </p>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+
+                <!-- G. Footer -->
+                <tr>
+                    <td style="padding:28px 36px;background-color:#FAF9F6;border-top:1px solid #E5E4DF;">
+                        <p style="margin:0 0 6px 0;font-size:12px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#111111;">
+                            LAGIISM
+                        </p>
+                        <p style="margin:0 0 8px 0;font-size:12px;line-height:1.6;color:#555555;">
+                            Cảm ơn bạn đã đồng hành cùng LAGIISM. Nếu có bất kỳ câu hỏi nào về đơn hàng, vui lòng nhắn tin trực tiếp cho <strong>Fanpage hoặc Instagram chính thức của LAGIISM</strong> để được hỗ trợ nhanh nhất.
+                        </p>
+                        <p style="margin:0;font-size:12px;line-height:1.6;color:#6E6D68;">
+                            Thank you for being part of LAGIISM. For any questions regarding your order, please message our official LAGIISM Fanpage or Instagram for prompt assistance.
+                        </p>
+                    </td>
+                </tr>
+
+            </table>
+        </td>
+    </tr>
+</table>
 </body>
 </html>

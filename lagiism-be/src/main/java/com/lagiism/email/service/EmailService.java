@@ -1,6 +1,7 @@
 package com.lagiism.email.service;
 
 import com.lagiism.account.service.AuditLogService;
+import com.lagiism.cms.repository.SiteSettingRepository;
 import com.lagiism.email.dto.SmtpConfigDto;
 import com.lagiism.email.dto.UpdateSmtpConfigRequest;
 import com.lagiism.email.entity.SmtpConfig;
@@ -13,6 +14,8 @@ import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
@@ -29,12 +32,18 @@ import java.util.*;
 public class EmailService {
 
     private static final Logger log = LoggerFactory.getLogger(EmailService.class);
+    private static final String LOGO_CID = "lagiism-logo";
+    private static final String LOGO_CLASSPATH = "static/email/lagiism-logo.png";
 
     private final SmtpConfigRepository smtpConfigRepository;
+    private final SiteSettingRepository siteSettingRepository;
     private final AesGcmCryptoService cryptoService;
     private final TemplateEngine templateEngine;
     private final AuditLogService auditLogService;
     private final SmtpConfigMapper smtpConfigMapper;
+
+    @Value("${app.frontend-url:http://localhost:5173}")
+    private String frontendUrl;
 
     @Transactional(readOnly = true)
     public Optional<SmtpConfigDto> getConfig() {
@@ -104,6 +113,12 @@ public class EmailService {
         }
     }
 
+    public String renderOrderConfirmationHtml(Order order, String orderDetailUrl) {
+        String customLogoUrl = resolvePublicLogoUrl();
+        Context ctx = buildOrderEmailContext(order, orderDetailUrl, customLogoUrl);
+        return templateEngine.process("email/order-created", ctx);
+    }
+
     public void sendOrderCreatedEmail(Order order, String orderDetailUrl) {
         String toEmail = resolveOrderEmail(order);
         if (toEmail == null) {
@@ -117,21 +132,62 @@ public class EmailService {
 
         SmtpConfig config = configOpt.get();
         JavaMailSenderImpl mailSender = buildMailSender(config);
-        Context ctx = buildOrderEmailContext(order);
-        ctx.setVariable("orderDetailUrl", orderDetailUrl);
+        String customLogoUrl = resolvePublicLogoUrl();
+        Context ctx = buildOrderEmailContext(order, orderDetailUrl, customLogoUrl);
         String htmlBody = templateEngine.process("email/order-created", ctx);
 
         try {
             MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
+            MimeMessageHelper helper = new MimeMessageHelper(message, MimeMessageHelper.MULTIPART_MODE_RELATED, StandardCharsets.UTF_8.name());
             helper.setFrom(config.getFromEmail(), config.getFromName());
             helper.setTo(toEmail);
-            helper.setSubject("LAGIISM // Xác nhận đơn hàng · Order Confirmation (#" + order.getOrderCode() + ")");
+            helper.setSubject("Xác nhận đơn hàng #" + order.getOrderCode() + " — LAGIISM");
             helper.setText(htmlBody, true);
+            attachInlineLogoIfNeeded(helper, customLogoUrl);
             mailSender.send(message);
             log.info("Sent order-created email to {} for order {}", toEmail, order.getOrderCode());
         } catch (Exception e) {
             log.error("Failed to send order-created email to {} for order {}: {}", toEmail, order.getOrderCode(), e.getMessage());
+        }
+    }
+
+    public String renderOrderCancelledHtml(Order order) {
+        String customLogoUrl = resolvePublicLogoUrl();
+        String orderDetailUrl = buildPublicOrderUrl(order);
+        Context ctx = buildOrderEmailContext(order, orderDetailUrl, customLogoUrl);
+        return templateEngine.process("email/order-cancelled", ctx);
+    }
+
+    public void sendOrderCancelledEmail(Order order) {
+        String toEmail = resolveOrderEmail(order);
+        if (toEmail == null) {
+            return;
+        }
+        Optional<SmtpConfig> configOpt = smtpConfigRepository.findTopByOrderByIdAsc();
+        if (configOpt.isEmpty() || !configOpt.get().isEnabled()) {
+            log.warn("SMTP is not configured or disabled; skipping order-cancelled email for {}", order.getOrderCode());
+            return;
+        }
+
+        SmtpConfig config = configOpt.get();
+        JavaMailSenderImpl mailSender = buildMailSender(config);
+        String customLogoUrl = resolvePublicLogoUrl();
+        String orderDetailUrl = buildPublicOrderUrl(order);
+        Context ctx = buildOrderEmailContext(order, orderDetailUrl, customLogoUrl);
+        String htmlBody = templateEngine.process("email/order-cancelled", ctx);
+
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, MimeMessageHelper.MULTIPART_MODE_RELATED, StandardCharsets.UTF_8.name());
+            helper.setFrom(config.getFromEmail(), config.getFromName());
+            helper.setTo(toEmail);
+            helper.setSubject("Thông báo hủy đơn hàng #" + order.getOrderCode() + " — LAGIISM");
+            helper.setText(htmlBody, true);
+            attachInlineLogoIfNeeded(helper, customLogoUrl);
+            mailSender.send(message);
+            log.info("Sent order-cancelled email to {} for order {}", toEmail, order.getOrderCode());
+        } catch (Exception e) {
+            log.error("Failed to send order-cancelled email to {} for order {}: {}", toEmail, order.getOrderCode(), e.getMessage());
         }
     }
 
@@ -148,21 +204,60 @@ public class EmailService {
 
         SmtpConfig config = configOpt.get();
         JavaMailSenderImpl mailSender = buildMailSender(config);
-        Context ctx = buildOrderEmailContext(order);
+        String customLogoUrl = resolvePublicLogoUrl();
+        String orderDetailUrl = buildPublicOrderUrl(order);
+        Context ctx = buildOrderEmailContext(order, orderDetailUrl, customLogoUrl);
         String htmlBody = templateEngine.process("email/order-completed", ctx);
 
         try {
             MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
+            MimeMessageHelper helper = new MimeMessageHelper(message, MimeMessageHelper.MULTIPART_MODE_RELATED, StandardCharsets.UTF_8.name());
             helper.setFrom(config.getFromEmail(), config.getFromName());
             helper.setTo(toEmail);
-            helper.setSubject("LAGIISM // Đơn hàng hoàn tất · Order Completed (#" + order.getOrderCode() + ")");
+            helper.setSubject("Đơn hàng hoàn tất #" + order.getOrderCode() + " — LAGIISM");
             helper.setText(htmlBody, true);
+            attachInlineLogoIfNeeded(helper, customLogoUrl);
             mailSender.send(message);
             log.info("Sent order-completed email to {} for order {}", toEmail, order.getOrderCode());
         } catch (Exception e) {
             log.error("Failed to send order-completed email to {} for order {}: {}", toEmail, order.getOrderCode(), e.getMessage());
         }
+    }
+
+    private void attachInlineLogoIfNeeded(MimeMessageHelper helper, String customLogoUrl) {
+        if (customLogoUrl != null) {
+            return;
+        }
+        try {
+            ClassPathResource logoResource = new ClassPathResource(LOGO_CLASSPATH);
+            if (logoResource.exists()) {
+                helper.addInline(LOGO_CID, logoResource, "image/png");
+            }
+        } catch (Exception e) {
+            log.warn("Could not attach inline LAGIISM logo: {}", e.getMessage());
+        }
+    }
+
+    private String resolvePublicLogoUrl() {
+        return siteSettingRepository.findBySettingKey("brand_logo_url")
+                .map(s -> s.getSettingValue() != null ? s.getSettingValue().trim() : "")
+                .filter(this::isPublicHttpsUrl)
+                .orElse(null);
+    }
+
+    private String resolveSupportEmail() {
+        return siteSettingRepository.findBySettingKey("contact_email")
+                .map(s -> s.getSettingValue() != null ? s.getSettingValue().trim() : "")
+                .filter(s -> !s.isBlank())
+                .orElse("studio@lagiism.com");
+    }
+
+    private String buildPublicOrderUrl(Order order) {
+        if (order == null || order.getPublicAccessToken() == null || order.getPublicAccessToken().isBlank()) {
+            return null;
+        }
+        String baseUrl = frontendUrl != null ? frontendUrl.replaceAll("/+$", "") : "http://localhost:5173";
+        return baseUrl + "/order/" + order.getOrderCode() + "?token=" + order.getPublicAccessToken();
     }
 
     private String resolveOrderEmail(Order order) {
@@ -178,35 +273,136 @@ public class EmailService {
         return null;
     }
 
-    private Context buildOrderEmailContext(Order order) {
-        NumberFormat nf = NumberFormat.getNumberInstance(Locale.US);
+    private Context buildOrderEmailContext(Order order, String orderDetailUrl, String customLogoUrl) {
         String address = order.getShippingAddress();
         if (order.getShippingCity() != null && !order.getShippingCity().isBlank()) {
             address = address + ", " + order.getShippingCity();
         }
-        String paymentSummary = order.getPaymentMethod() + " · "
-                + (order.getPaymentStatus() != null ? order.getPaymentStatus() : "PENDING");
 
-        List<Map<String, String>> itemRows = new ArrayList<>();
+        String sanitizedName = sanitizeCustomerName(order.getRecipientName());
+        String customerNameVi = sanitizedName != null ? sanitizedName : "Quý khách";
+        String customerNameEn = sanitizedName != null ? sanitizedName : "Valued Customer";
+
+        long subtotal = 0L;
+        List<Map<String, Object>> itemRows = new ArrayList<>();
         for (OrderItem item : order.getItems()) {
-            Map<String, String> row = new HashMap<>();
+            long lineTotal = item.getUnitPriceVnd() * item.getQuantity();
+            subtotal += lineTotal;
+            String variantLine = (item.getColorName() != null && !item.getColorName().isBlank())
+                    ? item.getColorName().trim() + " · Size " + item.getSize()
+                    : "Size " + item.getSize();
+            boolean hasPublicImg = isPublicHttpsUrl(item.getImageUrl());
+
+            Map<String, Object> row = new HashMap<>();
             row.put("name", item.getProductName());
-            row.put("sizeQty", item.getSize() + " × " + item.getQuantity());
-            row.put("lineTotal", nf.format(item.getUnitPriceVnd() * item.getQuantity()) + " VND");
+            row.put("variantLine", variantLine);
+            row.put("quantity", item.getQuantity());
+            row.put("unitPrice", formatVnd(item.getUnitPriceVnd()));
+            row.put("lineTotal", formatVnd(lineTotal));
+            row.put("imageUrl", hasPublicImg ? item.getImageUrl().trim() : null);
+            row.put("hasPublicImage", hasPublicImg);
             itemRows.add(row);
         }
 
+        long discount = Math.max(0L, subtotal - order.getTotalVnd());
+        String shippingFeeLabel = order.getTotalVnd() >= 1_000_000L
+                ? "Miễn phí / Free"
+                : "Theo đơn vị vận chuyển / Standard";
+
+        String paymentMethod = order.getPaymentMethod() != null ? order.getPaymentMethod().trim().toUpperCase() : "BANK";
+        String paymentStatus = order.getPaymentStatus() != null ? order.getPaymentStatus().trim().toUpperCase() : "PENDING";
+        String orderStatus = order.getStatus() != null ? order.getStatus().trim().toUpperCase() : "PENDING";
+
+        String paymentMethodLabel = "COD".equals(paymentMethod)
+                ? "Thanh toán khi nhận hàng (COD) / Cash on Delivery"
+                : "Chuyển khoản ngân hàng / Bank Transfer";
+
+        String paymentStatusLabel = switch (paymentStatus) {
+            case "PAID" -> "Đã thanh toán / Paid";
+            case "CANCELLED", "EXPIRED" -> "Đã hủy / Cancelled";
+            default -> "Chờ xác nhận thanh toán / Awaiting Payment Confirmation";
+        };
+
+        String orderStatusLabel = switch (orderStatus) {
+            case "CONFIRMED" -> "Đã xác nhận / Confirmed";
+            case "SHIPPING" -> "Đang giao hàng / Shipped";
+            case "DELIVERED" -> "Đã giao thành công / Delivered";
+            case "CANCELLED" -> "Đã hủy / Cancelled";
+            default -> "Đang chờ xác nhận / Pending";
+        };
+
+        String statusMessageVi;
+        String statusMessageEn;
+        if ("PENDING".equals(orderStatus) && !"PAID".equals(paymentStatus) && !"COD".equals(paymentMethod)) {
+            statusMessageVi = "LAGIISM đã tiếp nhận đơn hàng của bạn. Đơn hàng đang chờ xác nhận thanh toán; bạn có thể truy cập trang chi tiết đơn hàng bên dưới để hoàn tất chuyển khoản và theo dõi trạng thái.";
+            statusMessageEn = "We have received your order. It is currently awaiting payment confirmation; you can open your order page below to complete payment and track its status.";
+        } else if ("CONFIRMED".equals(orderStatus)) {
+            statusMessageVi = "LAGIISM đã tiếp nhận và xác nhận đơn hàng của bạn. Chúng tôi đang chuẩn bị sản phẩm và sẽ cập nhật mã vận đơn khi bàn giao vận chuyển.";
+            statusMessageEn = "We have received and confirmed your order. Our studio is preparing your items and will share tracking details once dispatched.";
+        } else {
+            statusMessageVi = "LAGIISM đã tiếp nhận đơn hàng của bạn và đang tiến hành xử lý. Bạn có thể xem chi tiết đơn hàng và theo dõi trạng thái bất cứ lúc nào.";
+            statusMessageEn = "We have received your order and it is now being processed. You can visit your order page anytime to review your purchase and track its current status.";
+        }
+
+        String storeUrl = (frontendUrl != null && isPublicHttpsUrl(frontendUrl))
+                ? frontendUrl.replaceAll("/+$", "")
+                : null;
+
         Context ctx = new Context();
+        ctx.setVariable("logoSrc", customLogoUrl != null ? customLogoUrl : "cid:" + LOGO_CID);
         ctx.setVariable("orderCode", order.getOrderCode());
-        ctx.setVariable("recipientName", order.getRecipientName());
+        ctx.setVariable("customerNameVi", customerNameVi);
+        ctx.setVariable("customerNameEn", customerNameEn);
+        ctx.setVariable("statusMessageVi", statusMessageVi);
+        ctx.setVariable("statusMessageEn", statusMessageEn);
+        ctx.setVariable("orderDetailUrl", orderDetailUrl);
+        ctx.setVariable("storeUrl", storeUrl);
+        ctx.setVariable("supportEmail", resolveSupportEmail());
         ctx.setVariable("recipientPhone", order.getRecipientPhone());
         ctx.setVariable("shippingAddress", address);
-        ctx.setVariable("paymentSummary", paymentSummary);
+        ctx.setVariable("paymentMethodLabel", paymentMethodLabel);
+        ctx.setVariable("paymentStatusLabel", paymentStatusLabel);
+        ctx.setVariable("orderStatusLabel", orderStatusLabel);
         ctx.setVariable("shippingCode", order.getShippingCode());
         ctx.setVariable("trackingUrl", order.getTrackingUrl());
         ctx.setVariable("items", itemRows);
-        ctx.setVariable("totalFormatted", nf.format(order.getTotalVnd()) + " VND");
+        ctx.setVariable("subtotalFormatted", formatVnd(subtotal));
+        ctx.setVariable("discountFormatted", formatVnd(discount));
+        ctx.setVariable("shippingFeeLabel", shippingFeeLabel);
+        ctx.setVariable("totalFormatted", formatVnd(order.getTotalVnd()));
         return ctx;
+    }
+
+    private String sanitizeCustomerName(String rawName) {
+        if (rawName == null || rawName.isBlank()) {
+            return null;
+        }
+        String trimmed = rawName.trim();
+        String lower = trimmed.toLowerCase(Locale.ROOT);
+        if (lower.contains("super admin")
+                || lower.contains("administrator")
+                || lower.equals("admin")
+                || lower.contains("lagiism admin")
+                || lower.contains("staff")
+                || lower.equals("system")) {
+            return null;
+        }
+        return trimmed;
+    }
+
+    private boolean isPublicHttpsUrl(String url) {
+        if (url == null || url.isBlank()) {
+            return false;
+        }
+        String lower = url.trim().toLowerCase(Locale.ROOT);
+        return lower.startsWith("https://")
+                && !lower.contains("localhost")
+                && !lower.contains("127.0.0.1");
+    }
+
+    private String formatVnd(long amount) {
+        NumberFormat nf = NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN"));
+        return nf.format(amount) + " ₫";
     }
 
     private JavaMailSenderImpl buildMailSender(SmtpConfig config) {
