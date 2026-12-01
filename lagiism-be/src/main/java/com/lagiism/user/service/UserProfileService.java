@@ -71,7 +71,7 @@ public class UserProfileService {
     @Transactional
     public OrderDto placeOrder(String email, CreateOrderRequest request) {
         User user = getUserByEmail(email);
-        String paymentMethod = normalizePayment(request.paymentMethod());
+        String paymentMethod = "BANK";
         Order saved = createOrderInternal(
                 user,
                 "WEBSITE",
@@ -93,7 +93,7 @@ public class UserProfileService {
 
     @Transactional
     public OrderDto placeGuestOrder(CreateOrderRequest request) {
-        String paymentMethod = normalizePayment(request.paymentMethod());
+        String paymentMethod = "BANK";
         Order saved = createOrderInternal(
                 null,
                 "WEBSITE",
@@ -198,8 +198,10 @@ public class UserProfileService {
         Order saved = orderRepository.save(order);
         auditLogService.record(actorEmail, "ORDER_STATUS_UPDATED", "ORDER", saved.getOrderCode(),
                 "Status updated to " + saved.getStatus());
-        if ("DELIVERED".equals(nextStatus) && !"DELIVERED".equalsIgnoreCase(previousStatus)) {
-            emailService.sendOrderCompletedEmail(saved);
+        if ("CONFIRMED".equals(nextStatus) && !"CONFIRMED".equalsIgnoreCase(previousStatus)) {
+            emailService.sendOrderCreatedEmail(saved, buildOrderDetailUrl(saved));
+        } else if ("CANCELLED".equals(nextStatus) && !"CANCELLED".equalsIgnoreCase(previousStatus)) {
+            emailService.sendOrderCancelledEmail(saved);
         }
         return mapper.toOrderDto(saved);
     }
@@ -213,9 +215,10 @@ public class UserProfileService {
                 if ("PENDING".equalsIgnoreCase(order.getStatus())) {
                     order.setStatus("CONFIRMED");
                 }
-                orderRepository.save(order);
-                auditLogService.record("payos-webhook", "ORDER_PAID", "ORDER", order.getOrderCode(),
+                Order saved = orderRepository.save(order);
+                auditLogService.record("payos-webhook", "ORDER_PAID", "ORDER", saved.getOrderCode(),
                         "PayOS payment confirmed for orderCode=" + payosOrderCode);
+                emailService.sendOrderCreatedEmail(saved, buildOrderDetailUrl(saved));
             }
         });
     }
@@ -255,6 +258,7 @@ public class UserProfileService {
             }
             return order;
         }
+        boolean[] transitionedToPaid = {false};
         payOsService.fetchPaymentStatus(order.getPayosOrderCode()).ifPresent(payosStatus -> {
             if ("PAID".equalsIgnoreCase(payosStatus)) {
                 order.setPaymentStatus("PAID");
@@ -262,11 +266,16 @@ public class UserProfileService {
                 if ("PENDING".equalsIgnoreCase(order.getStatus())) {
                     order.setStatus("CONFIRMED");
                 }
+                transitionedToPaid[0] = true;
             } else if ("CANCELLED".equalsIgnoreCase(payosStatus) || "EXPIRED".equalsIgnoreCase(payosStatus)) {
                 order.setPaymentStatus(payosStatus.toUpperCase());
             }
         });
-        return orderRepository.save(order);
+        Order saved = orderRepository.save(order);
+        if (transitionedToPaid[0]) {
+            emailService.sendOrderCreatedEmail(saved, buildOrderDetailUrl(saved));
+        }
+        return saved;
     }
 
     @Transactional
@@ -287,6 +296,61 @@ public class UserProfileService {
         Order saved = orderRepository.save(order);
         auditLogService.record(actorEmail, "ORDER_TRACKING_UPDATED", "ORDER", saved.getOrderCode(),
                 "Tracking code: " + (code != null ? code : "cleared"));
+        return mapper.toOrderDto(saved);
+    }
+
+    @Transactional
+    public OrderDto updateOrderCustomerInfo(Long orderId,
+                                            UpdateOrderCustomerInfoRequest request,
+                                            String actorEmail) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + orderId));
+
+        String recipientName = request.recipientName().trim();
+        String recipientPhone = request.recipientPhone().trim();
+        String normalizedEmail = (request.recipientEmail() != null && !request.recipientEmail().isBlank())
+                ? request.recipientEmail().trim().toLowerCase()
+                : null;
+        String shippingAddress = request.shippingAddress().trim();
+        String shippingCity = (request.shippingCity() != null && !request.shippingCity().isBlank())
+                ? request.shippingCity().trim()
+                : null;
+
+        order.setRecipientName(recipientName);
+        order.setRecipientPhone(recipientPhone);
+        order.setRecipientEmail(normalizedEmail);
+        order.setShippingAddress(shippingAddress);
+        order.setShippingCity(shippingCity);
+
+        boolean profileUpdated = false;
+        if (request.updateUserProfile() && order.getUser() != null) {
+            User linkedUser = order.getUser();
+            if (normalizedEmail != null && !normalizedEmail.equalsIgnoreCase(linkedUser.getEmail())) {
+                userRepository.findByEmailIgnoreCase(normalizedEmail).ifPresent(existing -> {
+                    if (!existing.getId().equals(linkedUser.getId())) {
+                        throw new BadRequestException("Email is already used by another account.");
+                    }
+                });
+                linkedUser.setEmail(normalizedEmail);
+            }
+            linkedUser.setFullName(recipientName);
+            linkedUser.setPhone(recipientPhone);
+            linkedUser.setDefaultAddress(shippingAddress);
+            linkedUser.setDefaultCity(shippingCity);
+            userRepository.save(linkedUser);
+            profileUpdated = true;
+        }
+
+        Order saved = orderRepository.save(order);
+        auditLogService.record(
+                actorEmail,
+                "ORDER_CUSTOMER_INFO_UPDATED",
+                "ORDER",
+                saved.getOrderCode(),
+                profileUpdated
+                        ? "Updated order customer info and synced linked user profile"
+                        : "Updated order customer info only (user profile unchanged)"
+        );
         return mapper.toOrderDto(saved);
     }
 
@@ -343,10 +407,15 @@ public class UserProfileService {
         }
 
         Order saved = orderRepository.save(order);
-        String baseUrl = frontendUrl != null ? frontendUrl.replaceAll("/+$", "") : "http://localhost:5173";
-        String detailUrl = baseUrl + "/order/" + saved.getOrderCode() + "?token=" + saved.getPublicAccessToken();
-        emailService.sendOrderCreatedEmail(saved, detailUrl);
+        if (!isTransferPayment(paymentMethod)) {
+            emailService.sendOrderCreatedEmail(saved, buildOrderDetailUrl(saved));
+        }
         return saved;
+    }
+
+    private String buildOrderDetailUrl(Order order) {
+        String baseUrl = frontendUrl != null ? frontendUrl.replaceAll("/+$", "") : "http://localhost:5173";
+        return baseUrl + "/order/" + order.getOrderCode() + "?token=" + order.getPublicAccessToken();
     }
 
     private boolean isTransferPayment(String paymentMethod) {

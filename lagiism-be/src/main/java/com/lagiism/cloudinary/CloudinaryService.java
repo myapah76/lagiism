@@ -179,9 +179,12 @@ public class CloudinaryService {
             String secureUrl = String.valueOf(result.get("secure_url"));
             String publicId = String.valueOf(result.get("public_id"));
             return new CloudinaryUploadResult(secureUrl, publicId);
-        } catch (IOException e) {
-            log.error("Cloudinary upload failed", e);
-            throw new BadRequestException("Failed to upload image to Cloudinary");
+        } catch (Exception e) {
+            log.error("Cloudinary upload failed: {}", e.getMessage(), e);
+            String msg = e.getMessage() != null && !e.getMessage().isBlank()
+                    ? e.getMessage()
+                    : "Failed to upload image";
+            throw new BadRequestException(msg);
         }
     }
 

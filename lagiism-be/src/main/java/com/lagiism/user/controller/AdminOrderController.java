@@ -3,6 +3,7 @@ package com.lagiism.user.controller;
 import com.lagiism.shared.ApiResponse;
 import com.lagiism.user.dto.AdminCreateOrderRequest;
 import com.lagiism.user.dto.OrderDto;
+import com.lagiism.user.dto.UpdateOrderCustomerInfoRequest;
 import com.lagiism.user.dto.UpdateOrderStatusRequest;
 import com.lagiism.user.dto.UpdateOrderTrackingRequest;
 import com.lagiism.user.service.UserProfileService;
@@ -50,6 +51,14 @@ public class AdminOrderController {
                                                 Authentication authentication) {
         return ApiResponse.ok("Shipping tracking updated",
                 userProfileService.updateOrderTracking(id, request, authentication.getName()));
+    }
+
+    @PutMapping("/{id}/customer-info")
+    public ApiResponse<OrderDto> updateCustomerInfo(@PathVariable Long id,
+                                                    @Valid @RequestBody UpdateOrderCustomerInfoRequest request,
+                                                    Authentication authentication) {
+        return ApiResponse.ok("Order customer information updated",
+                userProfileService.updateOrderCustomerInfo(id, request, authentication.getName()));
     }
 
     @PostMapping("/{id}/payment/sync")
