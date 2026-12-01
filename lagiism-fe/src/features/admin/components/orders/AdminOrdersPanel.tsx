@@ -9,6 +9,7 @@ import {
 } from '../../../../utils/orderStatus';
 import { getPlatformColorTheme } from '../../../../utils/platformColors';
 import { formatVND } from '../../../../utils/storeLogic';
+import { AdminPagination } from '../common/AdminPagination';
 import { AdminOrderDetailModal, NEXT_STATUS_RULE } from './AdminOrderDetailModal';
 import { CreateOrderModal } from './CreateOrderModal';
 
@@ -42,6 +43,8 @@ export function AdminOrdersPanel({
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [modalPreselectedUser, setModalPreselectedUser] = useState<AccountDto | null>(null);
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -89,6 +92,17 @@ export function AdminOrdersPanel({
       );
     });
   }, [orders, searchQuery, sourceFilter, statusFilter]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, sourceFilter, statusFilter, pageSize]);
+
+  const totalOrderPages = Math.max(1, Math.ceil(filteredOrders.length / pageSize));
+  const safeOrderPage = Math.min(currentPage, totalOrderPages);
+  const paginatedOrders = useMemo(() => {
+    const start = (safeOrderPage - 1) * pageSize;
+    return filteredOrders.slice(start, start + pageSize);
+  }, [filteredOrders, safeOrderPage, pageSize]);
 
   const handleOpenNewOrder = () => {
     setModalPreselectedUser(null);
@@ -343,7 +357,7 @@ export function AdminOrdersPanel({
                 </td>
               </tr>
             ) : (
-              filteredOrders.map((o) => {
+              paginatedOrders.map((o) => {
                 const statusUpper = o.status.toUpperCase();
                 const nextStep = NEXT_STATUS_RULE[statusUpper];
                 return (
@@ -424,6 +438,18 @@ export function AdminOrdersPanel({
           </tbody>
         </table>
       </div>
+
+      <AdminPagination
+        totalItems={filteredOrders.length}
+        currentPage={safeOrderPage}
+        pageSize={pageSize}
+        itemLabel="ORDERS"
+        onPageChange={setCurrentPage}
+        onPageSizeChange={(size) => {
+          setPageSize(size);
+          setCurrentPage(1);
+        }}
+      />
 
       <AdminOrderDetailModal
         order={orders.find((o) => o.id === selectedOrderId) || null}

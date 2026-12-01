@@ -4,7 +4,6 @@ import { FormEvent, useMemo, useState } from 'react';
 import { adminService } from '../../../../services/admin.service';
 import { OrderDto, OrderPlatformDto } from '../../../../types/api';
 import { getPlatformColorTheme } from '../../../../utils/platformColors';
-import { formatVND } from '../../../../utils/storeLogic';
 
 interface AdminPlatformsPanelProps {
   platforms: OrderPlatformDto[];
@@ -30,16 +29,11 @@ export function AdminPlatformsPanel({
   const extractErr = (err: unknown, fallback: string) =>
     axios.isAxiosError(err) ? err.response?.data?.message || fallback : fallback;
 
-  const statsByCode = useMemo(() => {
-    const map = new Map<string, { count: number; revenue: number }>();
+  const orderCountByCode = useMemo(() => {
+    const map = new Map<string, number>();
     orders.forEach((o) => {
       const key = (o.orderSource || 'WEBSITE').toUpperCase();
-      const prev = map.get(key) || { count: 0, revenue: 0 };
-      const isDelivered = o.status.toUpperCase() === 'DELIVERED';
-      map.set(key, {
-        count: prev.count + 1,
-        revenue: prev.revenue + (isDelivered ? o.totalVnd : 0),
-      });
+      map.set(key, (map.get(key) || 0) + 1);
     });
     return map;
   }, [orders]);
@@ -169,14 +163,13 @@ export function AdminPlatformsPanel({
               <th className="border border-black p-2.5">Display Name</th>
               <th className="border border-black p-2.5">Status</th>
               <th className="border border-black p-2.5">Orders</th>
-              <th className="border border-black p-2.5">Revenue</th>
               <th className="border border-black p-2.5 text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
             {platforms.map((p) => {
               const isEditing = editingId === p.id;
-              const stats = statsByCode.get(p.code.toUpperCase()) || { count: 0, revenue: 0 };
+              const orderCount = orderCountByCode.get(p.code.toUpperCase()) || 0;
 
               return (
                 <tr key={p.id} className="hover:bg-[#FAFAFA]">
@@ -235,10 +228,7 @@ export function AdminPlatformsPanel({
                       </span>
                     )}
                   </td>
-                  <td className="border border-black p-2.5 font-mono font-bold">{stats.count}</td>
-                  <td className="border border-black p-2.5 font-mono font-bold whitespace-nowrap">
-                    {formatVND(stats.revenue)}
-                  </td>
+                  <td className="border border-black p-2.5 font-mono font-bold">{orderCount}</td>
                   <td className="border border-black p-2.5 text-right whitespace-nowrap">
                     {isEditing ? (
                       <div className="inline-flex items-center gap-1.5">

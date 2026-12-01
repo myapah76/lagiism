@@ -13,7 +13,7 @@ const EMPTY_PRODUCT: Omit<ProductDto, 'id'> = {
   priceVnd: 450000,
   categoryCode: 'TEES',
   setSlot: 'TOP',
-  colorName: 'WASHED CHARCOAL',
+  colorName: '#2C2C2E',
   colorHex: '#2C2C2E',
   sizes: ['S', 'M', 'L', 'XL'],
   imageUrl: '',
@@ -471,27 +471,39 @@ export function ProductEditorModal({
             </div>
             <div>
               <label className="block font-mono text-[10px] uppercase mb-1">Color</label>
-              <div className="flex items-stretch border border-black bg-white">
+              <div className="flex items-center border border-black bg-white">
                 <input
                   type="color"
-                  aria-label="Color swatch"
-                  title="Pick swatch color (shown on product cards)"
+                  aria-label="Pick color swatch"
+                  title="Pick swatch color"
                   value={
                     /^#[0-9A-Fa-f]{6}$/.test(productForm.colorHex)
                       ? productForm.colorHex
                       : '#2C2C2E'
                   }
-                  onChange={(e) => setProductForm({ ...productForm, colorHex: e.target.value })}
-                  className="w-9 h-auto border-r border-black bg-white p-1 cursor-pointer shrink-0"
+                  onChange={(e) => {
+                    const hex = e.target.value.toUpperCase();
+                    setProductForm((prev) => ({
+                      ...prev,
+                      colorHex: hex,
+                      colorName: hex,
+                    }));
+                  }}
+                  className="w-10 h-[34px] border-r border-black bg-white p-0.5 cursor-pointer shrink-0"
                 />
                 <input
                   required
-                  value={productForm.colorName}
-                  onChange={(e) =>
-                    setProductForm({ ...productForm, colorName: e.target.value })
-                  }
-                  placeholder="WASHED CHARCOAL"
-                  className="w-full px-2.5 py-2 text-xs bg-white focus:outline-none"
+                  value={productForm.colorHex}
+                  onChange={(e) => {
+                    const hex = e.target.value.toUpperCase();
+                    setProductForm((prev) => ({
+                      ...prev,
+                      colorHex: hex,
+                      colorName: hex,
+                    }));
+                  }}
+                  placeholder="#2C2C2E"
+                  className="w-full px-2.5 py-2 text-xs font-mono uppercase bg-white focus:outline-none"
                 />
               </div>
             </div>

@@ -1,5 +1,6 @@
 import { API_ENDPOINTS, UPLOAD_TIMEOUT_MS } from '../constants/api';
 import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api-client';
+import { compressImageIfNeeded } from '../utils/imageCompress';
 import {
   AccountDto,
   AdminCreateOrderRequest,
@@ -54,6 +55,20 @@ export const adminService = {
     payload: { shippingCode?: string; trackingUrl?: string }
   ): Promise<OrderDto> {
     return apiPut<OrderDto>(`${API_ENDPOINTS.ADMIN.ORDERS}/${orderId}/tracking`, payload);
+  },
+
+  updateOrderCustomerInfo(
+    orderId: number,
+    payload: {
+      recipientName: string;
+      recipientPhone: string;
+      recipientEmail?: string;
+      shippingAddress: string;
+      shippingCity?: string;
+      updateUserProfile: boolean;
+    }
+  ): Promise<OrderDto> {
+    return apiPut<OrderDto>(`${API_ENDPOINTS.ADMIN.ORDERS}/${orderId}/customer-info`, payload);
   },
 
   syncOrderPayment(orderId: number): Promise<OrderDto> {
@@ -124,13 +139,14 @@ export const adminService = {
     return apiPut<CloudinaryConfigDto>(API_ENDPOINTS.ADMIN.CLOUDINARY, payload);
   },
 
-  uploadImage(
+  async uploadImage(
     file: File,
     folder = 'general',
     oldPublicId?: string
   ): Promise<CloudinaryUploadResult> {
+    const preparedFile = await compressImageIfNeeded(file);
     const formData = new FormData();
-    formData.append('file', file);
+    formData.append('file', preparedFile);
     return apiPost<CloudinaryUploadResult>(API_ENDPOINTS.ADMIN.MEDIA_UPLOAD, formData, {
       params: { folder, oldPublicId },
       timeout: UPLOAD_TIMEOUT_MS,

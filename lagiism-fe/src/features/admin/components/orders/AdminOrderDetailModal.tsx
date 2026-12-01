@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { AlertTriangle, ExternalLink, Truck, X } from 'lucide-react';
+import { AlertTriangle, ExternalLink, Pencil, Truck, X } from 'lucide-react';
 import { FormEvent, useEffect, useState } from 'react';
 import { PaymentQrCard } from '../../../payment/components/PaymentQrCard';
 import { adminService } from '../../../../services/admin.service';
@@ -30,6 +30,15 @@ export function AdminOrderDetailModal({
   const [shippingCode, setShippingCode] = useState('');
   const [trackingUrl, setTrackingUrl] = useState('');
   const [savingTracking, setSavingTracking] = useState(false);
+  const [editingCustomerInfo, setEditingCustomerInfo] = useState(false);
+  const [recipientName, setRecipientName] = useState('');
+  const [recipientPhone, setRecipientPhone] = useState('');
+  const [recipientEmail, setRecipientEmail] = useState('');
+  const [shippingAddress, setShippingAddress] = useState('');
+  const [shippingCity, setShippingCity] = useState('');
+  const [updateUserProfile, setUpdateUserProfile] = useState(false);
+  const [pendingConfirmCustomerSave, setPendingConfirmCustomerSave] = useState(false);
+  const [savingCustomerInfo, setSavingCustomerInfo] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [pendingConfirmStatus, setPendingConfirmStatus] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -39,10 +48,27 @@ export function AdminOrderDetailModal({
     if (!order) return;
     setShippingCode(order.shippingCode || '');
     setTrackingUrl(order.trackingUrl || '');
+    setRecipientName(order.recipientName || '');
+    setRecipientPhone(order.recipientPhone || '');
+    setRecipientEmail(order.recipientEmail || order.userEmail || '');
+    setShippingAddress(order.shippingAddress || '');
+    setShippingCity(order.shippingCity || '');
+    setUpdateUserProfile(false);
+    setEditingCustomerInfo(false);
+    setPendingConfirmCustomerSave(false);
     setPendingConfirmStatus(null);
     setLocalError(null);
     setLocalNotice(null);
-  }, [order?.id, order?.shippingCode, order?.trackingUrl]);
+  }, [
+    order?.id,
+    order?.shippingCode,
+    order?.trackingUrl,
+    order?.recipientName,
+    order?.recipientPhone,
+    order?.recipientEmail,
+    order?.shippingAddress,
+    order?.shippingCity,
+  ]);
 
   useEffect(() => {
     if (!order) return;
@@ -50,7 +76,9 @@ export function AdminOrderDetailModal({
     document.body.style.overflow = 'hidden';
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (pendingConfirmStatus) {
+        if (pendingConfirmCustomerSave) {
+          setPendingConfirmCustomerSave(false);
+        } else if (pendingConfirmStatus) {
           setPendingConfirmStatus(null);
         } else {
           onClose();
@@ -62,7 +90,7 @@ export function AdminOrderDetailModal({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [order, pendingConfirmStatus, onClose]);
+  }, [order, pendingConfirmStatus, pendingConfirmCustomerSave, onClose]);
 
   if (!order) return null;
 
@@ -133,6 +161,53 @@ export function AdminOrderDetailModal({
     }
   };
 
+  const isCustomerInfoValid =
+    recipientName.trim().length > 0 &&
+    recipientPhone.trim().length > 0 &&
+    shippingAddress.trim().length > 0 &&
+    (!recipientEmail.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail.trim()));
+
+  const handleRequestSaveCustomerInfo = (e: FormEvent) => {
+    e.preventDefault();
+    if (!isCustomerInfoValid) return;
+    setLocalError(null);
+    setLocalNotice(null);
+    setPendingConfirmCustomerSave(true);
+  };
+
+  const executeSaveCustomerInfo = async () => {
+    setSavingCustomerInfo(true);
+    setLocalError(null);
+    setLocalNotice(null);
+    try {
+      const syncProfile = Boolean(order.userId) && updateUserProfile;
+      const updated = await adminService.updateOrderCustomerInfo(order.id, {
+        recipientName: recipientName.trim(),
+        recipientPhone: recipientPhone.trim(),
+        recipientEmail: recipientEmail.trim() || undefined,
+        shippingAddress: shippingAddress.trim(),
+        shippingCity: shippingCity.trim() || undefined,
+        updateUserProfile: syncProfile,
+      });
+      setPendingConfirmCustomerSave(false);
+      setEditingCustomerInfo(false);
+      const msg = syncProfile
+        ? `Customer info updated on ${updated.orderCode} and synced to user's actual profile.`
+        : `Customer info updated on ${updated.orderCode} (user profile unchanged).`;
+      setLocalNotice(msg);
+      onUpdated(updated, msg);
+    } catch (err) {
+      setPendingConfirmCustomerSave(false);
+      setLocalError(
+        axios.isAxiosError(err)
+          ? err.response?.data?.message || 'Failed to update customer information.'
+          : 'Failed to update customer information.'
+      );
+    } finally {
+      setSavingCustomerInfo(false);
+    }
+  };
+
   return (
     <div
       role="dialog"
@@ -183,21 +258,161 @@ export function AdminOrderDetailModal({
 
         {/* Order Metadata Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-          <div className="border border-[#D4D2CA] p-4 space-y-1.5">
-            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#555555]">
-              CUSTOMER &amp; SHIPPING
-            </p>
-            <p className="font-bold text-sm">{order.recipientName}</p>
-            <p className="font-mono">{order.recipientPhone}</p>
-            {(order.recipientEmail || order.userEmail) && (
-              <p className="font-mono text-[#555555]">
-                {order.recipientEmail || order.userEmail}
+          <div className="border border-[#D4D2CA] p-4 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#555555]">
+                CUSTOMER &amp; SHIPPING
               </p>
+              {!editingCustomerInfo ? (
+                <button
+                  type="button"
+                  onClick={() => setEditingCustomerInfo(true)}
+                  className="inline-flex items-center gap-1 border border-black bg-white px-2 py-0.5 font-mono text-[10px] font-bold uppercase hover:bg-black hover:text-white cursor-pointer transition-colors"
+                >
+                  <Pencil size={10} aria-hidden="true" />
+                  <span>EDIT INFO</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingCustomerInfo(false);
+                    setRecipientName(order.recipientName || '');
+                    setRecipientPhone(order.recipientPhone || '');
+                    setRecipientEmail(order.recipientEmail || order.userEmail || '');
+                    setShippingAddress(order.shippingAddress || '');
+                    setShippingCity(order.shippingCity || '');
+                    setUpdateUserProfile(false);
+                  }}
+                  className="font-mono text-[10px] uppercase underline text-[#555555] hover:text-black cursor-pointer"
+                >
+                  CANCEL
+                </button>
+              )}
+            </div>
+
+            {editingCustomerInfo ? (
+              <form onSubmit={handleRequestSaveCustomerInfo} className="space-y-2.5 pt-1">
+                <div>
+                  <label className="block font-mono text-[9px] font-bold uppercase text-[#555555] mb-0.5">
+                    FULL NAME <span className="text-red-700">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={recipientName}
+                    onChange={(e) => setRecipientName(e.target.value)}
+                    className="w-full border border-black bg-[#FAFAFA] px-2.5 py-1.5 text-xs text-black"
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[9px] font-bold uppercase text-[#555555] mb-0.5">
+                    EMAIL
+                  </label>
+                  <input
+                    type="email"
+                    value={recipientEmail}
+                    onChange={(e) => setRecipientEmail(e.target.value)}
+                    placeholder="customer@example.com"
+                    className="w-full border border-black bg-[#FAFAFA] px-2.5 py-1.5 font-mono text-xs text-black"
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[9px] font-bold uppercase text-[#555555] mb-0.5">
+                    PHONE <span className="text-red-700">*</span>
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={recipientPhone}
+                    onChange={(e) => setRecipientPhone(e.target.value)}
+                    className="w-full border border-black bg-[#FAFAFA] px-2.5 py-1.5 font-mono text-xs text-black"
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[9px] font-bold uppercase text-[#555555] mb-0.5">
+                    DELIVERY ADDRESS <span className="text-red-700">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={shippingAddress}
+                    onChange={(e) => setShippingAddress(e.target.value)}
+                    className="w-full border border-black bg-[#FAFAFA] px-2.5 py-1.5 text-xs text-black"
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[9px] font-bold uppercase text-[#555555] mb-0.5">
+                    CITY (OPTIONAL)
+                  </label>
+                  <input
+                    type="text"
+                    value={shippingCity}
+                    onChange={(e) => setShippingCity(e.target.value)}
+                    className="w-full border border-black bg-[#FAFAFA] px-2.5 py-1.5 text-xs text-black"
+                  />
+                </div>
+
+                {/* Toggle: Also Update Actual User Profile */}
+                <div className="border border-black/30 bg-[#F4F4F4] p-2.5 space-y-1.5">
+                  {order.userId ? (
+                    <>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={updateUserProfile}
+                        onClick={() => setUpdateUserProfile((v) => !v)}
+                        className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+                      >
+                        <span className="font-mono text-[10px] font-bold uppercase text-black">
+                          UPDATE ACTUAL USER PROFILE
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 font-mono text-[9px] font-bold uppercase border ${
+                            updateUserProfile
+                              ? 'bg-black text-white border-black'
+                              : 'bg-white text-[#555555] border-[#B8B6AE]'
+                          }`}
+                        >
+                          {updateUserProfile ? 'ON' : 'OFF'}
+                        </span>
+                      </button>
+                      <p className="font-mono text-[9px] text-[#555555] leading-relaxed">
+                        {updateUserProfile
+                          ? "Enabled: saves to this order AND updates the customer's actual account profile."
+                          : "Disabled: saves to this order only. Customer's actual profile stays unchanged."}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="font-mono text-[9px] uppercase text-[#555555]">
+                      GUEST ORDER — NO LINKED USER PROFILE TO SYNC
+                    </p>
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={!isCustomerInfoValid || savingCustomerInfo}
+                  className="w-full bg-black text-white py-2 font-mono text-[10px] font-bold uppercase tracking-[0.06em] hover:bg-[#222222] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {savingCustomerInfo ? 'SAVING...' : 'SAVE CUSTOMER INFO'}
+                </button>
+              </form>
+            ) : (
+              <div className="space-y-1.5">
+                <p className="font-bold text-sm">{order.recipientName}</p>
+                <p className="font-mono">{order.recipientPhone}</p>
+                {(order.recipientEmail || order.userEmail) && (
+                  <p className="font-mono text-[#555555]">
+                    {order.recipientEmail || order.userEmail}
+                  </p>
+                )}
+                <p className="text-[#333333] pt-1">
+                  {order.shippingAddress}
+                  {order.shippingCity ? `, ${order.shippingCity}` : ''}
+                </p>
+              </div>
             )}
-            <p className="text-[#333333] pt-1">
-              {order.shippingAddress}
-              {order.shippingCity ? `, ${order.shippingCity}` : ''}
-            </p>
           </div>
 
           <div className="border border-[#D4D2CA] p-4 space-y-1.5 font-mono">
@@ -422,7 +637,8 @@ export function AdminOrderDetailModal({
                   {pendingConfirmStatus === 'CANCELLED' ? (
                     <>
                       Are you sure you want to cancel order{' '}
-                      <strong className="font-mono">{order.orderCode}</strong>?
+                      <strong className="font-mono">{order.orderCode}</strong>? A cancellation
+                      email will be sent to the customer.
                     </>
                   ) : (
                     <>
@@ -460,6 +676,63 @@ export function AdminOrderDetailModal({
                   : pendingConfirmStatus === 'CANCELLED'
                     ? 'YES, CANCEL ORDER'
                     : `CONFIRM ${pendingConfirmStatus}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Confirmation Warning Popup for Saving Customer Info (always shown whether profile sync is ON or OFF) */}
+      {pendingConfirmCustomerSave && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-md bg-white text-black border-2 border-black p-6 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle
+                size={20}
+                className="text-[#9E3E24] shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              <div className="space-y-2">
+                <h4 className="font-mono text-sm font-black uppercase">
+                  CONFIRM ORDER DETAILS UPDATE
+                </h4>
+                <p className="text-xs text-[#333333] leading-relaxed">
+                  Saving will modify the customer &amp; shipping details on order{' '}
+                  <strong className="font-mono">{order.orderCode}</strong>.
+                </p>
+                <div
+                  className={`border px-3 py-2 font-mono text-[10px] leading-relaxed ${
+                    order.userId && updateUserProfile
+                      ? 'border-amber-700 bg-amber-50 text-amber-950 font-bold'
+                      : 'border-black/25 bg-[#F4F4F4] text-[#333333]'
+                  }`}
+                >
+                  {order.userId && updateUserProfile
+                    ? "UPDATE ACTUAL USER PROFILE IS ON: The customer's actual account profile (name, email, phone, default address) will ALSO be updated."
+                    : "UPDATE ACTUAL USER PROFILE IS OFF: Only this order will be changed. The customer's actual account profile will NOT be modified."}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#E0E0E0]">
+              <button
+                type="button"
+                disabled={savingCustomerInfo}
+                onClick={() => setPendingConfirmCustomerSave(false)}
+                className="border border-black px-4 py-2 font-mono text-xs font-bold uppercase hover:bg-[#F4F4F4] cursor-pointer"
+              >
+                BACK
+              </button>
+              <button
+                type="button"
+                disabled={savingCustomerInfo}
+                onClick={executeSaveCustomerInfo}
+                className="bg-black text-white px-5 py-2 font-mono text-xs font-bold uppercase hover:bg-[#222222] cursor-pointer disabled:opacity-50"
+              >
+                {savingCustomerInfo ? 'SAVING...' : 'CONFIRM & SAVE'}
               </button>
             </div>
           </div>

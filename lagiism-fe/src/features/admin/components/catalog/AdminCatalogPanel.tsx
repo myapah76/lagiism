@@ -1,7 +1,8 @@
 import axios from 'axios';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { catalogService } from '../../../../services/catalog.service';
 import { CategoryDto, ProductDto } from '../../../../types/api';
+import { AdminPagination } from '../common/AdminPagination';
 import { CategoryEditorModal } from './CategoryEditorModal';
 import { ProductEditorModal } from './ProductEditorModal';
 
@@ -31,6 +32,8 @@ export function AdminCatalogPanel({
 
   const [productSearch, setProductSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [productPage, setProductPage] = useState(1);
+  const [productPageSize, setProductPageSize] = useState(10);
   const [editingProduct, setEditingProduct] = useState<ProductDto | null>(null);
   const [showProductModal, setShowProductModal] = useState(false);
   const [editingCategory, setEditingCategory] = useState<CategoryDto | null>(null);
@@ -53,6 +56,17 @@ export function AdminCatalogPanel({
       );
     });
   }, [products, productSearch, categoryFilter]);
+
+  useEffect(() => {
+    setProductPage(1);
+  }, [productSearch, categoryFilter, productPageSize]);
+
+  const totalProductPages = Math.max(1, Math.ceil(filteredProducts.length / productPageSize));
+  const safeProductPage = Math.min(productPage, totalProductPages);
+  const paginatedProducts = useMemo(() => {
+    const start = (safeProductPage - 1) * productPageSize;
+    return filteredProducts.slice(start, start + productPageSize);
+  }, [filteredProducts, safeProductPage, productPageSize]);
 
   const extractErr = (err: unknown, fallback: string) =>
     axios.isAxiosError(err) ? err.response?.data?.message || fallback : fallback;
@@ -198,7 +212,7 @@ export function AdminCatalogPanel({
                     </td>
                   </tr>
                 ) : (
-                  filteredProducts.map((p) => (
+                  paginatedProducts.map((p) => (
                     <tr key={p.id}>
                       <td className="border border-black p-2.5 font-mono">{p.sku}</td>
                       <td className="border border-black p-2.5 font-bold">{p.name}</td>
@@ -249,6 +263,18 @@ export function AdminCatalogPanel({
               </tbody>
             </table>
           </div>
+
+          <AdminPagination
+            totalItems={filteredProducts.length}
+            currentPage={safeProductPage}
+            pageSize={productPageSize}
+            itemLabel="PRODUCTS"
+            onPageChange={setProductPage}
+            onPageSizeChange={(size) => {
+              setProductPageSize(size);
+              setProductPage(1);
+            }}
+          />
         </div>
       ) : (
         <div className="mt-6">
