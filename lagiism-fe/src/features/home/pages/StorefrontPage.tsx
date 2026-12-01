@@ -119,6 +119,7 @@ function mapProductDto(dto: ProductDto): Product {
     galleryImages: dto.galleryImages || [],
     glbModelSlot: dto.glbModelSlot || '',
     description: dto.description || '',
+    outOfStock: Boolean(dto.outOfStock),
     specs: {
       sku: dto.sku,
       gsm: dto.gsm || '',
@@ -318,6 +319,7 @@ export function StorefrontApp() {
   };
 
   const handleQuickAdd = (product: Product, size: SizeOption) => {
+    if (product.outOfStock) return;
     setBag((prev) => addItemToBag(prev, product, size));
     setBagOpen(true);
   };
@@ -406,6 +408,7 @@ export function StorefrontApp() {
             />
 
             <ShopTheSet
+              products={products}
               onAddSetToBag={handleAddSetToBag}
               onSelectProduct={handleSelectProduct}
             />

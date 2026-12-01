@@ -36,6 +36,7 @@ export interface Product {
   galleryImages?: string[];
   glbModelSlot: string;
   description: string;
+  outOfStock?: boolean;
   specs: ProductSpec;
 }
 

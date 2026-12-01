@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { ImagePlus, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Eye, EyeOff, ImagePlus, PackageCheck, PackageX, Trash2, X } from 'lucide-react';
 import { ChangeEvent, DragEvent, FormEvent, useEffect, useMemo, useState } from 'react';
 import { adminService } from '../../../../services/admin.service';
 import { catalogService } from '../../../../services/catalog.service';
@@ -12,7 +12,7 @@ const EMPTY_PRODUCT: Omit<ProductDto, 'id'> = {
   nameVi: '',
   priceVnd: 450000,
   categoryCode: 'TEES',
-  setSlot: 'TOP',
+  setSlot: 'NONE',
   colorName: '#2C2C2E',
   colorHex: '#2C2C2E',
   sizes: ['S', 'M', 'L', 'XL'],
@@ -30,6 +30,7 @@ const EMPTY_PRODUCT: Omit<ProductDto, 'id'> = {
   coordinates: '10°39\'40"N 107°46\'22"E',
   badgeText: '',
   active: true,
+  outOfStock: false,
   sortOrder: 0,
 };
 
@@ -57,6 +58,9 @@ export function ProductEditorModal({
   const [uploadingSlot, setUploadingSlot] = useState<'front' | 'back' | 'gallery' | null>(null);
   const [draggingSlot, setDraggingSlot] = useState<'front' | 'back' | 'gallery' | null>(null);
   const [saving, setSaving] = useState(false);
+  const [pendingStatusAction, setPendingStatusAction] = useState<
+    null | { kind: 'active' | 'outOfStock'; nextValue: boolean }
+  >(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -66,10 +70,15 @@ export function ProductEditorModal({
     if (!isOpen) return;
     setError(null);
     setNotice(null);
+    setPendingStatusAction(null);
     if (initialProduct) {
       const { id, ...rest } = initialProduct;
       setEditingProductId(id);
-      setProductForm({ ...rest, galleryImages: rest.galleryImages || [] });
+      setProductForm({
+        ...rest,
+        outOfStock: Boolean(rest.outOfStock),
+        galleryImages: rest.galleryImages || [],
+      });
     } else {
       setEditingProductId(null);
       setProductForm({
@@ -440,7 +449,7 @@ export function ProductEditorModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-mono text-[10px] uppercase mb-1">Category</label>
               <select
@@ -455,18 +464,6 @@ export function ProductEditorModal({
                     {c.code}
                   </option>
                 ))}
-              </select>
-            </div>
-            <div>
-              <label className="block font-mono text-[10px] uppercase mb-1">Set Slot</label>
-              <select
-                value={productForm.setSlot}
-                onChange={(e) => setProductForm({ ...productForm, setSlot: e.target.value })}
-                className="w-full border border-black bg-white px-2.5 py-2 text-xs font-mono"
-              >
-                <option value="TOP">TOP</option>
-                <option value="BOTTOM">BOTTOM</option>
-                <option value="NONE">NONE</option>
               </select>
             </div>
             <div>
@@ -773,34 +770,191 @@ export function ProductEditorModal({
             />
           </div>
 
-          <div className="flex items-center justify-between pt-2">
-            <label className="flex items-center gap-2 font-mono text-xs uppercase cursor-pointer">
-              <input
-                type="checkbox"
-                checked={productForm.active}
-                onChange={(e) => setProductForm({ ...productForm, active: e.target.checked })}
-              />
-              ACTIVE ON STOREFRONT
-            </label>
-            <div className="flex gap-2">
+          {/* Prominent Storefront Visibility & Stock Status Controls */}
+          <div className="border-2 border-black bg-[#FAFAFA] p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2 border-b border-black/15 pb-2">
+              <span className="font-mono text-[11px] font-black uppercase tracking-[0.06em] text-black">
+                STOREFRONT VISIBILITY &amp; STOCK STATUS
+              </span>
+              <span
+                className={`px-2.5 py-0.5 border font-mono text-[10px] font-bold uppercase ${
+                  !productForm.active
+                    ? 'border-red-700 bg-red-100 text-red-800'
+                    : productForm.outOfStock
+                      ? 'border-amber-700 bg-amber-100 text-amber-900'
+                      : 'border-emerald-700 bg-emerald-100 text-emerald-900'
+                }`}
+              >
+                {!productForm.active
+                  ? 'INACTIVE (HIDDEN)'
+                  : productForm.outOfStock
+                    ? 'OUT OF STOCK'
+                    : 'ACTIVE · IN STOCK'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Visibility Toggle Button */}
               <button
                 type="button"
-                onClick={onClose}
-                className="border border-black px-4 py-2.5 font-mono text-xs uppercase cursor-pointer"
+                onClick={() =>
+                  setPendingStatusAction({ kind: 'active', nextValue: !productForm.active })
+                }
+                className={`flex items-start justify-between gap-3 border-2 p-3 text-left cursor-pointer transition-colors ${
+                  productForm.active
+                    ? 'border-emerald-700 bg-emerald-50/70 hover:bg-emerald-100/80'
+                    : 'border-red-700 bg-red-50/70 hover:bg-red-100/80'
+                }`}
               >
-                CANCEL
+                <div className="space-y-1">
+                  <div className="flex items-center gap-1.5 font-mono text-[11px] font-black uppercase text-black">
+                    {productForm.active ? (
+                      <Eye size={14} className="text-emerald-800 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <EyeOff size={14} className="text-red-700 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{productForm.active ? 'ACTIVE ON STOREFRONT' : 'INACTIVE (HIDDEN)'}</span>
+                  </div>
+                  <p className="font-mono text-[10px] text-[#444444] leading-snug">
+                    {productForm.active
+                      ? 'Shown on website to customers. Click to hide.'
+                      : 'Hidden from website. Customers cannot see this product.'}
+                  </p>
+                </div>
+                <span
+                  className={`shrink-0 px-2 py-0.5 font-mono text-[10px] font-bold uppercase border ${
+                    productForm.active
+                      ? 'bg-emerald-700 text-white border-emerald-700'
+                      : 'bg-red-700 text-white border-red-700'
+                  }`}
+                >
+                  {productForm.active ? 'ON' : 'OFF'}
+                </span>
               </button>
+
+              {/* Stock Status Toggle Button */}
               <button
-                type="submit"
-                disabled={saving || uploading}
-                className="bg-black text-white px-6 py-2.5 font-mono text-xs font-bold uppercase cursor-pointer disabled:opacity-50"
+                type="button"
+                onClick={() =>
+                  setPendingStatusAction({
+                    kind: 'outOfStock',
+                    nextValue: !Boolean(productForm.outOfStock),
+                  })
+                }
+                className={`flex items-start justify-between gap-3 border-2 p-3 text-left cursor-pointer transition-colors ${
+                  productForm.outOfStock
+                    ? 'border-amber-700 bg-amber-50/80 hover:bg-amber-100/80'
+                    : 'border-black bg-white hover:bg-[#F4F4F4]'
+                }`}
               >
-                {saving ? 'SAVING...' : editingProductId ? 'UPDATE PRODUCT' : 'CREATE PRODUCT'}
+                <div className="space-y-1">
+                  <div className="flex items-center gap-1.5 font-mono text-[11px] font-black uppercase text-black">
+                    {productForm.outOfStock ? (
+                      <PackageX size={14} className="text-amber-800 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <PackageCheck size={14} className="text-emerald-800 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{productForm.outOfStock ? 'OUT OF STOCK' : 'IN STOCK'}</span>
+                  </div>
+                  <p className="font-mono text-[10px] text-[#444444] leading-snug">
+                    {productForm.outOfStock
+                      ? 'Shown as sold out. Customers cannot place orders.'
+                      : 'Available for customers to add to bag & order.'}
+                  </p>
+                </div>
+                <span
+                  className={`shrink-0 px-2 py-0.5 font-mono text-[10px] font-bold uppercase border ${
+                    productForm.outOfStock
+                      ? 'bg-amber-700 text-white border-amber-700'
+                      : 'bg-black text-white border-black'
+                  }`}
+                >
+                  {productForm.outOfStock ? 'SOLD OUT' : 'ACTIVE'}
+                </span>
               </button>
             </div>
           </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="border border-black px-4 py-2.5 font-mono text-xs uppercase cursor-pointer"
+            >
+              CANCEL
+            </button>
+            <button
+              type="submit"
+              disabled={saving || uploading}
+              className="bg-black text-white px-6 py-2.5 font-mono text-xs font-bold uppercase cursor-pointer disabled:opacity-50"
+            >
+              {saving ? 'SAVING...' : editingProductId ? 'UPDATE PRODUCT' : 'CREATE PRODUCT'}
+            </button>
+          </div>
         </form>
       </div>
+
+      {/* Warning Popup Modal before changing Storefront Visibility or Stock Status */}
+      {pendingStatusAction && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-md bg-white text-black border-2 border-black p-6 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle size={20} className="text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="space-y-2">
+                <h4 className="font-mono text-sm font-black uppercase">
+                  {pendingStatusAction.kind === 'active'
+                    ? pendingStatusAction.nextValue
+                      ? 'SHOW PRODUCT ON STOREFRONT?'
+                      : 'HIDE PRODUCT FROM STOREFRONT?'
+                    : pendingStatusAction.nextValue
+                      ? 'MARK PRODUCT AS OUT OF STOCK?'
+                      : 'MARK PRODUCT AS IN STOCK?'}
+                </h4>
+                <p className="text-xs text-[#333333] leading-relaxed">
+                  {pendingStatusAction.kind === 'active'
+                    ? pendingStatusAction.nextValue
+                      ? 'This product will become visible on the public website once you save.'
+                      : 'Setting this product to INACTIVE will hide it completely from the website for all users once you save.'
+                    : pendingStatusAction.nextValue
+                      ? 'Marking this product as OUT OF STOCK will block customers from adding it to bag or placing orders once you save.'
+                      : 'Marking this product as IN STOCK will allow customers to add it to bag and place orders again once you save.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#E0E0E0]">
+              <button
+                type="button"
+                onClick={() => setPendingStatusAction(null)}
+                className="border border-black px-4 py-2 font-mono text-xs font-bold uppercase hover:bg-[#F4F4F4] cursor-pointer"
+              >
+                BACK
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (pendingStatusAction.kind === 'active') {
+                    setProductForm((prev) => ({ ...prev, active: pendingStatusAction.nextValue }));
+                  } else {
+                    setProductForm((prev) => ({
+                      ...prev,
+                      outOfStock: pendingStatusAction.nextValue,
+                    }));
+                  }
+                  setPendingStatusAction(null);
+                }}
+                className="bg-black text-white px-5 py-2 font-mono text-xs font-bold uppercase hover:bg-[#222222] cursor-pointer"
+              >
+                CONFIRM CHANGE
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

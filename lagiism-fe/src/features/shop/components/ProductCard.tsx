@@ -65,6 +65,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             </span>
           </div>
         )}
+        {product.outOfStock && (
+          <span className="absolute top-2.5 left-2.5 bg-black text-white px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em]">
+            OUT OF STOCK
+          </span>
+        )}
       </button>
 
       {/* Strict 2-State Hover Swap Bottom Row */}
@@ -89,20 +94,26 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           aria-label={`Quick size selection for ${product.name}`}
         >
           <div className="flex items-center gap-1">
-            {product.sizes.map((size) => (
-              <button
-                key={size}
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onQuickAdd(product, size);
-                }}
-                aria-label={`Add ${product.name} size ${size} to bag`}
-                className="font-mono text-[11px] font-bold px-2 py-1 text-[#111111] border border-transparent hover:border-[#111111] hover:bg-[#0E0E0E] hover:text-[#F4F3EF] transition-colors cursor-pointer"
-              >
-                {size}
-              </button>
-            ))}
+            {product.outOfStock ? (
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#9E3E24]">
+                OUT OF STOCK — UNAVAILABLE
+              </span>
+            ) : (
+              product.sizes.map((size) => (
+                <button
+                  key={size}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onQuickAdd(product, size);
+                  }}
+                  aria-label={`Add ${product.name} size ${size} to bag`}
+                  className="font-mono text-[11px] font-bold px-2 py-1 text-[#111111] border border-transparent hover:border-[#111111] hover:bg-[#0E0E0E] hover:text-[#F4F3EF] transition-colors cursor-pointer"
+                >
+                  {size}
+                </button>
+              ))
+            )}
           </div>
 
           <div

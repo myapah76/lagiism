@@ -177,6 +177,7 @@ export interface ProductDto {
   coordinates?: string;
   badgeText?: string;
   active: boolean;
+  outOfStock?: boolean;
   sortOrder: number;
 }
 

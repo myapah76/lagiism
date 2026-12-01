@@ -166,10 +166,15 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
               {product.nameVi}
             </p>
 
-            <div className="mt-5 pb-5 border-b border-[#E0E0E0] flex items-baseline justify-between">
+            <div className="mt-5 pb-5 border-b border-[#E0E0E0] flex items-baseline justify-between gap-3">
               <span className="font-mono-tabular text-2xl font-bold text-black">
                 {formatVND(product.priceVnd)}
               </span>
+              {product.outOfStock && (
+                <span className="bg-black text-white px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em]">
+                  OUT OF STOCK
+                </span>
+              )}
             </div>
 
             <p className="mt-5 text-sm leading-relaxed text-[#1A1C1C]">
@@ -258,10 +263,15 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
             <button
               type="button"
               data-testid="pdp-add-to-bag"
-              onClick={() => onAddToBag(product, selectedSize)}
-              className="mt-6 w-full bg-black text-white border border-black py-4 text-xs font-bold uppercase tracking-[0.08em] hover:bg-white hover:text-black transition-colors cursor-pointer"
+              disabled={Boolean(product.outOfStock)}
+              onClick={() => {
+                if (!product.outOfStock) onAddToBag(product, selectedSize);
+              }}
+              className="mt-6 w-full bg-black text-white border border-black py-4 text-xs font-bold uppercase tracking-[0.08em] hover:bg-white hover:text-black disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-black disabled:hover:text-white transition-colors cursor-pointer"
             >
-              ADD TO BAG — {formatVND(product.priceVnd)}
+              {product.outOfStock
+                ? 'OUT OF STOCK — UNAVAILABLE'
+                : `ADD TO BAG — ${formatVND(product.priceVnd)}`}
             </button>
 
             {/* Technical Garment Specification Table */}

@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { AlertTriangle } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { catalogService } from '../../../../services/catalog.service';
 import { CategoryDto, ProductDto } from '../../../../types/api';
@@ -38,6 +39,10 @@ export function AdminCatalogPanel({
   const [showProductModal, setShowProductModal] = useState(false);
   const [editingCategory, setEditingCategory] = useState<CategoryDto | null>(null);
   const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [pendingProductToggle, setPendingProductToggle] = useState<
+    null | { product: ProductDto; kind: 'active' | 'outOfStock'; nextValue: boolean }
+  >(null);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,6 +75,34 @@ export function AdminCatalogPanel({
 
   const extractErr = (err: unknown, fallback: string) =>
     axios.isAxiosError(err) ? err.response?.data?.message || fallback : fallback;
+
+  const handleConfirmProductToggle = async () => {
+    if (!pendingProductToggle) return;
+    const { product, kind, nextValue } = pendingProductToggle;
+    setUpdatingStatus(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const { id, ...rest } = product;
+      await catalogService.updateProduct(id, {
+        ...rest,
+        active: kind === 'active' ? nextValue : product.active,
+        outOfStock: kind === 'outOfStock' ? nextValue : Boolean(product.outOfStock),
+      });
+      setPendingProductToggle(null);
+      setNotice(
+        kind === 'active'
+          ? `Product ${product.sku} is now ${nextValue ? 'ACTIVE on storefront' : 'INACTIVE (hidden from storefront)'}.`
+          : `Product ${product.sku} marked as ${nextValue ? 'OUT OF STOCK' : 'IN STOCK'}.`
+      );
+      await onRefresh();
+    } catch (err) {
+      setPendingProductToggle(null);
+      setError(extractErr(err, 'Failed to update product status.'));
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
 
   const handleDeleteProduct = async (p: ProductDto) => {
     if (!window.confirm(`Delete product ${p.sku} (${p.name})?`)) return;
@@ -235,7 +268,44 @@ export function AdminCatalogPanel({
                         {p.priceVnd.toLocaleString('vi-VN')}
                       </td>
                       <td className="border border-black p-2.5 font-mono">
-                        {p.active ? 'ACTIVE' : 'HIDDEN'}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPendingProductToggle({
+                                product: p,
+                                kind: 'active',
+                                nextValue: !p.active,
+                              })
+                            }
+                            title="Click to show/hide on storefront"
+                            className={`px-2 py-0.5 border text-[10px] font-bold uppercase cursor-pointer transition-colors ${
+                              p.active
+                                ? 'border-emerald-700 bg-emerald-100 text-emerald-900 hover:bg-emerald-200'
+                                : 'border-red-700 bg-red-100 text-red-800 hover:bg-red-200'
+                            }`}
+                          >
+                            {p.active ? 'ACTIVE' : 'INACTIVE'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPendingProductToggle({
+                                product: p,
+                                kind: 'outOfStock',
+                                nextValue: !Boolean(p.outOfStock),
+                              })
+                            }
+                            title="Click to toggle stock availability"
+                            className={`px-2 py-0.5 border text-[10px] font-bold uppercase cursor-pointer transition-colors ${
+                              p.outOfStock
+                                ? 'border-amber-700 bg-amber-100 text-amber-900 hover:bg-amber-200'
+                                : 'border-black/40 bg-white text-black hover:border-black hover:bg-[#F4F4F4]'
+                            }`}
+                          >
+                            {p.outOfStock ? 'OUT OF STOCK' : 'IN STOCK'}
+                          </button>
+                        </div>
                       </td>
                       <td className="border border-black p-2.5 font-mono space-x-2 whitespace-nowrap">
                         <button
@@ -367,6 +437,64 @@ export function AdminCatalogPanel({
           await onRefresh();
         }}
       />
+
+      {/* Warning Popup Modal for Quick Product Visibility / Stock Toggle */}
+      {pendingProductToggle && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-md bg-white text-black border-2 border-black p-6 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle size={20} className="text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="space-y-2">
+                <h4 className="font-mono text-sm font-black uppercase">
+                  {pendingProductToggle.kind === 'active'
+                    ? pendingProductToggle.nextValue
+                      ? 'SHOW PRODUCT ON STOREFRONT?'
+                      : 'HIDE PRODUCT FROM STOREFRONT?'
+                    : pendingProductToggle.nextValue
+                      ? 'MARK AS OUT OF STOCK?'
+                      : 'MARK AS IN STOCK?'}
+                </h4>
+                <p className="text-xs text-[#333333] leading-relaxed">
+                  <strong className="font-mono">{pendingProductToggle.product.sku}</strong> —{' '}
+                  {pendingProductToggle.product.name}
+                </p>
+                <p className="text-xs text-[#333333] leading-relaxed">
+                  {pendingProductToggle.kind === 'active'
+                    ? pendingProductToggle.nextValue
+                      ? 'This product will become visible on the public website immediately.'
+                      : 'This product will be hidden from the website for all users immediately.'
+                    : pendingProductToggle.nextValue
+                      ? 'Customers will see this product as OUT OF STOCK and will be unable to place orders.'
+                      : 'Customers will be able to add this product to bag and place orders again.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#E0E0E0]">
+              <button
+                type="button"
+                disabled={updatingStatus}
+                onClick={() => setPendingProductToggle(null)}
+                className="border border-black px-4 py-2 font-mono text-xs font-bold uppercase hover:bg-[#F4F4F4] cursor-pointer"
+              >
+                BACK
+              </button>
+              <button
+                type="button"
+                disabled={updatingStatus}
+                onClick={handleConfirmProductToggle}
+                className="bg-black text-white px-5 py-2 font-mono text-xs font-bold uppercase hover:bg-[#222222] cursor-pointer disabled:opacity-50"
+              >
+                {updatingStatus ? 'UPDATING...' : 'CONFIRM CHANGE'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
