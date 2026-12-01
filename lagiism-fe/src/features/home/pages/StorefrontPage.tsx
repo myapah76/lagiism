@@ -34,6 +34,7 @@ import {
   SizeOption,
 } from '../../../types/store';
 import { loadPersistedBag, savePersistedBag } from '../../../utils/bagStorage';
+import { readInitialStorefrontData } from '../../../utils/initialData';
 import {
   addItemToBag,
   addSetSelectionToBag,
@@ -140,8 +141,15 @@ export function StorefrontApp() {
   }>();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [products, setProducts] = useState<Product[]>(PRODUCTS);
-  const [homepage, setHomepage] = useState<HomepageAggregateDto | null>(null);
+  const initialData = useMemo(() => readInitialStorefrontData(), []);
+  const [products, setProducts] = useState<Product[]>(() =>
+    initialData?.products && initialData.products.length > 0
+      ? initialData.products.map(mapProductDto)
+      : PRODUCTS
+  );
+  const [homepage, setHomepage] = useState<HomepageAggregateDto | null>(
+    () => initialData?.homepage ?? null
+  );
   const [bag, setBag] = useState<BagItem[]>(() => loadPersistedBag());
   const { isBagOpen, setBagOpen } = useUiStore();
 
@@ -161,23 +169,29 @@ export function StorefrontApp() {
   }, [authInitialized, checkSession]);
 
   useEffect(() => {
+    // Skip client-side /api/public/* JSON fetches when already hydrated from server-injected HTML
+    const needsHomepage = !initialData?.homepage;
+    const needsProducts = !initialData?.products || initialData.products.length === 0;
+    if (!needsHomepage && !needsProducts) {
+      return;
+    }
     let active = true;
     Promise.allSettled([
-      cmsService.getPublicHomepage(),
-      catalogService.listPublicProducts(),
+      needsHomepage ? cmsService.getPublicHomepage() : Promise.resolve(null),
+      needsProducts ? catalogService.listPublicProducts() : Promise.resolve(null),
     ]).then(([cmsRes, prodRes]) => {
       if (!active) return;
-      if (cmsRes.status === 'fulfilled' && cmsRes.value) {
+      if (needsHomepage && cmsRes.status === 'fulfilled' && cmsRes.value) {
         setHomepage(cmsRes.value);
       }
-      if (prodRes.status === 'fulfilled' && prodRes.value.length > 0) {
+      if (needsProducts && prodRes.status === 'fulfilled' && prodRes.value && prodRes.value.length > 0) {
         setProducts(prodRes.value.map(mapProductDto));
       }
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialData]);
 
   // Derive activeView & filter state directly from URL path + query params
   const activeView: ActiveView = useMemo(() => {

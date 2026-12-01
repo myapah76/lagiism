@@ -164,5 +164,5 @@ Migrations live in `lagiism-be/src/main/resources/db/migration/` (`V1` through `
 
 ## Deployment
 
-- **Frontend:** Deployed to Cloudflare Workers Static Assets using root `wrangler.toml` and `worker.js` (proxies `/api/*` and `/actuator/*` to the backend origin).
+- **Frontend:** Deployed to Cloudflare Workers Static Assets using root `wrangler.toml` and `worker.js` (proxies `/api/*` and `/actuator/*` to `env.API_ORIGIN`, and edge pre-fetches `/api/public/homepage` & `/api/public/catalog/products` directly into storefront HTML routes so public pages hydrate without client-side JSON calls). Set `API_ORIGIN` in Cloudflare Worker Variables & Secrets.
 - **Backend:** Built and deployed via Docker Compose (`docker-compose.prod.yml`) and `.github/workflows/deploy-backend.yml` with `/actuator/health` verification and automatic `:previous` rollback.
