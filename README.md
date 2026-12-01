@@ -26,22 +26,30 @@ lagiism/
 │       │   ├── cloudinary/       # Dynamic AES-256-GCM Cloudinary config & safe image upload
 │       │   ├── cms/              # Public homepage aggregate & Admin CMS
 │       │   ├── database/         # Admin DB status, pg_dump export, preview & restore
-│       │   ├── email/            # Dynamic AES-256-GCM SMTP config & OTP emails
+│       │   ├── email/            # Dynamic AES-256-GCM SMTP config & bilingual order/OTP emails
+│       │   ├── payment/          # PayOS bank-transfer QR creation, status sync & HMAC webhook
 │       │   ├── platform/         # Order sales channel / platform CRUD
 │       │   ├── shared/           # ApiResponse<T>, GlobalExceptionHandler, OpenAPI, health
 │       │   └── user/             # Customer profile, storefront checkout, admin order & tracking
-│       └── resources/db/migration/  # Flyway SQL migrations (V1–V11)
+│       └── resources/db/migration/  # Flyway SQL migrations (V1–V14)
 ├── lagiism-fe/                   # React 19 + Vite storefront & Admin Portal
 │   └── src/
-│       ├── components/           # Shared storefront UI (Header, Footer, ProductCard, BagDrawer, etc.)
+│       ├── app/routes/           # Centralized lazy-loaded router (AppRoutes.tsx)
+│       ├── components/common/    # Shared chrome (Header, Footer, RouteFallback)
 │       ├── features/
-│       │   ├── home/             # Public landing page sections
-│       │   ├── profile/          # Dedicated customer /profile page (Profile/Password + Order History)
-│       │   └── admin/            # Admin Portal (/admin/*, /admin/login)
-│       ├── lib/                  # Axios client (withCredentials, JWT & CSRF interceptors)
+│       │   ├── about/            # Brand story section
+│       │   ├── admin/            # Admin Portal (pages/ + components/{common,overview,orders,catalog,accounts,cms,integrations,database})
+│       │   ├── auth/             # AuthModal + UserAuthPage
+│       │   ├── bag/              # Shopping bag drawer + cookie/localStorage persistence
+│       │   ├── home/             # StorefrontPage + homepage sections & GSAP hooks
+│       │   ├── order/            # Public token-gated /order/:orderCode details page
+│       │   ├── payment/          # Scannable bank-transfer PaymentQrCard
+│       │   ├── profile/          # Member /profile page + ProfileInfoForm, PasswordChangeForm, OrderHistoryList
+│       │   └── shop/             # ProductCard, ProductDetailView, ShopAllView, ShopTheSet
+│       ├── lib/                  # Axios client (withCredentials, JWT auto-refresh & CSRF interceptors)
 │       ├── services/             # Typed API service adapters
 │       ├── stores/               # Zustand stores (auth, ui)
-│       └── utils/                # Store formatting, order status & platform brand colors
+│       └── utils/                # Bag storage, store formatting, order status & platform colors
 ├── docker-compose.yml            # Local full-stack dev (Postgres 16, Redis 7, Backend)
 ├── docker-compose.prod.yml       # Production VPS stack (memory-constrained)
 ├── wrangler.toml / worker.js     # Cloudflare Workers Static Assets + /api/* edge proxy
@@ -54,9 +62,9 @@ lagiism/
 ## Key Features
 
 ### Public Storefront
-- **Editorial Homepage & Catalog:** Hero banner, Lookbook / Origin Story sections, Shop All grid with front/back hover image cross-fade, and 2D Product Detail view with vertical snap gallery and hover preview strip.
-- **Customer Accounts & Profile (`/profile`):** Email/password registration & login, Google OAuth, OTP password recovery, dedicated profile & password management, and order history with shipping codes and clickable tracking links.
-- **Guest & Member Checkout:** Cart drawer (`BagDrawer`) supporting member and guest orders.
+- **Editorial Homepage & Catalog:** Hero banner, Lookbook / Origin Story sections, Shop All grid with front/back hover image cross-fade, and 2D Product Detail view with multi-image vertical snap gallery, hover preview strip, and sibling colorway switching.
+- **Customer Accounts & Profile (`/profile`):** Email/password registration & login, Google OAuth, OTP password recovery, dedicated profile & password management, and order history with payment QR codes, shipping codes, and clickable tracking links.
+- **Guest & Member Checkout:** Persistent shopping bag (`localStorage` + 30-day cookie), scannable VietQR payment right inside checkout & order details, bilingual (VN + EN) order confirmation & completion emails, and private guest order lookup (`/order/:orderCode?token=...`).
 - **Visitor Tracking:** Lightweight public visit telemetry (`POST /api/public/analytics/visit`).
 
 ### Admin Portal (`/admin`)
@@ -66,7 +74,7 @@ lagiism/
   - Order Detail modal with shipping code & tracking URL editor, status progression rules, and cancel confirmation.
   - Manual order creation for registered users (auto-syncing missing profile defaults) or social/guest orders (defaulting to `BANK` payment).
   - Full CRUD for sales channels/platforms (`WEBSITE` and `INSTAGRAM` seeded as locked defaults) with brand logo color themes.
-- **Catalog (`/admin/catalog/products`, `/admin/catalog/categories`):** Product CRUD with Front & Back image uploaders and `SWAP FRONT ⇄ BACK`, plus category management.
+- **Catalog (`/admin/catalog/products`, `/admin/catalog/categories`):** Product CRUD with drag-and-drop Front, Back, and Extra Detail Gallery multi-image uploaders, colorway switcher + `+ ADD COLOR`, inline color swatch picker, live dot-formatted VND pricing, and category management.
 - **CMS (`/admin/cms`):** Hero, sections, reviews, and site settings with an interactive HTML5 canvas image cropper (`ImageCropModal`) and live Hero / Origin Story previews.
 - **Integrations (`/admin/integrations/smtp`, `/admin/integrations/cloudinary`):** Dynamic SMTP and Cloudinary credentials stored encrypted in PostgreSQL using AES-256-GCM.
 - **Users & Database (`/admin/users`, `/admin/database`):** Account management, audit logs, and PostgreSQL status, `pg_dump` export, preview, and restore.
@@ -92,7 +100,8 @@ Key variables in `.env.example`:
 - **Auth & Security:** `JWT_SECRET`, `JWT_ACCESS_EXPIRATION_MS`, `JWT_REFRESH_EXPIRATION_MS`, `ENCRYPTION_KEY`, `CORS_ALLOWED_ORIGINS`, `GOOGLE_CLIENT_ID`, `VITE_GOOGLE_CLIENT_ID`
 - **Admin Bootstrap:** `ADMIN_EMAIL`, `ADMIN_PASSWORD` (seeded on startup only if no admin exists)
 - **Media (optional env fallback; can also be configured in Admin UI):** `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
-- **Frontend:** `VITE_API_BASE_URL` (defaults to `http://localhost:8080/api` in dev)
+- **Payments (PayOS):** `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`, `PAYOS_RETURN_URL`, `PAYOS_CANCEL_URL`
+- **Frontend:** `FRONTEND_URL`, `VITE_API_BASE_URL` (defaults to `http://localhost:8080/api` in dev)
 
 ### 2. Start Backend, PostgreSQL & Redis
 
@@ -100,7 +109,7 @@ Key variables in `.env.example`:
 docker compose up -d --build
 ```
 
-Flyway automatically applies migrations `V1`–`V11` on startup. Swagger UI is available at `http://localhost:8080/swagger-ui.html` (dev profile).
+Flyway automatically applies migrations `V1`–`V14` on startup. Swagger UI is available at `http://localhost:8080/swagger-ui.html` (dev profile).
 
 ### 3. Run Frontend Dev Server
 
@@ -127,15 +136,15 @@ All REST endpoints return the unified `ApiResponse<T>` envelope (`{ success, mes
 | Area | Endpoints |
 | :--- | :--- |
 | **Auth** | `GET /api/auth/csrf`, `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/google`, `POST /api/auth/refresh`, `GET /api/auth/me`, `POST /api/auth/logout`, `POST /api/auth/change-password`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` |
-| **Public** | `GET /api/public/health`, `GET /api/public/homepage`, `GET /api/public/catalog/products`, `GET /api/public/catalog/categories`, `POST /api/public/orders`, `POST /api/public/analytics/visit` |
+| **Public** | `GET /api/public/health`, `GET /api/public/homepage`, `GET /api/public/catalog/products`, `GET /api/public/catalog/categories`, `POST /api/public/orders`, `GET /api/public/orders/{orderCode}?token=...`, `POST /api/public/payments/payos/webhook`, `POST /api/public/payments/payos/{orderCode}/sync`, `POST /api/public/analytics/visit` |
 | **User** | `GET/PUT /api/user/profile`, `GET/POST /api/user/orders` |
-| **Admin** | `/api/admin/cms/*`, `/api/admin/catalog/products`, `/api/admin/catalog/categories`, `/api/admin/accounts`, `/api/admin/orders` (+ `/{id}/tracking`), `/api/admin/platforms`, `/api/admin/audit-logs`, `/api/admin/analytics/visits`, `/api/admin/smtp`, `/api/admin/cloudinary`, `/api/admin/media/upload`, `/api/admin/database/*` |
+| **Admin** | `/api/admin/cms/*`, `/api/admin/catalog/products`, `/api/admin/catalog/categories`, `/api/admin/accounts`, `/api/admin/orders` (+ `/{id}/tracking`, `/{id}/payment/sync`), `/api/admin/platforms`, `/api/admin/audit-logs`, `/api/admin/analytics/visits`, `/api/admin/smtp`, `/api/admin/cloudinary`, `/api/admin/media/upload`, `/api/admin/database/*` |
 
 ---
 
 ## Database Migrations (Flyway)
 
-Migrations live in `lagiism-be/src/main/resources/db/migration/` (`V1` through `V11`):
+Migrations live in `lagiism-be/src/main/resources/db/migration/` (`V1` through `V14`):
 - `V1`–`V2`: Initial schema & seed data
 - `V3`–`V4`: User auth, Google OAuth, role refactoring
 - `V5`–`V6`: User profiles, member & guest/admin orders
@@ -144,6 +153,9 @@ Migrations live in `lagiism-be/src/main/resources/db/migration/` (`V1` through `
 - `V9`: Encrypted dynamic Cloudinary configuration (`cloudinary_configs`)
 - `V10`: Order shipping code & tracking URL columns
 - `V11`: Order platforms table (`order_platforms`, seeding `WEBSITE` & `INSTAGRAM`)
+- `V12`: Bank-transfer payment status & QR fields on `orders`
+- `V13`: Guest `recipient_email` and `public_access_token` on `orders`
+- `V14`: Product `gallery_images_json` for multi-image product details
 
 ---
 

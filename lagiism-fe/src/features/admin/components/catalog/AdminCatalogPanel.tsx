@@ -1,0 +1,346 @@
+import axios from 'axios';
+import { useMemo, useState } from 'react';
+import { catalogService } from '../../../../services/catalog.service';
+import { CategoryDto, ProductDto } from '../../../../types/api';
+import { CategoryEditorModal } from './CategoryEditorModal';
+import { ProductEditorModal } from './ProductEditorModal';
+
+interface AdminCatalogPanelProps {
+  products: ProductDto[];
+  categories: CategoryDto[];
+  activeSection?: 'PRODUCTS' | 'CATEGORIES';
+  onSectionChange?: (section: 'PRODUCTS' | 'CATEGORIES') => void;
+  onRefresh: () => Promise<void>;
+}
+
+export function AdminCatalogPanel({
+  products,
+  categories,
+  activeSection,
+  onSectionChange,
+  onRefresh,
+}: AdminCatalogPanelProps) {
+  const [internalSubTab, setInternalSubTab] = useState<'PRODUCTS' | 'CATEGORIES'>(
+    activeSection || 'PRODUCTS'
+  );
+  const subTab = activeSection ?? internalSubTab;
+  const setSubTab = (next: 'PRODUCTS' | 'CATEGORIES') => {
+    setInternalSubTab(next);
+    onSectionChange?.(next);
+  };
+
+  const [productSearch, setProductSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [editingProduct, setEditingProduct] = useState<ProductDto | null>(null);
+  const [showProductModal, setShowProductModal] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<CategoryDto | null>(null);
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const filteredProducts = useMemo(() => {
+    const q = productSearch.trim().toLowerCase();
+    return products.filter((p) => {
+      const matchesCat =
+        categoryFilter === 'ALL' ||
+        p.categoryCode.toUpperCase() === categoryFilter.toUpperCase();
+      if (!matchesCat) return false;
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        (p.nameVi || '').toLowerCase().includes(q) ||
+        p.sku.toLowerCase().includes(q)
+      );
+    });
+  }, [products, productSearch, categoryFilter]);
+
+  const extractErr = (err: unknown, fallback: string) =>
+    axios.isAxiosError(err) ? err.response?.data?.message || fallback : fallback;
+
+  const handleDeleteProduct = async (p: ProductDto) => {
+    if (!window.confirm(`Delete product ${p.sku} (${p.name})?`)) return;
+    setError(null);
+    setNotice(null);
+    try {
+      await catalogService.deleteProduct(p.id);
+      setNotice(`Deleted product ${p.sku}.`);
+      await onRefresh();
+    } catch (err) {
+      setError(extractErr(err, 'Failed to delete product.'));
+    }
+  };
+
+  const handleDeleteCategory = async (c: CategoryDto) => {
+    if (!window.confirm(`Delete category ${c.code} (${c.title})?`)) return;
+    setError(null);
+    setNotice(null);
+    try {
+      await catalogService.deleteCategory(c.id);
+      setNotice(`Deleted category ${c.code}.`);
+      await onRefresh();
+    } catch (err) {
+      setError(extractErr(err, 'Failed to delete category.'));
+    }
+  };
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-black pb-3">
+        <h2 className="text-2xl font-black uppercase tracking-[-0.03em]">
+          PRODUCT &amp; CATEGORY MANAGEMENT
+        </h2>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setSubTab('PRODUCTS')}
+            className={`px-4 py-2 font-mono text-xs font-bold uppercase border border-black cursor-pointer ${
+              subTab === 'PRODUCTS' ? 'bg-black text-white' : 'bg-white text-black'
+            }`}
+          >
+            PRODUCTS ({products.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('CATEGORIES')}
+            className={`px-4 py-2 font-mono text-xs font-bold uppercase border border-black cursor-pointer ${
+              subTab === 'CATEGORIES' ? 'bg-black text-white' : 'bg-white text-black'
+            }`}
+          >
+            CATEGORIES ({categories.length})
+          </button>
+        </div>
+      </div>
+
+      {notice && (
+        <div className="mt-4 border border-black bg-[#F4F4F4] px-4 py-2.5 font-mono text-xs">
+          {notice}
+        </div>
+      )}
+      {error && (
+        <div className="mt-4 border border-red-700 bg-red-50 px-4 py-2.5 font-mono text-xs text-red-700">
+          {error}
+        </div>
+      )}
+
+      {subTab === 'PRODUCTS' ? (
+        <div className="mt-6">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <input
+                type="text"
+                value={productSearch}
+                onChange={(e) => setProductSearch(e.target.value)}
+                placeholder="SEARCH PRODUCT BY NAME..."
+                aria-label="Search products by name"
+                className="border border-black bg-[#F4F4F4] px-3 py-2 font-mono text-xs uppercase text-black placeholder:text-[#767676] w-60"
+              />
+              <select
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                aria-label="Filter products by category"
+                className="border border-black bg-white px-3 py-2 font-mono text-xs font-bold uppercase cursor-pointer"
+              >
+                <option value="ALL">ALL CATEGORIES</option>
+                {categories.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.code}
+                  </option>
+                ))}
+              </select>
+              {(productSearch || categoryFilter !== 'ALL') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProductSearch('');
+                    setCategoryFilter('ALL');
+                  }}
+                  className="border border-black px-3 py-2 font-mono text-xs uppercase hover:bg-black hover:text-white cursor-pointer"
+                >
+                  RESET
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setEditingProduct(null);
+                setError(null);
+                setShowProductModal(true);
+              }}
+              className="bg-black text-white px-4 py-2 font-mono text-xs font-bold uppercase cursor-pointer self-start lg:self-auto"
+            >
+              + ADD PRODUCT
+            </button>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse border border-black text-left text-xs">
+              <thead className="bg-[#F4F4F4] font-mono uppercase">
+                <tr>
+                  <th className="border border-black p-2.5">SKU</th>
+                  <th className="border border-black p-2.5">Name</th>
+                  <th className="border border-black p-2.5">Category</th>
+                  <th className="border border-black p-2.5">Sizes</th>
+                  <th className="border border-black p-2.5">Price (VND)</th>
+                  <th className="border border-black p-2.5">Status</th>
+                  <th className="border border-black p-2.5">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredProducts.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={7}
+                      className="border border-black p-8 text-center font-mono text-[#555555] uppercase"
+                    >
+                      NO PRODUCTS MATCH CURRENT FILTER
+                    </td>
+                  </tr>
+                ) : (
+                  filteredProducts.map((p) => (
+                    <tr key={p.id}>
+                      <td className="border border-black p-2.5 font-mono">{p.sku}</td>
+                      <td className="border border-black p-2.5 font-bold">{p.name}</td>
+                      <td className="border border-black p-2.5 font-mono">{p.categoryCode}</td>
+                      <td className="border border-black p-2.5 font-mono">
+                        <div className="flex flex-wrap gap-1">
+                          {(p.sizes && p.sizes.length > 0 ? p.sizes : ['S', 'M', 'L', 'XL']).map(
+                            (sz) => (
+                              <span
+                                key={sz}
+                                className="border border-black px-1.5 py-0.5 text-[10px] font-bold"
+                              >
+                                {sz}
+                              </span>
+                            )
+                          )}
+                        </div>
+                      </td>
+                      <td className="border border-black p-2.5 font-mono">
+                        {p.priceVnd.toLocaleString('vi-VN')}
+                      </td>
+                      <td className="border border-black p-2.5 font-mono">
+                        {p.active ? 'ACTIVE' : 'HIDDEN'}
+                      </td>
+                      <td className="border border-black p-2.5 font-mono space-x-2 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingProduct(p);
+                            setError(null);
+                            setShowProductModal(true);
+                          }}
+                          className="underline cursor-pointer"
+                        >
+                          EDIT
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteProduct(p)}
+                          className="underline text-red-700 cursor-pointer"
+                        >
+                          DELETE
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-6">
+          <div className="flex justify-end mb-4">
+            <button
+              type="button"
+              onClick={() => {
+                setEditingCategory(null);
+                setError(null);
+                setShowCategoryModal(true);
+              }}
+              className="bg-black text-white px-4 py-2 font-mono text-xs font-bold uppercase cursor-pointer"
+            >
+              + ADD CATEGORY
+            </button>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse border border-black text-left text-xs">
+              <thead className="bg-[#F4F4F4] font-mono uppercase">
+                <tr>
+                  <th className="border border-black p-2.5">Code</th>
+                  <th className="border border-black p-2.5">Title</th>
+                  <th className="border border-black p-2.5">Subtitle</th>
+                  <th className="border border-black p-2.5">Order</th>
+                  <th className="border border-black p-2.5">Status</th>
+                  <th className="border border-black p-2.5">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {categories.map((c) => (
+                  <tr key={c.id}>
+                    <td className="border border-black p-2.5 font-mono font-bold">{c.code}</td>
+                    <td className="border border-black p-2.5 font-bold">{c.title}</td>
+                    <td className="border border-black p-2.5">{c.subtitle || '—'}</td>
+                    <td className="border border-black p-2.5 font-mono">{c.sortOrder}</td>
+                    <td className="border border-black p-2.5 font-mono">
+                      {c.active ? 'ACTIVE' : 'HIDDEN'}
+                    </td>
+                    <td className="border border-black p-2.5 font-mono space-x-2 whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingCategory(c);
+                          setError(null);
+                          setShowCategoryModal(true);
+                        }}
+                        className="underline cursor-pointer"
+                      >
+                        EDIT
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCategory(c)}
+                        className="underline text-red-700 cursor-pointer"
+                      >
+                        DELETE
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      <ProductEditorModal
+        isOpen={showProductModal}
+        initialProduct={editingProduct}
+        products={products}
+        categories={categories}
+        onClose={() => setShowProductModal(false)}
+        onSaved={async (msg) => {
+          setShowProductModal(false);
+          setEditingProduct(null);
+          setNotice(msg);
+          await onRefresh();
+        }}
+      />
+
+      <CategoryEditorModal
+        isOpen={showCategoryModal}
+        initialCategory={editingCategory}
+        onClose={() => setShowCategoryModal(false)}
+        onSaved={async (msg) => {
+          setShowCategoryModal(false);
+          setEditingCategory(null);
+          setNotice(msg);
+          await onRefresh();
+        }}
+      />
+    </div>
+  );
+}

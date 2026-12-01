@@ -1,5 +1,5 @@
 import React from 'react';
-import { ProductCard } from '../../../components/ProductCard';
+import { ProductCard } from '../../shop/components/ProductCard';
 import { DropFilterCategory, Product, SizeOption } from '../../../types/store';
 
 interface HomeDropCollectionProps {

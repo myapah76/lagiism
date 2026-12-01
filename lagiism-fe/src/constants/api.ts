@@ -27,6 +27,7 @@ export const API_ENDPOINTS = {
     CATEGORIES: '/public/catalog/categories',
     ORDERS: '/public/orders',
     VISIT: '/public/analytics/visit',
+    PAYOS_SYNC: '/public/payments/payos',
   },
   USER: {
     PROFILE: '/user/profile',

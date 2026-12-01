@@ -1,0 +1,452 @@
+import axios from 'axios';
+import { Check, ChevronDown } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { adminService } from '../../../../services/admin.service';
+import { AccountDto, OrderDto, ProductDto } from '../../../../types/api';
+import {
+  getOrderStatusActionButtonClass,
+  getOrderStatusBadgeClass,
+} from '../../../../utils/orderStatus';
+import { getPlatformColorTheme } from '../../../../utils/platformColors';
+import { formatVND } from '../../../../utils/storeLogic';
+import { AdminOrderDetailModal, NEXT_STATUS_RULE } from './AdminOrderDetailModal';
+import { CreateOrderModal } from './CreateOrderModal';
+
+interface AdminOrdersPanelProps {
+  orders: OrderDto[];
+  accounts: AccountDto[];
+  products: ProductDto[];
+  platforms?: string[];
+  preselectedUser?: AccountDto | null;
+  onClearPreselectedUser: () => void;
+  onRefresh: () => Promise<void>;
+}
+
+const ORDER_STATUSES = ['PENDING', 'CONFIRMED', 'SHIPPING', 'DELIVERED', 'CANCELLED'];
+const DEFAULT_ORDER_SOURCES = ['WEBSITE', 'INSTAGRAM'];
+
+export function AdminOrdersPanel({
+  orders,
+  accounts,
+  products,
+  platforms = DEFAULT_ORDER_SOURCES,
+  preselectedUser,
+  onClearPreselectedUser,
+  onRefresh,
+}: AdminOrdersPanelProps) {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sourceFilter, setSourceFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [openDropdown, setOpenDropdown] = useState<'status' | 'channel' | null>(null);
+  const filterBarRef = useRef<HTMLDivElement | null>(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [modalPreselectedUser, setModalPreselectedUser] = useState<AccountDto | null>(null);
+  const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!openDropdown) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (filterBarRef.current && !filterBarRef.current.contains(e.target as Node)) {
+        setOpenDropdown(null);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenDropdown(null);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openDropdown]);
+
+  useEffect(() => {
+    if (!preselectedUser) return;
+    setModalPreselectedUser(preselectedUser);
+    setShowCreateModal(true);
+    onClearPreselectedUser();
+  }, [preselectedUser, onClearPreselectedUser]);
+
+  const filteredOrders = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return orders.filter((o) => {
+      const matchesSource =
+        sourceFilter === 'ALL' || o.orderSource.toUpperCase() === sourceFilter;
+      const matchesStatus =
+        statusFilter === 'ALL' || o.status.toUpperCase() === statusFilter;
+      if (!matchesSource || !matchesStatus) return false;
+      if (!q) return true;
+      return (
+        o.orderCode.toLowerCase().includes(q) ||
+        o.recipientName.toLowerCase().includes(q) ||
+        o.recipientPhone.toLowerCase().includes(q) ||
+        (o.userEmail || '').toLowerCase().includes(q) ||
+        o.status.toLowerCase().includes(q) ||
+        (o.note || '').toLowerCase().includes(q)
+      );
+    });
+  }, [orders, searchQuery, sourceFilter, statusFilter]);
+
+  const handleOpenNewOrder = () => {
+    setModalPreselectedUser(null);
+    setError(null);
+    setShowCreateModal(true);
+  };
+
+  const handleStatusChange = async (orderId: number, status: string) => {
+    setError(null);
+    setNotice(null);
+    try {
+      const updated = await adminService.updateOrderStatus(orderId, status);
+      setNotice(`Order ${updated.orderCode} updated to ${updated.status}.`);
+      await onRefresh();
+    } catch (err) {
+      setError(
+        axios.isAxiosError(err)
+          ? err.response?.data?.message || 'Failed to update status.'
+          : 'Failed to update status.'
+      );
+    }
+  };
+
+  return (
+    <div>
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-black pb-3">
+        <div>
+          <h2 className="text-2xl font-black uppercase tracking-[-0.03em]">
+            ORDERS ({filteredOrders.length})
+          </h2>
+          <p className="font-mono text-[11px] uppercase text-[#555555] mt-1">
+            WEBSITE CHECKOUTS, REGISTERED MEMBERS &amp; INSTAGRAM / MANUAL ORDERS
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleOpenNewOrder}
+          className="bg-black text-white px-4 py-2.5 font-mono text-xs font-bold uppercase cursor-pointer self-start lg:self-auto"
+        >
+          + CREATE ORDER (USER / IG GUEST)
+        </button>
+      </div>
+
+      {notice && (
+        <div className="mt-4 border border-black bg-[#F4F4F4] px-4 py-2.5 font-mono text-xs">
+          {notice}
+        </div>
+      )}
+      {error && (
+        <div className="mt-4 border border-red-700 bg-red-50 px-4 py-2.5 font-mono text-xs text-red-700">
+          {error}
+        </div>
+      )}
+
+      {/* Search, Channel & Status Filters */}
+      <div ref={filterBarRef} className="mt-5 flex flex-wrap items-center gap-2.5">
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="SEARCH CODE, NAME, PHONE, STATUS..."
+          aria-label="Search orders by code, name, phone, email, or status"
+          className="border border-black bg-[#F4F4F4] px-3 py-2 font-mono text-xs uppercase text-black placeholder:text-[#767676] w-72"
+        />
+
+        {/* Colored Status Filter Dropdown */}
+        <div className="relative">
+          <button
+            type="button"
+            aria-label="Filter orders by status"
+            aria-haspopup="listbox"
+            aria-expanded={openDropdown === 'status'}
+            onClick={() => setOpenDropdown((prev) => (prev === 'status' ? null : 'status'))}
+            className={`inline-flex items-center justify-between gap-2.5 min-w-[152px] border px-3 py-2 font-mono text-xs font-bold uppercase cursor-pointer transition-colors ${
+              statusFilter === 'ALL'
+                ? 'border-black bg-white text-black hover:bg-[#F4F4F4]'
+                : getOrderStatusBadgeClass(statusFilter)
+            }`}
+          >
+            <span>{statusFilter === 'ALL' ? 'ALL STATUSES' : statusFilter}</span>
+            <ChevronDown
+              size={14}
+              className={`transition-transform ${openDropdown === 'status' ? 'rotate-180' : ''}`}
+            />
+          </button>
+          {openDropdown === 'status' && (
+            <div
+              role="listbox"
+              aria-label="Status filter options"
+              className="absolute left-0 top-full mt-1 z-30 min-w-full border border-black bg-white divide-y divide-black/10"
+            >
+              <button
+                type="button"
+                role="option"
+                aria-selected={statusFilter === 'ALL'}
+                onClick={() => {
+                  setStatusFilter('ALL');
+                  setOpenDropdown(null);
+                }}
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 bg-white text-black hover:bg-[#F4F4F4] font-mono text-[11px] font-bold uppercase cursor-pointer whitespace-nowrap"
+              >
+                <span>ALL STATUSES</span>
+                {statusFilter === 'ALL' && <Check size={12} />}
+              </button>
+              {ORDER_STATUSES.map((st) => {
+                const isSelected = statusFilter === st;
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    onClick={() => {
+                      setStatusFilter(st);
+                      setOpenDropdown(null);
+                    }}
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2 font-mono text-[11px] font-bold uppercase cursor-pointer whitespace-nowrap hover:brightness-95 ${getOrderStatusBadgeClass(st)} border-0`}
+                  >
+                    <span>{st}</span>
+                    {isSelected && <Check size={12} />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Colored Channel Filter Dropdown */}
+        <div className="relative">
+          <button
+            type="button"
+            aria-label="Filter orders by channel"
+            aria-haspopup="listbox"
+            aria-expanded={openDropdown === 'channel'}
+            onClick={() => setOpenDropdown((prev) => (prev === 'channel' ? null : 'channel'))}
+            style={
+              sourceFilter === 'ALL'
+                ? undefined
+                : getPlatformColorTheme(sourceFilter).badgeStyle
+            }
+            className={`inline-flex items-center justify-between gap-2.5 min-w-[156px] border px-3 py-2 font-mono text-xs font-bold uppercase cursor-pointer transition-colors ${
+              sourceFilter === 'ALL'
+                ? 'border-black bg-white text-black hover:bg-[#F4F4F4]'
+                : ''
+            }`}
+          >
+            <span className="inline-flex items-center gap-2">
+              {sourceFilter !== 'ALL' && (
+                <span
+                  className="inline-block w-2 h-2 rounded-full shrink-0"
+                  style={{ background: getPlatformColorTheme(sourceFilter).barBackground }}
+                />
+              )}
+              {sourceFilter === 'ALL' ? 'ALL CHANNELS' : sourceFilter}
+            </span>
+            <ChevronDown
+              size={14}
+              className={`transition-transform ${openDropdown === 'channel' ? 'rotate-180' : ''}`}
+            />
+          </button>
+          {openDropdown === 'channel' && (
+            <div
+              role="listbox"
+              aria-label="Channel filter options"
+              className="absolute left-0 top-full mt-1 z-30 min-w-full border border-black bg-white divide-y divide-black/10"
+            >
+              <button
+                type="button"
+                role="option"
+                aria-selected={sourceFilter === 'ALL'}
+                onClick={() => {
+                  setSourceFilter('ALL');
+                  setOpenDropdown(null);
+                }}
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 bg-white text-black hover:bg-[#F4F4F4] font-mono text-[11px] font-bold uppercase cursor-pointer whitespace-nowrap"
+              >
+                <span>ALL CHANNELS</span>
+                {sourceFilter === 'ALL' && <Check size={12} />}
+              </button>
+              {platforms.map((s) => {
+                const isSelected = sourceFilter === s;
+                const theme = getPlatformColorTheme(s);
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    onClick={() => {
+                      setSourceFilter(s);
+                      setOpenDropdown(null);
+                    }}
+                    style={{
+                      backgroundColor: theme.badgeStyle.backgroundColor,
+                      color: theme.badgeStyle.color,
+                    }}
+                    className="w-full flex items-center justify-between gap-2 px-3 py-2 font-mono text-[11px] font-bold uppercase cursor-pointer whitespace-nowrap hover:brightness-95"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <span
+                        className="inline-block w-2 h-2 rounded-full shrink-0"
+                        style={{ background: theme.barBackground }}
+                      />
+                      {s}
+                    </span>
+                    {isSelected && <Check size={12} />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {(searchQuery || sourceFilter !== 'ALL' || statusFilter !== 'ALL') && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearchQuery('');
+              setSourceFilter('ALL');
+              setStatusFilter('ALL');
+              setOpenDropdown(null);
+            }}
+            className="border border-black px-3 py-2 font-mono text-xs uppercase hover:bg-black hover:text-white cursor-pointer transition-colors"
+          >
+            RESET
+          </button>
+        )}
+      </div>
+
+      {/* Orders Table */}
+      <div className="mt-5 overflow-x-auto">
+        <table className="w-full border-collapse border border-black text-left text-xs">
+          <thead className="bg-[#F4F4F4] font-mono uppercase">
+            <tr>
+              <th className="border border-black p-2.5 w-[15%] whitespace-nowrap">Code</th>
+              <th className="border border-black p-2.5 w-[20%]">Customer / Phone</th>
+              <th className="border border-black p-2.5 w-[27%]">Items</th>
+              <th className="border border-black p-2.5 w-[13%] whitespace-nowrap">Total</th>
+              <th className="border border-black p-2.5 w-[18%] whitespace-nowrap">Status</th>
+              <th className="border border-black p-2.5 w-[7%] whitespace-nowrap text-right">Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredOrders.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={6}
+                  className="border border-black p-8 text-center font-mono text-[#555555] uppercase"
+                >
+                  NO ORDERS FOUND
+                </td>
+              </tr>
+            ) : (
+              filteredOrders.map((o) => {
+                const statusUpper = o.status.toUpperCase();
+                const nextStep = NEXT_STATUS_RULE[statusUpper];
+                return (
+                  <tr key={o.id} className="hover:bg-[#FAFAFA]">
+                    <td className="border border-black p-2.5 font-mono font-bold whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedOrderId(o.id)}
+                        className="hover:underline cursor-pointer text-left"
+                      >
+                        {o.orderCode}
+                      </button>
+                      <div className="text-[10px] font-normal text-[#555555]">
+                        {new Date(o.createdAt).toLocaleDateString('vi-VN')}
+                      </div>
+                    </td>
+                    <td className="border border-black p-2.5">
+                      <div className="font-bold">{o.recipientName}</div>
+                      <div className="font-mono text-[11px] text-[#555555]">
+                        {o.recipientPhone}
+                      </div>
+                      <div className="text-[11px] text-[#555555] truncate max-w-[220px]">
+                        {o.shippingAddress}
+                      </div>
+                    </td>
+                    <td className="border border-black p-2.5 font-mono text-[11px] space-y-1">
+                      {o.items.map((item) => (
+                        <div
+                          key={item.id}
+                          className="flex items-baseline justify-between gap-3"
+                        >
+                          <span className="font-sans font-semibold text-black">
+                            {item.productName}{' '}
+                            <span className="font-mono text-[10px] text-[#555555]">
+                              ({item.size})
+                            </span>
+                          </span>
+                          <span className="text-[#555555] whitespace-nowrap shrink-0">
+                            {formatVND(item.unitPriceVnd)} × {item.quantity}
+                          </span>
+                        </div>
+                      ))}
+                    </td>
+                    <td className="border border-black p-2.5 font-mono font-bold whitespace-nowrap">
+                      {formatVND(o.totalVnd)}
+                    </td>
+                    <td className="border border-black p-2.5 whitespace-nowrap">
+                      <div className="inline-flex items-center gap-2">
+                        <span
+                          className={`inline-block px-2.5 py-1 font-mono text-[10px] font-bold uppercase border ${getOrderStatusBadgeClass(statusUpper)}`}
+                        >
+                          {statusUpper}
+                        </span>
+                        {nextStep && (
+                          <button
+                            type="button"
+                            onClick={() => handleStatusChange(o.id, nextStep.next)}
+                            className={`border px-2.5 py-1 font-mono text-[10px] font-bold uppercase transition-colors cursor-pointer ${getOrderStatusActionButtonClass(nextStep.next)}`}
+                          >
+                            → {nextStep.label}
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                    <td className="border border-black p-2.5 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedOrderId(o.id)}
+                        className="border border-black bg-white px-3 py-1 font-mono text-[10px] font-bold uppercase hover:bg-black hover:text-white transition-colors cursor-pointer"
+                      >
+                        DETAILS
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <AdminOrderDetailModal
+        order={orders.find((o) => o.id === selectedOrderId) || null}
+        onClose={() => setSelectedOrderId(null)}
+        onUpdated={(_updated, msg) => {
+          setNotice(msg);
+          onRefresh();
+        }}
+      />
+
+      <CreateOrderModal
+        isOpen={showCreateModal}
+        accounts={accounts}
+        products={products}
+        platforms={platforms}
+        preselectedUser={modalPreselectedUser}
+        onClose={() => setShowCreateModal(false)}
+        onCreated={async (created) => {
+          setShowCreateModal(false);
+          setNotice(`Created order ${created.orderCode} (${created.orderSource}).`);
+          await onRefresh();
+        }}
+      />
+    </div>
+  );
+}

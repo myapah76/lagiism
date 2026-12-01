@@ -44,9 +44,16 @@ export interface OrderDto {
   status: string;
   orderSource: string;
   paymentMethod: string;
+  paymentStatus?: string;
+  payosOrderCode?: number | null;
+  payosCheckoutUrl?: string | null;
+  payosQrCode?: string | null;
+  paidAt?: string | null;
   totalVnd: number;
   recipientName: string;
   recipientPhone: string;
+  recipientEmail?: string | null;
+  publicAccessToken?: string | null;
   shippingAddress: string;
   shippingCity?: string;
   note?: string;
@@ -59,6 +66,7 @@ export interface OrderDto {
 export interface CreateOrderRequest {
   recipientName: string;
   recipientPhone: string;
+  recipientEmail?: string;
   shippingAddress: string;
   shippingCity?: string;
   paymentMethod?: string;
@@ -159,6 +167,7 @@ export interface ProductDto {
   imagePublicId?: string;
   secondaryImageUrl?: string;
   secondaryImagePublicId?: string;
+  galleryImages?: string[];
   glbModelSlot?: string;
   description?: string;
   gsm?: string;

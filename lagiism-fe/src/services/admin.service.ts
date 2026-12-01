@@ -56,6 +56,10 @@ export const adminService = {
     return apiPut<OrderDto>(`${API_ENDPOINTS.ADMIN.ORDERS}/${orderId}/tracking`, payload);
   },
 
+  syncOrderPayment(orderId: number): Promise<OrderDto> {
+    return apiPost<OrderDto>(`${API_ENDPOINTS.ADMIN.ORDERS}/${orderId}/payment/sync`);
+  },
+
   listPlatforms(): Promise<OrderPlatformDto[]> {
     return apiGet<OrderPlatformDto[]>(API_ENDPOINTS.ADMIN.PLATFORMS);
   },
@@ -130,7 +134,6 @@ export const adminService = {
     return apiPost<CloudinaryUploadResult>(API_ENDPOINTS.ADMIN.MEDIA_UPLOAD, formData, {
       params: { folder, oldPublicId },
       timeout: UPLOAD_TIMEOUT_MS,
-      headers: { 'Content-Type': 'multipart/form-data' },
     });
   },
 };

@@ -98,6 +98,37 @@ axiosInstance.interceptors.request.use((config) => {
   return config;
 });
 
+let refreshPromise: Promise<string | null> | null = null;
+
+async function refreshAccessToken(): Promise<string | null> {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) return null;
+  if (!refreshPromise) {
+    refreshPromise = axios
+      .post(
+        `${API_BASE_URL}/auth/refresh`,
+        { refreshToken },
+        { withCredentials: true, timeout: DEFAULT_TIMEOUT_MS }
+      )
+      .then((res) => {
+        const data = res.data?.data;
+        if (data?.accessToken) {
+          setTokens(data.accessToken, data.refreshToken || refreshToken);
+          return data.accessToken as string;
+        }
+        return null;
+      })
+      .catch(() => {
+        clearTokens();
+        return null;
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
 axiosInstance.interceptors.response.use(
   (response) => {
     const refreshed = response.headers?.['x-xsrf-token'];
@@ -106,11 +137,31 @@ axiosInstance.interceptors.response.use(
     }
     return response;
   },
-  (error) => {
+  async (error) => {
     const refreshed = error?.response?.headers?.['x-xsrf-token'];
     if (typeof refreshed === 'string' && refreshed.length > 0) {
       cachedCsrfToken = refreshed;
     }
+
+    const originalRequest = error?.config as
+      | (typeof error.config & { _retry?: boolean })
+      | undefined;
+
+    if (
+      error?.response?.status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !isPublicAuthRequest(originalRequest.url) &&
+      getRefreshToken()
+    ) {
+      originalRequest._retry = true;
+      const newToken = await refreshAccessToken();
+      if (newToken) {
+        originalRequest.headers.set('Authorization', `Bearer ${newToken}`);
+        return axiosInstance(originalRequest);
+      }
+    }
+
     return Promise.reject(error);
   }
 );

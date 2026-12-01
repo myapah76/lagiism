@@ -27,4 +27,15 @@ export const userService = {
   placeGuestOrder(payload: CreateOrderRequest): Promise<OrderDto> {
     return apiPost<OrderDto>(API_ENDPOINTS.PUBLIC.ORDERS, payload);
   },
+
+  getPublicOrder(orderCode: string, token: string): Promise<OrderDto> {
+    return apiGet<OrderDto>(
+      `${API_ENDPOINTS.PUBLIC.ORDERS}/${encodeURIComponent(orderCode)}`,
+      { params: { token } }
+    );
+  },
+
+  syncOrderPayment(orderCode: string): Promise<OrderDto> {
+    return apiPost<OrderDto>(`${API_ENDPOINTS.PUBLIC.PAYOS_SYNC}/${encodeURIComponent(orderCode)}/sync`);
+  },
 };

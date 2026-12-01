@@ -33,6 +33,7 @@ export interface Product {
   sizes: SizeOption[];
   image: string;
   secondaryImage: string;
+  galleryImages?: string[];
   glbModelSlot: string;
   description: string;
   specs: ProductSpec;
