@@ -51,4 +51,10 @@ public class AdminOrderController {
         return ApiResponse.ok("Shipping tracking updated",
                 userProfileService.updateOrderTracking(id, request, authentication.getName()));
     }
+
+    @PostMapping("/{id}/payment/sync")
+    public ApiResponse<OrderDto> syncPayment(@PathVariable Long id, Authentication authentication) {
+        return ApiResponse.ok("Payment synced",
+                userProfileService.syncOrGeneratePayosAdmin(id, authentication.getName()));
+    }
 }

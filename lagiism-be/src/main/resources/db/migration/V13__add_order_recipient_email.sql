@@ -1,0 +1,2 @@
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS recipient_email VARCHAR(180);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS public_access_token VARCHAR(64);

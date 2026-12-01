@@ -6,13 +6,20 @@ import com.lagiism.catalog.dto.SaveCategoryRequest;
 import com.lagiism.catalog.dto.SaveProductRequest;
 import com.lagiism.catalog.entity.Category;
 import com.lagiism.catalog.entity.Product;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 @Component
+@RequiredArgsConstructor
 public class CatalogMapper {
+
+    private final ObjectMapper objectMapper;
 
     public ProductDto toProductDto(Product p) {
         List<String> sizeList = Arrays.stream((p.getSizesCsv() != null ? p.getSizesCsv() : "S,M,L,XL").split(","))
@@ -35,6 +42,7 @@ public class CatalogMapper {
                 p.getImagePublicId(),
                 p.getSecondaryImageUrl(),
                 p.getSecondaryImagePublicId(),
+                parseGalleryImages(p.getGalleryImagesJson()),
                 p.getGlbModelSlot(),
                 p.getDescription(),
                 p.getGsm(),
@@ -65,6 +73,7 @@ public class CatalogMapper {
         product.setImagePublicId(req.imagePublicId());
         product.setSecondaryImageUrl(req.secondaryImageUrl());
         product.setSecondaryImagePublicId(req.secondaryImagePublicId());
+        product.setGalleryImagesJson(serializeGalleryImages(req.galleryImages()));
         product.setGlbModelSlot(req.glbModelSlot());
         product.setDescription(req.description());
         product.setGsm(req.gsm());
@@ -75,6 +84,44 @@ public class CatalogMapper {
         product.setBadgeText(req.badgeText());
         product.setActive(req.active());
         product.setSortOrder(req.sortOrder());
+    }
+
+    private List<String> parseGalleryImages(String json) {
+        if (json == null || json.isBlank()) {
+            return Collections.emptyList();
+        }
+        try {
+            List<String> list = objectMapper.readValue(json, new TypeReference<List<String>>() {});
+            if (list == null) {
+                return Collections.emptyList();
+            }
+            return list.stream()
+                    .filter(s -> s != null && !s.isBlank())
+                    .map(String::trim)
+                    .distinct()
+                    .toList();
+        } catch (Exception e) {
+            return Collections.emptyList();
+        }
+    }
+
+    private String serializeGalleryImages(List<String> galleryImages) {
+        if (galleryImages == null || galleryImages.isEmpty()) {
+            return null;
+        }
+        List<String> cleaned = galleryImages.stream()
+                .filter(s -> s != null && !s.isBlank())
+                .map(String::trim)
+                .distinct()
+                .toList();
+        if (cleaned.isEmpty()) {
+            return null;
+        }
+        try {
+            return objectMapper.writeValueAsString(cleaned);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     public CategoryDto toCategoryDto(Category category) {

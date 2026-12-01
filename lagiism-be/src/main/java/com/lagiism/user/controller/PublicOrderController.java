@@ -19,4 +19,10 @@ public class PublicOrderController {
     public ApiResponse<OrderDto> placeGuestOrder(@Valid @RequestBody CreateOrderRequest request) {
         return ApiResponse.ok("Order placed", userProfileService.placeGuestOrder(request));
     }
+
+    @GetMapping("/{orderCode}")
+    public ApiResponse<OrderDto> getPublicOrder(@PathVariable String orderCode,
+                                                @RequestParam("token") String token) {
+        return ApiResponse.ok(userProfileService.getPublicOrderByCodeAndToken(orderCode, token));
+    }
 }

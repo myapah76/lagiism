@@ -18,6 +18,7 @@ public record ProductDto(
         String imagePublicId,
         String secondaryImageUrl,
         String secondaryImagePublicId,
+        List<String> galleryImages,
         String glbModelSlot,
         String description,
         String gsm,

@@ -40,6 +40,22 @@ public class Order {
     @Builder.Default
     private String paymentMethod = "BANK";
 
+    @Column(name = "payment_status", nullable = false, length = 32)
+    @Builder.Default
+    private String paymentStatus = "PENDING";
+
+    @Column(name = "payos_order_code", unique = true)
+    private Long payosOrderCode;
+
+    @Column(name = "payos_checkout_url", columnDefinition = "TEXT")
+    private String payosCheckoutUrl;
+
+    @Column(name = "payos_qr_code", columnDefinition = "TEXT")
+    private String payosQrCode;
+
+    @Column(name = "paid_at")
+    private Instant paidAt;
+
     @Column(name = "total_vnd", nullable = false)
     private long totalVnd;
 
@@ -48,6 +64,12 @@ public class Order {
 
     @Column(name = "recipient_phone", nullable = false, length = 30)
     private String recipientPhone;
+
+    @Column(name = "recipient_email", length = 180)
+    private String recipientEmail;
+
+    @Column(name = "public_access_token", length = 64)
+    private String publicAccessToken;
 
     @Column(name = "shipping_address", nullable = false, columnDefinition = "TEXT")
     private String shippingAddress;

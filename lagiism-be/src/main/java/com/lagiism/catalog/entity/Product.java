@@ -62,6 +62,9 @@ public class Product {
     @Column(name = "secondary_image_public_id", length = 255)
     private String secondaryImagePublicId;
 
+    @Column(name = "gallery_images_json", columnDefinition = "TEXT")
+    private String galleryImagesJson;
+
     @Column(name = "glb_model_slot", length = 255)
     private String glbModelSlot;
 

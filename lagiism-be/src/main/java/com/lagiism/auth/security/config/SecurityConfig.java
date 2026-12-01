@@ -96,6 +96,7 @@ public class SecurityConfig {
                             String path = request.getRequestURI();
                             return path.equals("/api/public/orders")
                                     || path.equals("/api/public/analytics/visit")
+                                    || path.startsWith("/api/public/payments/payos/")
                                     || path.equals("/api/auth/register")
                                     || path.equals("/api/auth/google")
                                     || path.equals("/api/auth/refresh")

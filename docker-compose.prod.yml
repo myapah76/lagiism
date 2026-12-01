@@ -71,6 +71,12 @@ services:
       CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME}
       CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY}
       CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET}
+      PAYOS_CLIENT_ID: ${PAYOS_CLIENT_ID:-}
+      PAYOS_API_KEY: ${PAYOS_API_KEY:-}
+      PAYOS_CHECKSUM_KEY: ${PAYOS_CHECKSUM_KEY:-}
+      PAYOS_RETURN_URL: ${PAYOS_RETURN_URL:-https://yourdomain.com/profile?tab=HISTORY}
+      PAYOS_CANCEL_URL: ${PAYOS_CANCEL_URL:-https://yourdomain.com/profile?tab=HISTORY}
+      FRONTEND_URL: ${FRONTEND_URL:-https://yourdomain.com}
     networks:
       - lagiism-internal
     deploy:

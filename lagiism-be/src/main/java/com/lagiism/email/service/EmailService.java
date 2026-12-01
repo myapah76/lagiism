@@ -7,6 +7,8 @@ import com.lagiism.email.entity.SmtpConfig;
 import com.lagiism.email.mapper.SmtpConfigMapper;
 import com.lagiism.email.repository.SmtpConfigRepository;
 import com.lagiism.shared.BadRequestException;
+import com.lagiism.user.entity.Order;
+import com.lagiism.user.entity.OrderItem;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -19,8 +21,8 @@ import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Optional;
-import java.util.Properties;
+import java.text.NumberFormat;
+import java.util.*;
 
 @Service
 @RequiredArgsConstructor
@@ -100,6 +102,111 @@ public class EmailService {
             log.error("Failed to send OTP email to {}", toEmail, e);
             throw new BadRequestException("Unable to send recovery email. Please verify SMTP settings.");
         }
+    }
+
+    public void sendOrderCreatedEmail(Order order, String orderDetailUrl) {
+        String toEmail = resolveOrderEmail(order);
+        if (toEmail == null) {
+            return;
+        }
+        Optional<SmtpConfig> configOpt = smtpConfigRepository.findTopByOrderByIdAsc();
+        if (configOpt.isEmpty() || !configOpt.get().isEnabled()) {
+            log.warn("SMTP is not configured or disabled; skipping order-created email for {}", order.getOrderCode());
+            return;
+        }
+
+        SmtpConfig config = configOpt.get();
+        JavaMailSenderImpl mailSender = buildMailSender(config);
+        Context ctx = buildOrderEmailContext(order);
+        ctx.setVariable("orderDetailUrl", orderDetailUrl);
+        String htmlBody = templateEngine.process("email/order-created", ctx);
+
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
+            helper.setFrom(config.getFromEmail(), config.getFromName());
+            helper.setTo(toEmail);
+            helper.setSubject("LAGIISM // Xác nhận đơn hàng · Order Confirmation (#" + order.getOrderCode() + ")");
+            helper.setText(htmlBody, true);
+            mailSender.send(message);
+            log.info("Sent order-created email to {} for order {}", toEmail, order.getOrderCode());
+        } catch (Exception e) {
+            log.error("Failed to send order-created email to {} for order {}: {}", toEmail, order.getOrderCode(), e.getMessage());
+        }
+    }
+
+    public void sendOrderCompletedEmail(Order order) {
+        String toEmail = resolveOrderEmail(order);
+        if (toEmail == null) {
+            return;
+        }
+        Optional<SmtpConfig> configOpt = smtpConfigRepository.findTopByOrderByIdAsc();
+        if (configOpt.isEmpty() || !configOpt.get().isEnabled()) {
+            log.warn("SMTP is not configured or disabled; skipping order-completed email for {}", order.getOrderCode());
+            return;
+        }
+
+        SmtpConfig config = configOpt.get();
+        JavaMailSenderImpl mailSender = buildMailSender(config);
+        Context ctx = buildOrderEmailContext(order);
+        String htmlBody = templateEngine.process("email/order-completed", ctx);
+
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
+            helper.setFrom(config.getFromEmail(), config.getFromName());
+            helper.setTo(toEmail);
+            helper.setSubject("LAGIISM // Đơn hàng hoàn tất · Order Completed (#" + order.getOrderCode() + ")");
+            helper.setText(htmlBody, true);
+            mailSender.send(message);
+            log.info("Sent order-completed email to {} for order {}", toEmail, order.getOrderCode());
+        } catch (Exception e) {
+            log.error("Failed to send order-completed email to {} for order {}: {}", toEmail, order.getOrderCode(), e.getMessage());
+        }
+    }
+
+    private String resolveOrderEmail(Order order) {
+        if (order == null) {
+            return null;
+        }
+        if (order.getRecipientEmail() != null && !order.getRecipientEmail().isBlank()) {
+            return order.getRecipientEmail().trim();
+        }
+        if (order.getUser() != null && order.getUser().getEmail() != null && !order.getUser().getEmail().isBlank()) {
+            return order.getUser().getEmail().trim();
+        }
+        return null;
+    }
+
+    private Context buildOrderEmailContext(Order order) {
+        NumberFormat nf = NumberFormat.getNumberInstance(Locale.US);
+        String address = order.getShippingAddress();
+        if (order.getShippingCity() != null && !order.getShippingCity().isBlank()) {
+            address = address + ", " + order.getShippingCity();
+        }
+        String paymentSummary = order.getPaymentMethod() + " · "
+                + (order.getPaymentStatus() != null ? order.getPaymentStatus() : "PENDING");
+
+        List<Map<String, String>> itemRows = new ArrayList<>();
+        for (OrderItem item : order.getItems()) {
+            Map<String, String> row = new HashMap<>();
+            row.put("name", item.getProductName());
+            row.put("sizeQty", item.getSize() + " × " + item.getQuantity());
+            row.put("lineTotal", nf.format(item.getUnitPriceVnd() * item.getQuantity()) + " VND");
+            itemRows.add(row);
+        }
+
+        Context ctx = new Context();
+        ctx.setVariable("orderCode", order.getOrderCode());
+        ctx.setVariable("recipientName", order.getRecipientName());
+        ctx.setVariable("recipientPhone", order.getRecipientPhone());
+        ctx.setVariable("shippingAddress", address);
+        ctx.setVariable("paymentSummary", paymentSummary);
+        ctx.setVariable("shippingCode", order.getShippingCode());
+        ctx.setVariable("trackingUrl", order.getTrackingUrl());
+        ctx.setVariable("items", itemRows);
+        ctx.setVariable("totalFormatted", nf.format(order.getTotalVnd()) + " VND");
+        return ctx;
     }
 
     private JavaMailSenderImpl buildMailSender(SmtpConfig config) {
