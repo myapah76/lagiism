@@ -7,6 +7,7 @@ export type AdminTab =
   | 'PLATFORMS'
   | 'CATALOG'
   | 'CMS'
+  | 'CMS_SHOP_THE_SET'
   | 'ACCOUNTS'
   | 'SMTP'
   | 'CLOUDINARY'
@@ -21,10 +22,13 @@ interface AdminSidebarProps {
   platformsCount: number;
   productsCount: number;
   categoriesCount: number;
+  shopTheSetCount: number;
   ordersMenuOpen: boolean;
   setOrdersMenuOpen: Dispatch<SetStateAction<boolean>>;
   catalogMenuOpen: boolean;
   setCatalogMenuOpen: Dispatch<SetStateAction<boolean>>;
+  cmsMenuOpen: boolean;
+  setCmsMenuOpen: Dispatch<SetStateAction<boolean>>;
   integrationsMenuOpen: boolean;
   setIntegrationsMenuOpen: Dispatch<SetStateAction<boolean>>;
   onGoToTab: (tab: AdminTab) => void;
@@ -41,10 +45,13 @@ export function AdminSidebar({
   platformsCount,
   productsCount,
   categoriesCount,
+  shopTheSetCount,
   ordersMenuOpen,
   setOrdersMenuOpen,
   catalogMenuOpen,
   setCatalogMenuOpen,
+  cmsMenuOpen,
+  setCmsMenuOpen,
   integrationsMenuOpen,
   setIntegrationsMenuOpen,
   onGoToTab,
@@ -181,20 +188,68 @@ export function AdminSidebar({
             )}
           </div>
 
-          {(['ACCOUNTS', 'CMS'] as AdminTab[]).map((tab) => (
+          <button
+            type="button"
+            onClick={() => onGoToTab('ACCOUNTS')}
+            className={`text-left px-3 py-2 font-mono text-xs uppercase border cursor-pointer transition-colors ${
+              activeTab === 'ACCOUNTS'
+                ? 'bg-black text-white border-black'
+                : 'bg-white text-black border-[#E0E0E0] hover:border-black'
+            }`}
+          >
+            USERS
+          </button>
+
+          {/* Collapsible CMS Dropdown (Homepage CMS & Shop The Set) */}
+          <div>
             <button
-              key={tab}
               type="button"
-              onClick={() => onGoToTab(tab)}
-              className={`text-left px-3 py-2 font-mono text-xs uppercase border cursor-pointer transition-colors ${
-                activeTab === tab
+              aria-expanded={cmsMenuOpen}
+              onClick={() => setCmsMenuOpen((prev) => !prev)}
+              className={`w-full flex items-center justify-between px-3 py-2 font-mono text-xs uppercase border cursor-pointer transition-colors ${
+                activeTab === 'CMS' || activeTab === 'CMS_SHOP_THE_SET'
                   ? 'bg-black text-white border-black'
                   : 'bg-white text-black border-[#E0E0E0] hover:border-black'
               }`}
             >
-              {tab === 'ACCOUNTS' ? 'USERS' : tab}
+              <span>CMS</span>
+              <ChevronDown
+                size={14}
+                aria-hidden="true"
+                className={`transition-transform duration-150 ${
+                  cmsMenuOpen ? 'rotate-180' : ''
+                }`}
+              />
             </button>
-          ))}
+
+            {cmsMenuOpen && (
+              <div className="mt-1 ml-3 pl-2.5 border-l border-black flex flex-col gap-1">
+                <button
+                  type="button"
+                  onClick={() => onGoToTab('CMS')}
+                  className={`text-left px-3 py-1.5 font-mono text-[11px] uppercase border cursor-pointer transition-colors ${
+                    activeTab === 'CMS'
+                      ? 'bg-black text-white border-black font-bold'
+                      : 'bg-[#F4F4F4] text-black border-[#E0E0E0] hover:border-black'
+                  }`}
+                >
+                  HOMEPAGE CMS
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onGoToTab('CMS_SHOP_THE_SET')}
+                  className={`text-left px-3 py-1.5 font-mono text-[11px] uppercase border cursor-pointer transition-colors flex items-center justify-between ${
+                    activeTab === 'CMS_SHOP_THE_SET'
+                      ? 'bg-black text-white border-black font-bold'
+                      : 'bg-[#F4F4F4] text-black border-[#E0E0E0] hover:border-black'
+                  }`}
+                >
+                  <span>SHOP THE SET</span>
+                  <span className="opacity-75">{shopTheSetCount}</span>
+                </button>
+              </div>
+            )}
+          </div>
 
           {/* Collapsible INTEGRATIONS Dropdown (SMTP & Cloudinary) */}
           <div>

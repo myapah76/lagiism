@@ -21,6 +21,7 @@ import {
 import { AdminAccountsPanel } from '../components/accounts/AdminAccountsPanel';
 import { AdminCatalogPanel } from '../components/catalog/AdminCatalogPanel';
 import { AdminCmsPanel } from '../components/cms/AdminCmsPanel';
+import { AdminShopTheSetPanel } from '../components/cms/AdminShopTheSetPanel';
 import { AdminSidebar, AdminTab } from '../components/common/AdminSidebar';
 import { AdminDatabasePanel } from '../components/database/AdminDatabasePanel';
 import { AdminCloudinaryPanel } from '../components/integrations/AdminCloudinaryPanel';
@@ -36,6 +37,7 @@ const ADMIN_TAB_ROUTES: Record<AdminTab, string> = {
   CATALOG: '/admin/catalog/products',
   ACCOUNTS: '/admin/users',
   CMS: '/admin/cms',
+  CMS_SHOP_THE_SET: '/admin/cms/shop-the-set',
   SMTP: '/admin/integrations/smtp',
   CLOUDINARY: '/admin/integrations/cloudinary',
   DATABASE: '/admin/database',
@@ -60,6 +62,9 @@ function parseAdminRoute(pathname: string): {
   }
   if (normalized === '/admin/users') {
     return { tab: 'ACCOUNTS', catalogSection: 'PRODUCTS' };
+  }
+  if (normalized === '/admin/cms/shop-the-set') {
+    return { tab: 'CMS_SHOP_THE_SET', catalogSection: 'PRODUCTS' };
   }
   if (normalized === '/admin/cms') {
     return { tab: 'CMS', catalogSection: 'PRODUCTS' };
@@ -90,6 +95,9 @@ export function AdminDashboardPage() {
     activeTab === 'ORDERS' || activeTab === 'PLATFORMS'
   );
   const [catalogMenuOpen, setCatalogMenuOpen] = useState(activeTab === 'CATALOG');
+  const [cmsMenuOpen, setCmsMenuOpen] = useState(
+    activeTab === 'CMS' || activeTab === 'CMS_SHOP_THE_SET'
+  );
   const [integrationsMenuOpen, setIntegrationsMenuOpen] = useState(
     activeTab === 'SMTP' || activeTab === 'CLOUDINARY'
   );
@@ -103,6 +111,7 @@ export function AdminDashboardPage() {
   useEffect(() => {
     if (activeTab === 'ORDERS' || activeTab === 'PLATFORMS') setOrdersMenuOpen(true);
     if (activeTab === 'CATALOG') setCatalogMenuOpen(true);
+    if (activeTab === 'CMS' || activeTab === 'CMS_SHOP_THE_SET') setCmsMenuOpen(true);
     if (activeTab === 'SMTP' || activeTab === 'CLOUDINARY') setIntegrationsMenuOpen(true);
   }, [activeTab]);
 
@@ -255,10 +264,13 @@ export function AdminDashboardPage() {
         platformsCount={platforms.length}
         productsCount={products.length}
         categoriesCount={categories.length}
+        shopTheSetCount={products.filter((p) => p.setSlot === 'TOP' || p.setSlot === 'BOTTOM').length}
         ordersMenuOpen={ordersMenuOpen}
         setOrdersMenuOpen={setOrdersMenuOpen}
         catalogMenuOpen={catalogMenuOpen}
         setCatalogMenuOpen={setCatalogMenuOpen}
+        cmsMenuOpen={cmsMenuOpen}
+        setCmsMenuOpen={setCmsMenuOpen}
         integrationsMenuOpen={integrationsMenuOpen}
         setIntegrationsMenuOpen={setIntegrationsMenuOpen}
         onGoToTab={goToTab}
@@ -328,6 +340,14 @@ export function AdminDashboardPage() {
 
         {activeTab === 'CMS' && (
           <AdminCmsPanel homepage={homepage} onRefresh={loadHomepage} />
+        )}
+
+        {activeTab === 'CMS_SHOP_THE_SET' && (
+          <AdminShopTheSetPanel
+            products={products}
+            categories={categories}
+            onRefresh={loadCatalog}
+          />
         )}
 
         {activeTab === 'SMTP' && <AdminSmtpPanel smtp={smtp} onUpdated={setSmtp} />}

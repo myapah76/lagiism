@@ -31,7 +31,7 @@ lagiism/
 │       │   ├── platform/         # Order sales channel / platform CRUD
 │       │   ├── shared/           # ApiResponse<T>, GlobalExceptionHandler, OpenAPI, health
 │       │   └── user/             # Customer profile, storefront checkout, admin order & tracking
-│       └── resources/db/migration/  # Flyway SQL migrations (V1–V14)
+│       └── resources/db/migration/  # Flyway SQL migrations (V1–V15)
 ├── lagiism-fe/                   # React 19 + Vite storefront & Admin Portal
 │   └── src/
 │       ├── app/routes/           # Centralized lazy-loaded router (AppRoutes.tsx)
@@ -62,7 +62,7 @@ lagiism/
 ## Key Features
 
 ### Public Storefront
-- **Editorial Homepage & Catalog:** Hero banner, Lookbook / Origin Story sections, Shop All grid with front/back hover image cross-fade, and 2D Product Detail view with multi-image vertical snap gallery, hover preview strip, and sibling colorway switching.
+- **Editorial Homepage & Catalog:** Hero banner, Lookbook / Origin Story sections, Shop All grid with front/back hover image cross-fade, live **Shop The Set** modular kit builder (driven by CMS `TOP`/`BOTTOM` slot assignments), `OUT OF STOCK` badges & checkout guards, and 2D Product Detail view with multi-image vertical snap gallery, hover preview strip, and sibling colorway switching.
 - **Customer Accounts & Profile (`/profile`):** Email/password registration & login, Google OAuth, OTP password recovery, dedicated profile & password management, and order history with payment QR codes, shipping codes, and clickable tracking links.
 - **Guest & Member Checkout:** Persistent shopping bag (`localStorage` + 30-day cookie), Bank Transfer (VietQR) checkout with inline QR code directly under shipping details and automatic payment polling, redesigned bilingual (VN + EN) order confirmation & cancellation emails (sent on `CONFIRMED` and `CANCELLED` transitions with embedded LAGIISM logo), and private guest order lookup (`/order/:orderCode?token=...`).
 - **Visitor Tracking:** Lightweight public visit telemetry (`POST /api/public/analytics/visit`).
@@ -74,8 +74,10 @@ lagiism/
   - Order Detail modal with editable customer & shipping info (with optional linked user-profile sync toggle and confirmation warning), shipping code & tracking URL editor, status progression rules, and cancel confirmation.
   - Manual order creation for registered users (auto-syncing missing profile defaults) or social/guest orders (defaulting to `BANK` payment).
   - Full CRUD for sales channels/platforms (`WEBSITE` and `INSTAGRAM` seeded as locked defaults) with brand logo color themes and order counts.
-- **Catalog (`/admin/catalog/products`, `/admin/catalog/categories`):** Paginated product CRUD with drag-and-drop Front, Back, and Extra Detail Gallery multi-image uploaders (auto-compressed client-side for large images), colorway switcher + `+ ADD COLOR`, inline HEX color picker, live dot-formatted VND pricing, and category management.
-- **CMS (`/admin/cms`):** Hero, sections, reviews, and site settings with an interactive HTML5 canvas image cropper (`ImageCropModal`) and live Hero / Origin Story previews.
+- **Catalog (`/admin/catalog/products`, `/admin/catalog/categories`):** Paginated product CRUD with drag-and-drop Front, Back, and Extra Detail Gallery multi-image uploaders (auto-compressed client-side for large images), prominent **Storefront Visibility (`ACTIVE` / `INACTIVE`)** and **Stock Status (`IN STOCK` / `OUT OF STOCK`)** toggles with confirmation warning popups, colorway switcher + `+ ADD COLOR`, inline HEX color picker, live dot-formatted VND pricing, and category management.
+- **CMS (`/admin/cms`, `/admin/cms/shop-the-set`):**
+  - **Homepage CMS (`/admin/cms`):** Hero, sections, reviews, and site settings with an interactive HTML5 canvas image cropper (`ImageCropModal`) and live Hero / Origin Story previews.
+  - **Shop The Set (`/admin/cms/shop-the-set`):** Dedicated management page to assign, swap, and remove catalog products across the `TOP` and `BOTTOM` layers of the homepage Shop The Set builder.
 - **Integrations (`/admin/integrations/smtp`, `/admin/integrations/cloudinary`):** Dynamic SMTP and Cloudinary credentials stored encrypted in PostgreSQL using AES-256-GCM.
 - **Users & Database (`/admin/users`, `/admin/database`):** Account management, audit logs, and PostgreSQL status, `pg_dump` export, preview, and restore.
 
@@ -109,7 +111,7 @@ Key variables in `.env.example`:
 docker compose up -d --build
 ```
 
-Flyway automatically applies migrations `V1`–`V14` on startup. Swagger UI is available at `http://localhost:8080/swagger-ui.html` (dev profile).
+Flyway automatically applies migrations `V1`–`V15` on startup. Swagger UI is available at `http://localhost:8080/swagger-ui.html` (dev profile; disabled in production).
 
 ### 3. Run Frontend Dev Server
 
@@ -144,7 +146,7 @@ All REST endpoints return the unified `ApiResponse<T>` envelope (`{ success, mes
 
 ## Database Migrations (Flyway)
 
-Migrations live in `lagiism-be/src/main/resources/db/migration/` (`V1` through `V14`):
+Migrations live in `lagiism-be/src/main/resources/db/migration/` (`V1` through `V15`):
 - `V1`–`V2`: Initial schema & seed data
 - `V3`–`V4`: User auth, Google OAuth, role refactoring
 - `V5`–`V6`: User profiles, member & guest/admin orders
@@ -156,6 +158,7 @@ Migrations live in `lagiism-be/src/main/resources/db/migration/` (`V1` through `
 - `V12`: Bank-transfer payment status & QR fields on `orders`
 - `V13`: Guest `recipient_email` and `public_access_token` on `orders`
 - `V14`: Product `gallery_images_json` for multi-image product details
+- `V15`: Product `out_of_stock` availability flag
 
 ---
 

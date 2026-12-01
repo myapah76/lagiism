@@ -4,12 +4,14 @@ import { CustomizeArtifact } from '../../../types/store';
 import { formatVND } from '../../../utils/storeLogic';
 
 interface CustomizeLookCanvasProps {
+  artifacts?: CustomizeArtifact[];
   activeTopId: string | null;
   activeBottomId: string | null;
   onToggleArtifact: (artifact: CustomizeArtifact) => void;
 }
 
 export const CustomizeLookCanvas: React.FC<CustomizeLookCanvasProps> = ({
+  artifacts = CUSTOMIZE_ARTIFACTS,
   activeTopId,
   activeBottomId,
   onToggleArtifact,
@@ -36,7 +38,7 @@ export const CustomizeLookCanvas: React.FC<CustomizeLookCanvasProps> = ({
 
         <div className="flex flex-wrap items-center gap-3 md:gap-4 font-mono text-[10px] uppercase tracking-[0.06em]">
           <span className="border border-[#111111] bg-[#EAE8E1] px-2.5 py-1 font-bold text-[#111111] whitespace-nowrap">
-            {CUSTOMIZE_ARTIFACTS.length} ARTIFACTS LOADED
+            {artifacts.length} ARTIFACTS LOADED
           </span>
         </div>
       </div>
@@ -53,7 +55,7 @@ export const CustomizeLookCanvas: React.FC<CustomizeLookCanvasProps> = ({
         }}
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-7 items-start">
-          {CUSTOMIZE_ARTIFACTS.map((artifact) => {
+          {artifacts.map((artifact) => {
             const isSelected =
               artifact.category === 'top'
                 ? activeTopId === artifact.id

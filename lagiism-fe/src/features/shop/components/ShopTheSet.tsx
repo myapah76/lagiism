@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { CUSTOMIZE_ARTIFACTS, PRESET_SETS } from '../../../data/catalog';
 import {
@@ -19,6 +19,7 @@ import { CustomizeLookCanvas } from './CustomizeLookCanvas';
 import { Turntable3DCanvas } from './Turntable3DCanvas';
 
 interface ShopTheSetProps {
+  products?: Product[];
   onAddSetToBag: (payload: {
     topProduct?: Product;
     bottomProduct?: Product;
@@ -31,45 +32,103 @@ interface ShopTheSetProps {
 }
 
 const SIZES: SizeOption[] = ['S', 'M', 'L', 'XL'];
+const TILT_PATTERN = [-1.4, 1.1, -0.8, 1.3, 0.9, -1.2, 1.0, -0.9];
 
-const SET_PRESET_PAIRINGS: { topId: string; bottomId: string }[] = [
-  { topId: 'cust-top-01', bottomId: 'cust-bot-01' },
-  { topId: 'cust-top-02', bottomId: 'cust-bot-02' },
-  { topId: 'cust-top-03', bottomId: 'cust-bot-03' },
-];
+function productToArtifact(product: Product, index: number): CustomizeArtifact {
+  const isTop = product.setSlot === 'TOP';
+  return {
+    id: product.id,
+    name: product.name,
+    nameVi: product.nameVi,
+    category: isTop ? 'top' : 'bottom',
+    subLabel: `${isTop ? 'TOP' : 'BOTTOM'} // ${product.category}`,
+    priceVnd: product.priceVnd,
+    image: product.image,
+    colorName: product.colorName,
+    colorHex: product.colorHex,
+    glbModelSlot: product.glbModelSlot,
+    tiltDeg: TILT_PATTERN[index % TILT_PATTERN.length],
+    cornerTag: product.outOfStock
+      ? { label: 'OUT OF STOCK', position: 'top-left', variant: 'acid' }
+      : undefined,
+  };
+}
 
 export const ShopTheSet: React.FC<ShopTheSetProps> = ({
+  products = [],
   onAddSetToBag,
   onSelectProduct,
 }) => {
-  const topProducts = CUSTOMIZE_ARTIFACTS.filter(
-    (a) => a.category === 'top'
-  ).map(artifactToProduct);
-  const bottomProducts = CUSTOMIZE_ARTIFACTS.filter(
-    (a) => a.category === 'bottom'
-  ).map(artifactToProduct);
+  const { topProducts, bottomProducts, artifacts, presetPairings } = useMemo(() => {
+    const liveTops = products.filter((p) => p.setSlot === 'TOP');
+    const liveBottoms = products.filter((p) => p.setSlot === 'BOTTOM');
+
+    const fallbackTops = CUSTOMIZE_ARTIFACTS.filter((a) => a.category === 'top').map(
+      artifactToProduct
+    );
+    const fallbackBottoms = CUSTOMIZE_ARTIFACTS.filter((a) => a.category === 'bottom').map(
+      artifactToProduct
+    );
+
+    const resolvedTops = liveTops.length > 0 ? liveTops : fallbackTops;
+    const resolvedBottoms = liveBottoms.length > 0 ? liveBottoms : fallbackBottoms;
+
+    const resolvedArtifacts: CustomizeArtifact[] =
+      liveTops.length > 0 || liveBottoms.length > 0
+        ? [
+            ...resolvedTops.map((p, idx) => productToArtifact(p, idx)),
+            ...resolvedBottoms.map((p, idx) =>
+              productToArtifact(p, resolvedTops.length + idx)
+            ),
+          ]
+        : CUSTOMIZE_ARTIFACTS;
+
+    const pairings = PRESET_SETS.map((_, idx) => ({
+      topId: resolvedTops[idx % resolvedTops.length]?.id ?? '',
+      bottomId: resolvedBottoms[idx % resolvedBottoms.length]?.id ?? '',
+    }));
+
+    return {
+      topProducts: resolvedTops,
+      bottomProducts: resolvedBottoms,
+      artifacts: resolvedArtifacts,
+      presetPairings: pairings,
+    };
+  }, [products]);
 
   const [presetIndex, setPresetIndex] = useState(0);
   const [viewMode, setViewMode] = useState<SetViewMode>('2D_STUDIO');
 
   const [activeTopId, setActiveTopId] = useState<string | null>(
-    SET_PRESET_PAIRINGS[0].topId
+    presetPairings[0]?.topId ?? null
   );
   const [activeBottomId, setActiveBottomId] = useState<string | null>(
-    SET_PRESET_PAIRINGS[0].bottomId
+    presetPairings[0]?.bottomId ?? null
   );
-  const [lastTopId, setLastTopId] = useState<string>(
-    SET_PRESET_PAIRINGS[0].topId
-  );
+  const [lastTopId, setLastTopId] = useState<string>(presetPairings[0]?.topId ?? '');
   const [lastBottomId, setLastBottomId] = useState<string>(
-    SET_PRESET_PAIRINGS[0].bottomId
+    presetPairings[0]?.bottomId ?? ''
   );
+
+  // Keep selected top/bottom IDs aligned whenever live catalog products load or update
+  useEffect(() => {
+    const firstTop = topProducts[0]?.id ?? '';
+    const firstBottom = bottomProducts[0]?.id ?? '';
+    if (firstTop && !topProducts.some((p) => p.id === lastTopId)) {
+      setLastTopId(firstTop);
+      setActiveTopId((prev) => (prev === null ? null : firstTop));
+    }
+    if (firstBottom && !bottomProducts.some((p) => p.id === lastBottomId)) {
+      setLastBottomId(firstBottom);
+      setActiveBottomId((prev) => (prev === null ? null : firstBottom));
+    }
+  }, [topProducts, bottomProducts, lastTopId, lastBottomId]);
 
   const [topSize, setTopSize] = useState<SizeOption>('L');
   const [bottomSize, setBottomSize] = useState<SizeOption>('L');
 
   const activePreset = PRESET_SETS[presetIndex];
-  const presetPair = SET_PRESET_PAIRINGS[presetIndex];
+  const presetPair = presetPairings[presetIndex] ?? presetPairings[0];
 
   const displayTop =
     topProducts.find((p) => p.id === (activeTopId ?? lastTopId)) ??
@@ -83,7 +142,7 @@ export const ShopTheSet: React.FC<ShopTheSetProps> = ({
   const handleCyclePreset = (delta: number) => {
     const nextIdx =
       (presetIndex + delta + PRESET_SETS.length) % PRESET_SETS.length;
-    const nextPair = SET_PRESET_PAIRINGS[nextIdx];
+    const nextPair = presetPairings[nextIdx] ?? presetPairings[0];
     setPresetIndex(nextIdx);
     setActiveTopId(nextPair.topId);
     setActiveBottomId(nextPair.bottomId);
@@ -143,12 +202,18 @@ export const ShopTheSet: React.FC<ShopTheSetProps> = ({
     activeTopId === presetPair.topId &&
     activeBottomId === presetPair.bottomId;
 
+  const hasOutOfStockSelection =
+    (Boolean(activeTopId) && Boolean(displayTop?.outOfStock)) ||
+    (Boolean(activeBottomId) && Boolean(displayBottom?.outOfStock));
+
   const ctaLabel =
     inclusionMode === 'NONE'
       ? 'SELECT AT LEAST 1 GARMENT'
-      : isPresetMatch
-        ? 'ADD SET TO BAG'
-        : 'ADD SELECTION TO BAG';
+      : hasOutOfStockSelection
+        ? 'OUT OF STOCK — UNAVAILABLE'
+        : isPresetMatch
+          ? 'ADD SET TO BAG'
+          : 'ADD SELECTION TO BAG';
 
   return (
     <section
@@ -498,9 +563,9 @@ export const ShopTheSet: React.FC<ShopTheSetProps> = ({
             <button
               type="button"
               data-testid="add-set-button"
-              disabled={inclusionMode === 'NONE'}
+              disabled={inclusionMode === 'NONE' || hasOutOfStockSelection}
               onClick={() => {
-                if (inclusionMode === 'NONE') return;
+                if (inclusionMode === 'NONE' || hasOutOfStockSelection) return;
                 onAddSetToBag({
                   topProduct: activeTopId ? displayTop : undefined,
                   bottomProduct: activeBottomId ? displayBottom : undefined,
@@ -520,6 +585,7 @@ export const ShopTheSet: React.FC<ShopTheSetProps> = ({
 
       {/* SECTION 06 — CUSTOMIZE LOOK // FREEFORM STUDIO */}
       <CustomizeLookCanvas
+        artifacts={artifacts}
         activeTopId={activeTopId}
         activeBottomId={activeBottomId}
         onToggleArtifact={handleToggleArtifact}
