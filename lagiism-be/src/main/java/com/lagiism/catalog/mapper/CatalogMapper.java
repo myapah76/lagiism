@@ -52,6 +52,7 @@ public class CatalogMapper {
                 p.getCoordinates(),
                 p.getBadgeText(),
                 p.isActive(),
+                p.isOutOfStock(),
                 p.getSortOrder()
         );
     }
@@ -83,6 +84,7 @@ public class CatalogMapper {
         product.setCoordinates(req.coordinates());
         product.setBadgeText(req.badgeText());
         product.setActive(req.active());
+        product.setOutOfStock(req.outOfStock());
         product.setSortOrder(req.sortOrder());
     }
 

@@ -93,6 +93,10 @@ public class Product {
     @Builder.Default
     private boolean active = true;
 
+    @Column(name = "out_of_stock", nullable = false)
+    @Builder.Default
+    private boolean outOfStock = false;
+
     @Column(name = "sort_order", nullable = false)
     @Builder.Default
     private int sortOrder = 0;

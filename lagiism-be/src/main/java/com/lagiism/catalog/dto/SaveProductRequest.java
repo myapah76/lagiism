@@ -30,5 +30,6 @@ public record SaveProductRequest(
         String coordinates,
         String badgeText,
         boolean active,
+        boolean outOfStock,
         int sortOrder
 ) {}

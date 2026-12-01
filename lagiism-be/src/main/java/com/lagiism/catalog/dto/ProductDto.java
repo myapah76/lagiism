@@ -28,5 +28,6 @@ public record ProductDto(
         String coordinates,
         String badgeText,
         boolean active,
+        boolean outOfStock,
         int sortOrder
 ) {}

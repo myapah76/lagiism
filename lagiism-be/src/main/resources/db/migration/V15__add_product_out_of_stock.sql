@@ -1,0 +1,2 @@
+ALTER TABLE products
+    ADD COLUMN out_of_stock BOOLEAN NOT NULL DEFAULT FALSE;

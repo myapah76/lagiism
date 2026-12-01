@@ -3,6 +3,8 @@ package com.lagiism.user.service;
 import com.lagiism.account.entity.User;
 import com.lagiism.account.repository.UserRepository;
 import com.lagiism.account.service.AuditLogService;
+import com.lagiism.catalog.entity.Product;
+import com.lagiism.catalog.repository.ProductRepository;
 import com.lagiism.email.service.EmailService;
 import com.lagiism.payment.service.PayOsService;
 import com.lagiism.shared.BadRequestException;
@@ -37,6 +39,7 @@ public class UserProfileService {
 
     private final UserRepository userRepository;
     private final OrderRepository orderRepository;
+    private final ProductRepository productRepository;
     private final UserModuleMapper mapper;
     private final AuditLogService auditLogService;
     private final PayOsService payOsService;
@@ -71,6 +74,7 @@ public class UserProfileService {
     @Transactional
     public OrderDto placeOrder(String email, CreateOrderRequest request) {
         User user = getUserByEmail(email);
+        validateStorefrontItemsAvailable(request.items());
         String paymentMethod = "BANK";
         Order saved = createOrderInternal(
                 user,
@@ -93,6 +97,7 @@ public class UserProfileService {
 
     @Transactional
     public OrderDto placeGuestOrder(CreateOrderRequest request) {
+        validateStorefrontItemsAvailable(request.items());
         String paymentMethod = "BANK";
         Order saved = createOrderInternal(
                 null,
@@ -108,6 +113,26 @@ public class UserProfileService {
                 request.items()
         );
         return mapper.toOrderDto(saved);
+    }
+
+    private void validateStorefrontItemsAvailable(List<CreateOrderItemRequest> items) {
+        if (items == null) {
+            return;
+        }
+        for (CreateOrderItemRequest item : items) {
+            if (item.productSlug() == null || item.productSlug().isBlank()) {
+                continue;
+            }
+            Product product = productRepository.findBySlugIgnoreCase(item.productSlug().trim()).orElse(null);
+            if (product != null) {
+                if (!product.isActive()) {
+                    throw new BadRequestException("Product is no longer available: " + product.getName());
+                }
+                if (product.isOutOfStock()) {
+                    throw new BadRequestException("Product is currently out of stock: " + product.getName());
+                }
+            }
+        }
     }
 
     @Transactional(readOnly = true)
