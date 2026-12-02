@@ -26,7 +26,6 @@ export const API_ENDPOINTS = {
     PRODUCTS: '/public/catalog/products',
     CATEGORIES: '/public/catalog/categories',
     ORDERS: '/public/orders',
-    VISIT: '/public/analytics/visit',
     PAYOS_SYNC: '/public/payments/payos',
   },
   USER: {
@@ -45,7 +44,6 @@ export const API_ENDPOINTS = {
     ORDERS: '/admin/orders',
     PLATFORMS: '/admin/platforms',
     AUDIT_LOGS: '/admin/audit-logs',
-    VISITS: '/admin/analytics/visits',
     SMTP: '/admin/smtp',
     CLOUDINARY: '/admin/cloudinary',
     MEDIA_UPLOAD: '/admin/media/upload',

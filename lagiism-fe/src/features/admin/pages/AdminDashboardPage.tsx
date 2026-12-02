@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { adminService } from '../../../services/admin.service';
-import { analyticsService } from '../../../services/analytics.service';
 import { catalogService } from '../../../services/catalog.service';
 import { cmsService } from '../../../services/cms.service';
 import { databaseService } from '../../../services/database.service';
@@ -16,7 +15,6 @@ import {
   OrderPlatformDto,
   ProductDto,
   SmtpConfigDto,
-  VisitSummaryDto,
 } from '../../../types/api';
 import { AdminAccountsPanel } from '../components/accounts/AdminAccountsPanel';
 import { AdminCatalogPanel } from '../components/catalog/AdminCatalogPanel';
@@ -137,7 +135,6 @@ export function AdminDashboardPage() {
   const [smtp, setSmtp] = useState<SmtpConfigDto | null>(null);
   const [cloudinary, setCloudinary] = useState<CloudinaryConfigDto | null>(null);
   const [dbStatus, setDbStatus] = useState<DatabaseStatusDto | null>(null);
-  const [visitSummary, setVisitSummary] = useState<VisitSummaryDto | null>(null);
   const [orderForUser, setOrderForUser] = useState<AccountDto | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -200,8 +197,7 @@ export function AdminDashboardPage() {
       adminService.getSmtpConfig(),
       adminService.getCloudinaryConfig(),
       databaseService.getStatus(),
-      analyticsService.getVisitSummary(),
-    ]).then(([prodRes, catRes, ordRes, platRes, cmsRes, accRes, smtpRes, cloudRes, dbRes, visitRes]) => {
+    ]).then(([prodRes, catRes, ordRes, platRes, cmsRes, accRes, smtpRes, cloudRes, dbRes]) => {
       if (prodRes.status === 'fulfilled') setProducts(prodRes.value);
       if (catRes.status === 'fulfilled') setCategories(catRes.value);
       if (ordRes.status === 'fulfilled') setOrders(ordRes.value);
@@ -211,26 +207,8 @@ export function AdminDashboardPage() {
       if (smtpRes.status === 'fulfilled') setSmtp(smtpRes.value);
       if (cloudRes.status === 'fulfilled') setCloudinary(cloudRes.value);
       if (dbRes.status === 'fulfilled') setDbStatus(dbRes.value);
-      if (visitRes.status === 'fulfilled') {
-        setVisitSummary(visitRes.value);
-      } else {
-        setVisitSummary({ totalVisits: 0, uniqueVisitors: 0, todayVisits: 0, todayUniqueVisitors: 0 });
-      }
     });
   }, [user]);
-
-  // Refresh live Overview metrics (visits + orders) whenever returning to OVERVIEW tab
-  useEffect(() => {
-    if (!user || activeTab !== 'OVERVIEW') return;
-    analyticsService
-      .getVisitSummary()
-      .then((res) => setVisitSummary(res))
-      .catch(() => {
-        setVisitSummary((prev) =>
-          prev ?? { totalVisits: 0, uniqueVisitors: 0, todayVisits: 0, todayUniqueVisitors: 0 }
-        );
-      });
-  }, [user, activeTab]);
 
   if (!initialized) {
     return (
@@ -292,7 +270,6 @@ export function AdminDashboardPage() {
             accounts={accounts}
             platforms={platforms}
             dbStatus={dbStatus}
-            visitSummary={visitSummary}
             onNavigateOrders={() => goToTab('ORDERS')}
             onNavigatePlatforms={() => goToTab('PLATFORMS')}
           />

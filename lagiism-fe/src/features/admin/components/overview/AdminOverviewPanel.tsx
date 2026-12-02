@@ -5,7 +5,6 @@ import {
   DatabaseStatusDto,
   OrderDto,
   ProductDto,
-  VisitSummaryDto,
 } from '../../../../types/api';
 import { getOrderStatusBadgeClass, getOrderStatusCardClass } from '../../../../utils/orderStatus';
 import { getPlatformColorTheme } from '../../../../utils/platformColors';
@@ -17,7 +16,6 @@ interface AdminOverviewPanelProps {
   accounts: AccountDto[];
   platforms: string[];
   dbStatus: DatabaseStatusDto | null;
-  visitSummary: VisitSummaryDto | null;
   onNavigateOrders: () => void;
   onNavigatePlatforms: () => void;
 }
@@ -50,7 +48,6 @@ export function AdminOverviewPanel({
   accounts,
   platforms: configuredPlatforms,
   dbStatus,
-  visitSummary,
   onNavigateOrders,
   onNavigatePlatforms,
 }: AdminOverviewPanelProps) {
@@ -312,7 +309,7 @@ export function AdminOverviewPanel({
       </div>
 
       {/* Primary KPI Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="border border-black bg-[#0E0E0E] text-[#F4F3EF] p-5">
           <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#EAE8E1]/75">
             REVENUE · DELIVERED ({rangeLabel})
@@ -332,20 +329,6 @@ export function AdminOverviewPanel({
           <p className="font-mono-tabular text-3xl font-black mt-2">{filteredOrders.length}</p>
           <p className="font-mono text-[10px] uppercase text-[#555555] mt-2">
             AVG: {formatVND(metrics.avgOrderValue)} / ORDER
-          </p>
-        </div>
-
-        <div className="border border-black p-5 bg-white">
-          <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#555555]">
-            SITE VISITORS
-          </p>
-          <p className="font-mono-tabular text-3xl font-black mt-2">
-            {visitSummary ? visitSummary.uniqueVisitors : '—'}
-          </p>
-          <p className="font-mono text-[10px] uppercase text-[#555555] mt-2">
-            {visitSummary
-              ? `${visitSummary.todayUniqueVisitors} TODAY · ${visitSummary.totalVisits} VISITS`
-              : 'LOADING...'}
           </p>
         </div>
 

@@ -16,7 +16,6 @@ import { HomeCategoryArchive } from '../components/HomeCategoryArchive';
 import { useHomeScrollAnimations } from '../hooks/useHomeScrollAnimations';
 import { BRAND_INFO, CATEGORY_STRIP, PRODUCTS } from '../../../data/catalog';
 import { useInfiniteScroll } from '../../../hooks/useInfiniteScroll';
-import { analyticsService } from '../../../services/analytics.service';
 import { catalogService } from '../../../services/catalog.service';
 import { cmsService } from '../../../services/cms.service';
 import { getAccessToken } from '../../../lib/axios';
@@ -157,10 +156,6 @@ export function StorefrontApp() {
     savePersistedBag(bag);
   }, [bag]);
   const { initialized: authInitialized, checkSession } = useAuthStore();
-
-  useEffect(() => {
-    analyticsService.recordVisitOncePerSession(location.pathname);
-  }, []);
 
   useEffect(() => {
     if (!authInitialized && getAccessToken()) {

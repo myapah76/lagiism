@@ -207,13 +207,6 @@ export interface AuditLogDto {
   createdAt: string;
 }
 
-export interface VisitSummaryDto {
-  totalVisits: number;
-  uniqueVisitors: number;
-  todayVisits: number;
-  todayUniqueVisitors: number;
-}
-
 export interface OrderPlatformDto {
   id: number;
   code: string;
