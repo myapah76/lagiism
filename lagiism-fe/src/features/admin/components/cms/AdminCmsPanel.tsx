@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { Crop, Upload, X } from 'lucide-react';
+import { Crop, Eye, EyeOff, Upload, X } from 'lucide-react';
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { BRAND_INFO } from '../../../../data/catalog';
 import { adminService } from '../../../../services/admin.service';
@@ -75,6 +75,7 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
   const [uploading, setUploading] = useState<'HERO' | 'ORIGIN' | null>(null);
   const [savingHero, setSavingHero] = useState(false);
   const [savingOrigin, setSavingOrigin] = useState(false);
+  const [togglingSectionKey, setTogglingSectionKey] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const feedbackRef = useRef<HTMLDivElement | null>(null);
@@ -206,6 +207,34 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
     }
   };
 
+  const showShopTheSet = homepage?.settings?.show_shop_the_set !== 'false';
+  const showEditorialFilm = homepage?.settings?.show_editorial_film !== 'false';
+  const showCategoryArchive = homepage?.settings?.show_category_archive !== 'false';
+
+  const handleToggleSectionVisibility = async (
+    key: 'show_shop_the_set' | 'show_editorial_film' | 'show_category_archive',
+    label: string,
+    currentValue: boolean
+  ) => {
+    setTogglingSectionKey(key);
+    setError(null);
+    setNotice(null);
+    try {
+      const next = !currentValue;
+      await cmsService.updateSettings({ [key]: String(next) });
+      await onRefresh();
+      setNotice(
+        next
+          ? `"${label}" is now VISIBLE on the homepage.`
+          : `"${label}" is now HIDDEN from the homepage.`
+      );
+    } catch (err) {
+      setError(extractErr(err, `Failed to update visibility for ${label}.`));
+    } finally {
+      setTogglingSectionKey(null);
+    }
+  };
+
   return (
     <div className="space-y-8">
       <div className="border-b border-black pb-3">
@@ -215,6 +244,71 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
         <p className="font-mono text-[11px] text-[#555555] mt-1">
           Choose an image to crop and preview directly in homepage proportions before uploading and publishing.
         </p>
+      </div>
+
+      {/* Homepage Section Visibility Controls */}
+      <div className="border border-black bg-[#F9F9F9] p-5 space-y-3">
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#555555]">
+            HOMEPAGE LAYOUT // SECTION VISIBILITY
+          </p>
+          <h3 className="text-base font-black uppercase tracking-tight mt-0.5">
+            ENABLE / DISABLE HOMEPAGE SECTIONS
+          </h3>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {(
+            [
+              {
+                key: 'show_shop_the_set' as const,
+                label: 'SHOP THE LOOK / SET',
+                desc: 'Interactive 2D & 3D outfit builder on homepage',
+                enabled: showShopTheSet,
+              },
+              {
+                key: 'show_editorial_film' as const,
+                label: 'ORIGIN STORY / EDITORIAL',
+                desc: 'Full-bleed La Gi harbor story section',
+                enabled: showEditorialFilm,
+              },
+              {
+                key: 'show_category_archive' as const,
+                label: 'ARCHIVE BY CATEGORY',
+                desc: '4-column category grid on homepage',
+                enabled: showCategoryArchive,
+              },
+            ] as const
+          ).map((item) => (
+            <div
+              key={item.key}
+              className="border border-black bg-white p-3.5 flex flex-col justify-between gap-3"
+            >
+              <div>
+                <p className="font-mono text-xs font-bold uppercase text-black">{item.label}</p>
+                <p className="text-[11px] text-[#555555] mt-0.5">{item.desc}</p>
+              </div>
+              <button
+                type="button"
+                disabled={togglingSectionKey === item.key}
+                onClick={() =>
+                  handleToggleSectionVisibility(item.key, item.label, item.enabled)
+                }
+                className={`w-full inline-flex items-center justify-center gap-2 px-3 py-2 border border-black font-mono text-[11px] font-bold uppercase cursor-pointer transition-colors disabled:opacity-50 ${
+                  item.enabled
+                    ? 'bg-black text-white hover:bg-[#222222]'
+                    : 'bg-white text-black hover:bg-[#F4F3EF]'
+                }`}
+              >
+                {item.enabled ? <Eye size={13} /> : <EyeOff size={13} />}
+                {togglingSectionKey === item.key
+                  ? 'SAVING...'
+                  : item.enabled
+                    ? 'SHOWN ON HOMEPAGE'
+                    : 'HIDDEN ON HOMEPAGE'}
+              </button>
+            </div>
+          ))}
+        </div>
       </div>
 
       <div ref={feedbackRef} className="scroll-mt-6">

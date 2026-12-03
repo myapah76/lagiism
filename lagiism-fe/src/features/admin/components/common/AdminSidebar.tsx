@@ -17,11 +17,12 @@ interface AdminSidebarProps {
   userEmail: string;
   userRole: string;
   activeTab: AdminTab;
-  catalogSection: 'PRODUCTS' | 'CATEGORIES';
+  catalogSection: 'PRODUCTS' | 'CATEGORIES' | 'DROPS';
   ordersCount: number;
   platformsCount: number;
   productsCount: number;
   categoriesCount: number;
+  dropsCount: number;
   shopTheSetCount: number;
   ordersMenuOpen: boolean;
   setOrdersMenuOpen: Dispatch<SetStateAction<boolean>>;
@@ -32,7 +33,7 @@ interface AdminSidebarProps {
   integrationsMenuOpen: boolean;
   setIntegrationsMenuOpen: Dispatch<SetStateAction<boolean>>;
   onGoToTab: (tab: AdminTab) => void;
-  onGoToCatalogSection: (section: 'PRODUCTS' | 'CATEGORIES') => void;
+  onGoToCatalogSection: (section: 'PRODUCTS' | 'CATEGORIES' | 'DROPS') => void;
   onLogout: () => void;
 }
 
@@ -45,6 +46,7 @@ export function AdminSidebar({
   platformsCount,
   productsCount,
   categoriesCount,
+  dropsCount,
   shopTheSetCount,
   ordersMenuOpen,
   setOrdersMenuOpen,
@@ -183,6 +185,18 @@ export function AdminSidebar({
                 >
                   <span>CATEGORIES</span>
                   <span className="opacity-75">{categoriesCount}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onGoToCatalogSection('DROPS')}
+                  className={`text-left px-3 py-1.5 font-mono text-[11px] uppercase border cursor-pointer transition-colors flex items-center justify-between ${
+                    activeTab === 'CATALOG' && catalogSection === 'DROPS'
+                      ? 'bg-black text-white border-black font-bold'
+                      : 'bg-[#F4F4F4] text-black border-[#E0E0E0] hover:border-black'
+                  }`}
+                >
+                  <span>COLLECTIONS</span>
+                  <span className="opacity-75">{dropsCount}</span>
                 </button>
               </div>
             )}

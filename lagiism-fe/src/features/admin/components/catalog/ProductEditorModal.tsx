@@ -3,7 +3,7 @@ import { AlertTriangle, Eye, EyeOff, ImagePlus, PackageCheck, PackageX, Trash2, 
 import { ChangeEvent, DragEvent, FormEvent, useEffect, useMemo, useState } from 'react';
 import { adminService } from '../../../../services/admin.service';
 import { catalogService } from '../../../../services/catalog.service';
-import { CategoryDto, ProductDto } from '../../../../types/api';
+import { CategoryDto, DropCollectionDto, ProductDto } from '../../../../types/api';
 
 const EMPTY_PRODUCT: Omit<ProductDto, 'id'> = {
   slug: '',
@@ -32,6 +32,7 @@ const EMPTY_PRODUCT: Omit<ProductDto, 'id'> = {
   active: true,
   outOfStock: false,
   sortOrder: 0,
+  dropCode: 'drop-01',
 };
 
 const AVAILABLE_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'OS'] as const;
@@ -41,6 +42,7 @@ interface ProductEditorModalProps {
   initialProduct: ProductDto | null;
   products: ProductDto[];
   categories: CategoryDto[];
+  drops?: DropCollectionDto[];
   onClose: () => void;
   onSaved: (message: string) => Promise<void>;
 }
@@ -50,6 +52,7 @@ export function ProductEditorModal({
   initialProduct,
   products,
   categories,
+  drops = [],
   onClose,
   onSaved,
 }: ProductEditorModalProps) {
@@ -84,6 +87,7 @@ export function ProductEditorModal({
       setProductForm({
         ...EMPTY_PRODUCT,
         categoryCode: categories[0]?.code || 'TEES',
+        dropCode: drops[0]?.code || 'drop-01',
       });
     }
   }, [isOpen, initialProduct, categories]);
@@ -449,7 +453,7 @@ export function ProductEditorModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block font-mono text-[10px] uppercase mb-1">Category</label>
               <select
@@ -462,6 +466,25 @@ export function ProductEditorModal({
                 {categories.map((c) => (
                   <option key={c.code} value={c.code}>
                     {c.code}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block font-mono text-[10px] uppercase mb-1">
+                Collection
+              </label>
+              <select
+                value={productForm.dropCode || ''}
+                onChange={(e) =>
+                  setProductForm({ ...productForm, dropCode: e.target.value || null })
+                }
+                className="w-full border border-black bg-white px-2.5 py-2 text-xs font-mono"
+              >
+                <option value="">NONE</option>
+                {drops.map((d) => (
+                  <option key={d.code} value={d.code}>
+                    {d.name} ({d.code})
                   </option>
                 ))}
               </select>

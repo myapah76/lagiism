@@ -21,28 +21,31 @@ lagiism/
 │       ├── java/com/lagiism/
 │       │   ├── account/          # Admin/Staff account CRUD & audit logs
 │       │   ├── auth/             # JWT, Redis blacklist, OTP recovery, Google OAuth, CSRF
-│       │   ├── catalog/          # Products & categories CRUD
+│       │   ├── catalog/          # Products, categories & collections/drops CRUD
 │       │   ├── cloudinary/       # Dynamic AES-256-GCM Cloudinary config & safe image upload
 │       │   ├── cms/              # Public homepage aggregate & Admin CMS
 │       │   ├── database/         # Admin DB status, pg_dump export, preview & restore
 │       │   ├── email/            # Dynamic AES-256-GCM SMTP config & bilingual order/OTP emails
+│       │   ├── location/         # Vietnam & global address autocomplete, verified_addresses cache & geocoder
 │       │   ├── payment/          # PayOS bank-transfer QR creation, status sync & HMAC webhook
 │       │   ├── platform/         # Order sales channel / platform CRUD
 │       │   ├── shared/           # ApiResponse<T>, GlobalExceptionHandler, OpenAPI, health
 │       │   └── user/             # Customer profile, storefront checkout, admin order & tracking
-│       └── resources/db/migration/  # Flyway SQL migrations (V1–V15)
+│       └── resources/db/migration/  # Flyway SQL migrations (V1–V19 + postgresql/V18)
 ├── lagiism-fe/                   # React 19 + Vite storefront & Admin Portal
 │   └── src/
 │       ├── app/routes/           # Centralized lazy-loaded router (AppRoutes.tsx)
-│       ├── components/common/    # Shared chrome (Header, Footer, RouteFallback)
+│       ├── components/common/    # Shared chrome (Header mega-menu, 2-column Footer, RouteFallback)
 │       ├── features/
 │       │   ├── about/            # Brand story section
 │       │   ├── admin/            # Admin Portal (pages/ + components/{common,overview,orders,catalog,accounts,cms,integrations,database})
 │       │   ├── auth/             # AuthModal + UserAuthPage
 │       │   ├── bag/              # Shopping bag drawer + cookie/localStorage persistence
+│       │   ├── checkout/         # Dedicated /checkout page + VN/global address autocomplete
 │       │   ├── home/             # StorefrontPage + homepage sections & GSAP hooks
 │       │   ├── order/            # Public token-gated /order/:orderCode details page
 │       │   ├── payment/          # Scannable bank-transfer PaymentQrCard
+│       │   ├── policies/         # Storefront policy & guide pages (/policies/:slug)
 │       │   ├── profile/          # Member /profile page + ProfileInfoForm, PasswordChangeForm, OrderHistoryList
 │       │   └── shop/             # ProductCard, ProductDetailView, ShopAllView, ShopTheSet
 │       ├── lib/                  # Axios client (withCredentials, JWT auto-refresh & CSRF interceptors)
@@ -61,9 +64,9 @@ lagiism/
 ## Key Features
 
 ### Public Storefront
-- **Editorial Homepage & Catalog:** Hero banner, Lookbook / Origin Story sections, Shop All grid with front/back hover image cross-fade, live **Shop The Set** modular kit builder (driven by CMS `TOP`/`BOTTOM` slot assignments), `OUT OF STOCK` badges & checkout guards, and 2D Product Detail view with multi-image vertical snap gallery, hover preview strip, and sibling colorway switching.
+- **Editorial Homepage & Catalog:** Full-bleed edge-to-edge zero-gap architectural layout, hover category & dynamic `NEW ARRIVALS` mega-menu header, dynamic homepage collection grid filtered by Admin-featured `NEW ARRIVALS` collections, uniform 4-column Archive By Category grid, scroll-direction sticky filter bar on `/shop`, live **Shop The Set** modular kit builder (toggleable on/off in CMS), `OUT OF STOCK` badges & checkout guards, 2D Product Detail view with clean vertical snap gallery + **Buy Now** checkout shortcut, and 2-column architectural footer with `/policies/:slug` pages.
 - **Customer Accounts & Profile (`/profile`):** Email/password registration & login, Google OAuth, OTP password recovery, dedicated profile & password management, and order history with payment QR codes, shipping codes, and clickable tracking links.
-- **Guest & Member Checkout:** Persistent shopping bag (`localStorage` + 30-day cookie), Bank Transfer (VietQR) checkout with inline QR code directly under shipping details and automatic payment polling, redesigned bilingual (VN + EN) order confirmation & cancellation emails (sent on `CONFIRMED` and `CANCELLED` transitions with embedded LAGIISM logo), and private guest order lookup (`/order/:orderCode?token=...`).
+- **Dedicated Checkout (`/checkout`) & Vietnam/Global Address Autocomplete:** Two-column checkout page with global country selector, cascading Vietnam 2-level administrative picker (34 provinces / 3,321 wards) + debounced street autocomplete backed by `/api/v1/locations/autocomplete` and self-growing `verified_addresses`, server-validated shipping fees, Bank Transfer (VietQR) inline QR with automatic payment polling, bilingual (VN + EN) order confirmation & cancellation emails, and private guest order lookup (`/order/:orderCode?token=...`).
 
 ### Admin Portal (`/admin`)
 - **Overview (`/admin/overview`):** Realized revenue (`DELIVERED` only) vs. `ON HOLD` (`PENDING`, `CONFIRMED`, `SHIPPING`) KPIs, `WEEK` / `MONTH` / `YEAR` / `ALL` range filters, and stacked channel timelines (`ORDERS` / `REVENUE` toggle).
@@ -72,10 +75,10 @@ lagiism/
   - Order Detail modal with editable customer & shipping info (with optional linked user-profile sync toggle and confirmation warning), shipping code & tracking URL editor, status progression rules, and cancel confirmation.
   - Manual order creation for registered users (auto-syncing missing profile defaults) or social/guest orders (defaulting to `BANK` payment).
   - Full CRUD for sales channels/platforms (`WEBSITE` and `INSTAGRAM` seeded as locked defaults) with brand logo color themes and order counts.
-- **Catalog (`/admin/catalog/products`, `/admin/catalog/categories`):** Paginated product CRUD with drag-and-drop Front, Back, and Extra Detail Gallery multi-image uploaders (auto-compressed client-side for large images), prominent **Storefront Visibility (`ACTIVE` / `INACTIVE`)** and **Stock Status (`IN STOCK` / `OUT OF STOCK`)** toggles with confirmation warning popups, colorway switcher + `+ ADD COLOR`, inline HEX color picker, live dot-formatted VND pricing, and category management.
+- **Catalog (`/admin/catalog/products`, `/admin/catalog/categories`, `/admin/catalog/collections`):** Paginated product CRUD with drag-and-drop Front, Back, and Extra Detail Gallery multi-image uploaders (auto-compressed client-side for large images), prominent **Storefront Visibility (`ACTIVE` / `INACTIVE`)** and **Stock Status (`IN STOCK` / `OUT OF STOCK`)** toggles with confirmation warning popups, colorway switcher + `+ ADD COLOR`, inline HEX color picker, live dot-formatted VND pricing, category management, and **Collections** management with `NEW ARRIVALS` / `ARCHIVE` status toggles and direct product assignment.
 - **CMS (`/admin/cms`, `/admin/cms/shop-the-set`):**
-  - **Homepage CMS (`/admin/cms`):** Hero, sections, reviews, and site settings with an interactive HTML5 canvas image cropper (`ImageCropModal`) and live Hero / Origin Story previews.
-  - **Shop The Set (`/admin/cms/shop-the-set`):** Dedicated management page to assign, swap, and remove catalog products across the `TOP` and `BOTTOM` layers of the homepage Shop The Set builder.
+  - **Homepage CMS (`/admin/cms`):** Hero, sections, reviews, site settings, interactive HTML5 canvas image cropper (`ImageCropModal`), and 1-click **Homepage Section Visibility** toggles (`Shop The Look / Set`, `Origin Story`, `Archive By Category`).
+  - **Shop The Set (`/admin/cms/shop-the-set`):** Dedicated management page to assign, swap, and remove catalog products across the `TOP` and `BOTTOM` layers of the homepage Shop The Set builder, plus a direct homepage visibility toggle.
 - **Integrations (`/admin/integrations/smtp`, `/admin/integrations/cloudinary`):** Dynamic SMTP and Cloudinary credentials stored encrypted in PostgreSQL using AES-256-GCM.
 - **Users & Database (`/admin/users`, `/admin/database`):** Account management, audit logs, and PostgreSQL status, `pg_dump` export, preview, and restore.
 
@@ -109,7 +112,7 @@ Key variables in `.env.example`:
 docker compose up -d --build
 ```
 
-Flyway automatically applies migrations `V1`–`V15` on startup. Swagger UI is available at `http://localhost:8080/swagger-ui.html` (dev profile; disabled in production).
+Flyway automatically applies migrations `V1`–`V19` on startup. Swagger UI is available at `http://localhost:8080/swagger-ui.html` (dev profile; disabled in production).
 
 ### 3. Run Frontend Dev Server
 
@@ -136,15 +139,15 @@ All REST endpoints return the unified `ApiResponse<T>` envelope (`{ success, mes
 | Area | Endpoints |
 | :--- | :--- |
 | **Auth** | `GET /api/auth/csrf`, `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/google`, `POST /api/auth/refresh`, `GET /api/auth/me`, `POST /api/auth/logout`, `POST /api/auth/change-password`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` |
-| **Public** | `GET /api/public/health`, `GET /api/public/homepage`, `GET /api/public/catalog/products`, `GET /api/public/catalog/categories`, `POST /api/public/orders`, `GET /api/public/orders/{orderCode}?token=...`, `POST /api/public/payments/payos/webhook`, `POST /api/public/payments/payos/{orderCode}/sync` |
+| **Public** | `GET /api/public/health`, `GET /api/public/homepage`, `GET /api/public/catalog/products`, `GET /api/public/catalog/categories`, `GET /api/public/catalog/drops`, `GET /api/public/catalog/new-arrivals`, `GET /api/v1/locations/autocomplete`, `POST /api/public/orders`, `GET /api/public/orders/{orderCode}?token=...`, `POST /api/public/payments/payos/webhook`, `POST /api/public/payments/payos/{orderCode}/sync` |
 | **User** | `GET/PUT /api/user/profile`, `GET/POST /api/user/orders` |
-| **Admin** | `/api/admin/cms/*`, `/api/admin/catalog/products`, `/api/admin/catalog/categories`, `/api/admin/accounts`, `/api/admin/orders` (+ `/{id}/status`, `/{id}/tracking`, `/{id}/customer-info`, `/{id}/payment/sync`), `/api/admin/platforms`, `/api/admin/audit-logs`, `/api/admin/smtp`, `/api/admin/cloudinary`, `/api/admin/media/upload`, `/api/admin/database/*` |
+| **Admin** | `/api/admin/cms/*`, `/api/admin/catalog/products`, `/api/admin/catalog/categories`, `/api/admin/catalog/drops` (+ `/{id}/new-arrival`), `/api/admin/accounts`, `/api/admin/orders` (+ `/{id}/status`, `/{id}/tracking`, `/{id}/customer-info`, `/{id}/payment/sync`), `/api/admin/platforms`, `/api/admin/audit-logs`, `/api/admin/smtp`, `/api/admin/cloudinary`, `/api/admin/media/upload`, `/api/admin/database/*` |
 
 ---
 
 ## Database Migrations (Flyway)
 
-Migrations live in `lagiism-be/src/main/resources/db/migration/` (`V1` through `V15`):
+Migrations live in `lagiism-be/src/main/resources/db/migration/` (`V1` through `V19`, plus PostgreSQL-specific `postgresql/V18`):
 - `V1`–`V2`: Initial schema & seed data
 - `V3`–`V4`: User auth, Google OAuth, role refactoring
 - `V5`–`V6`: User profiles, member & guest/admin orders
@@ -157,6 +160,9 @@ Migrations live in `lagiism-be/src/main/resources/db/migration/` (`V1` through `
 - `V13`: Guest `recipient_email` and `public_access_token` on `orders`
 - `V14`: Product `gallery_images_json` for multi-image product details
 - `V15`: Product `out_of_stock` availability flag
+- `V16`–`V17`: Vietnam administrative tables (`provinces`, `wards`, `verified_addresses`) & official dataset seed (34 provinces, 3,321 wards)
+- `postgresql/V18`: PostgreSQL `pg_trgm` extension & GIN trigram indexes on `verified_addresses`
+- `V19`: Drops/Collections table (`drops` with `is_new_arrival`) & `products.drop_code`
 
 ---
 
@@ -164,4 +170,3 @@ Migrations live in `lagiism-be/src/main/resources/db/migration/` (`V1` through `
 
 - **Frontend:** Deployed to Cloudflare Workers Static Assets using root `wrangler.toml` and `worker.js` (proxies `/api/*` and `/actuator/*` to `env.API_ORIGIN`, and edge pre-fetches `/api/public/homepage` & `/api/public/catalog/products` directly into storefront HTML routes so public pages hydrate without client-side JSON calls). Set `API_ORIGIN` in Cloudflare Worker Variables & Secrets.
 - **Backend:** Built and deployed via Docker Compose (`docker-compose.prod.yml`) and `.github/workflows/deploy-backend.yml` with `/actuator/health` verification and automatic `:previous` rollback.
- via Docker Compose (`docker-compose.prod.yml`) and `.github/workflows/deploy-backend.yml` with `/actuator/health` verification and automatic `:previous` rollback.

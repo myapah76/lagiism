@@ -10,6 +10,7 @@ import {
   CategoryDto,
   CloudinaryConfigDto,
   DatabaseStatusDto,
+  DropCollectionDto,
   HomepageAggregateDto,
   OrderDto,
   OrderPlatformDto,
@@ -43,7 +44,7 @@ const ADMIN_TAB_ROUTES: Record<AdminTab, string> = {
 
 function parseAdminRoute(pathname: string): {
   tab: AdminTab;
-  catalogSection: 'PRODUCTS' | 'CATEGORIES';
+  catalogSection: 'PRODUCTS' | 'CATEGORIES' | 'DROPS';
 } {
   const normalized = pathname.replace(/\/+$/, '').toLowerCase();
   if (normalized === '/admin/orders/platforms') {
@@ -51,6 +52,9 @@ function parseAdminRoute(pathname: string): {
   }
   if (normalized === '/admin/orders') {
     return { tab: 'ORDERS', catalogSection: 'PRODUCTS' };
+  }
+  if (normalized === '/admin/catalog/collections' || normalized === '/admin/catalog/drops') {
+    return { tab: 'CATALOG', catalogSection: 'DROPS' };
   }
   if (normalized === '/admin/catalog/categories') {
     return { tab: 'CATALOG', catalogSection: 'CATEGORIES' };
@@ -121,13 +125,20 @@ export function AdminDashboardPage() {
   );
 
   const goToCatalogSection = useCallback(
-    (section: 'PRODUCTS' | 'CATEGORIES') => {
-      navigate(section === 'CATEGORIES' ? '/admin/catalog/categories' : '/admin/catalog/products');
+    (section: 'PRODUCTS' | 'CATEGORIES' | 'DROPS') => {
+      if (section === 'DROPS') {
+        navigate('/admin/catalog/collections');
+      } else if (section === 'CATEGORIES') {
+        navigate('/admin/catalog/categories');
+      } else {
+        navigate('/admin/catalog/products');
+      }
     },
     [navigate]
   );
   const [products, setProducts] = useState<ProductDto[]>([]);
   const [categories, setCategories] = useState<CategoryDto[]>([]);
+  const [drops, setDrops] = useState<DropCollectionDto[]>([]);
   const [orders, setOrders] = useState<OrderDto[]>([]);
   const [platformEntities, setPlatformEntities] = useState<OrderPlatformDto[]>([]);
   const [homepage, setHomepage] = useState<HomepageAggregateDto | null>(null);
@@ -145,12 +156,14 @@ export function AdminDashboardPage() {
   }, [initialized, checkSession]);
 
   const loadCatalog = useCallback(async () => {
-    const [prodRes, catRes] = await Promise.allSettled([
+    const [prodRes, catRes, dropRes] = await Promise.allSettled([
       catalogService.listAdminProducts(),
       catalogService.listAdminCategories(),
+      catalogService.listAdminDrops(),
     ]);
     if (prodRes.status === 'fulfilled') setProducts(prodRes.value);
     if (catRes.status === 'fulfilled') setCategories(catRes.value);
+    if (dropRes.status === 'fulfilled') setDrops(dropRes.value);
   }, []);
 
   const loadOrders = useCallback(async () => {
@@ -190,6 +203,7 @@ export function AdminDashboardPage() {
     Promise.allSettled([
       catalogService.listAdminProducts(),
       catalogService.listAdminCategories(),
+      catalogService.listAdminDrops(),
       adminService.listOrders(),
       adminService.listPlatforms(),
       cmsService.getPublicHomepage(),
@@ -197,9 +211,10 @@ export function AdminDashboardPage() {
       adminService.getSmtpConfig(),
       adminService.getCloudinaryConfig(),
       databaseService.getStatus(),
-    ]).then(([prodRes, catRes, ordRes, platRes, cmsRes, accRes, smtpRes, cloudRes, dbRes]) => {
+    ]).then(([prodRes, catRes, dropRes, ordRes, platRes, cmsRes, accRes, smtpRes, cloudRes, dbRes]) => {
       if (prodRes.status === 'fulfilled') setProducts(prodRes.value);
       if (catRes.status === 'fulfilled') setCategories(catRes.value);
+      if (dropRes.status === 'fulfilled') setDrops(dropRes.value);
       if (ordRes.status === 'fulfilled') setOrders(ordRes.value);
       if (platRes.status === 'fulfilled') setPlatformEntities(platRes.value);
       if (cmsRes.status === 'fulfilled') setHomepage(cmsRes.value);
@@ -242,6 +257,7 @@ export function AdminDashboardPage() {
         platformsCount={platforms.length}
         productsCount={products.length}
         categoriesCount={categories.length}
+        dropsCount={drops.length}
         shopTheSetCount={products.filter((p) => p.setSlot === 'TOP' || p.setSlot === 'BOTTOM').length}
         ordersMenuOpen={ordersMenuOpen}
         setOrdersMenuOpen={setOrdersMenuOpen}
@@ -299,6 +315,7 @@ export function AdminDashboardPage() {
           <AdminCatalogPanel
             products={products}
             categories={categories}
+            drops={drops}
             activeSection={catalogSection}
             onSectionChange={goToCatalogSection}
             onRefresh={loadCatalog}
@@ -323,7 +340,9 @@ export function AdminDashboardPage() {
           <AdminShopTheSetPanel
             products={products}
             categories={categories}
+            homepage={homepage}
             onRefresh={loadCatalog}
+            onRefreshHomepage={loadHomepage}
           />
         )}
 

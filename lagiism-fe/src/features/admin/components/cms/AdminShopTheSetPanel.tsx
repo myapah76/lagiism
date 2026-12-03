@@ -1,26 +1,58 @@
 import axios from 'axios';
-import { ArrowLeftRight, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, Eye, EyeOff, Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { catalogService } from '../../../../services/catalog.service';
-import { CategoryDto, ProductDto } from '../../../../types/api';
+import { cmsService } from '../../../../services/cms.service';
+import { CategoryDto, HomepageAggregateDto, ProductDto } from '../../../../types/api';
 import { formatVND } from '../../../../utils/storeLogic';
 
 interface AdminShopTheSetPanelProps {
   products: ProductDto[];
   categories: CategoryDto[];
+  homepage?: HomepageAggregateDto | null;
   onRefresh: () => Promise<void>;
+  onRefreshHomepage?: () => Promise<void>;
 }
 
 export function AdminShopTheSetPanel({
   products,
   categories,
+  homepage,
   onRefresh,
+  onRefreshHomepage,
 }: AdminShopTheSetPanelProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [savingId, setSavingId] = useState<number | null>(null);
+  const [togglingVisibility, setTogglingVisibility] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const isShownOnHomepage = homepage?.settings?.show_shop_the_set !== 'false';
+
+  const handleToggleVisibility = async () => {
+    setTogglingVisibility(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const next = !isShownOnHomepage;
+      await cmsService.updateSettings({ show_shop_the_set: String(next) });
+      await onRefreshHomepage?.();
+      setNotice(
+        next
+          ? 'Shop The Look / Shop The Set is now VISIBLE on the homepage.'
+          : 'Shop The Look / Shop The Set is now HIDDEN from the homepage.'
+      );
+    } catch (err) {
+      setError(
+        axios.isAxiosError(err)
+          ? err.response?.data?.message || 'Failed to update homepage visibility.'
+          : 'Failed to update homepage visibility.'
+      );
+    } finally {
+      setTogglingVisibility(false);
+    }
+  };
 
   const topProducts = useMemo(
     () => products.filter((p) => p.setSlot === 'TOP'),
@@ -185,7 +217,24 @@ export function AdminShopTheSetPanel({
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2 font-mono text-[11px]">
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+          <button
+            type="button"
+            disabled={togglingVisibility}
+            onClick={handleToggleVisibility}
+            className={`inline-flex items-center gap-1.5 border border-black px-3 py-1.5 font-bold uppercase cursor-pointer transition-colors disabled:opacity-50 ${
+              isShownOnHomepage
+                ? 'bg-black text-white hover:bg-[#222222]'
+                : 'bg-white text-black hover:bg-[#F4F3EF]'
+            }`}
+          >
+            {isShownOnHomepage ? <Eye size={13} /> : <EyeOff size={13} />}
+            {togglingVisibility
+              ? 'SAVING...'
+              : isShownOnHomepage
+                ? 'SHOWN ON HOMEPAGE'
+                : 'HIDDEN ON HOMEPAGE'}
+          </button>
           <span className="border border-black bg-[#F4F4F4] px-3 py-1.5 font-bold uppercase">
             TOP: {topProducts.length}
           </span>
