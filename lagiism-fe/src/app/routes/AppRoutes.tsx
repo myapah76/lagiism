@@ -23,6 +23,16 @@ const OrderDetailPage = lazy(() =>
     default: m.OrderDetailPage,
   }))
 );
+const CheckoutPage = lazy(() =>
+  import('../../features/checkout/pages/CheckoutPage').then((m) => ({
+    default: m.CheckoutPage,
+  }))
+);
+const PolicyPage = lazy(() =>
+  import('../../features/policies/pages/PolicyPage').then((m) => ({
+    default: m.PolicyPage,
+  }))
+);
 
 export function AppRoutes() {
   return (
@@ -32,9 +42,12 @@ export function AppRoutes() {
           <Route path="/" element={<StorefrontApp />} />
           <Route path="/shop" element={<StorefrontApp />} />
           <Route path="/shop/:categorySlug" element={<StorefrontApp />} />
+          <Route path="/shop-the-look" element={<Navigate to="/#shop-the-set" replace />} />
           <Route path="/product/:slug" element={<StorefrontApp />} />
           <Route path="/about" element={<StorefrontApp />} />
           <Route path="/profile" element={<StorefrontApp />} />
+          <Route path="/checkout" element={<CheckoutPage />} />
+          <Route path="/policies/:slug" element={<PolicyPage />} />
           <Route path="/order/:orderCode" element={<OrderDetailPage />} />
           <Route path="/login" element={<UserAuthPage initialMode="LOGIN" />} />
           <Route path="/register" element={<UserAuthPage initialMode="REGISTER" />} />

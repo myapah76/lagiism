@@ -1,97 +1,99 @@
 import React from 'react';
-import { BRAND_INFO } from '../../data/catalog';
+import { Link } from 'react-router-dom';
 import { ActiveView } from '../../types/store';
 
 interface FooterProps {
-  onNavigate: (view: ActiveView, anchor?: string) => void;
+  onNavigate?: (view: ActiveView, anchor?: string) => void;
 }
 
-export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
-  return (
-    <footer className="border-t-2 border-[#111111] bg-[#0E0E0E] text-[#F4F3EF]">
-      {/* Oversized Editorial Wordmark Band */}
-      <div
-        data-footer-reveal
-        className="max-w-[1440px] mx-auto px-4 md:px-8 pt-14 md:pt-20 pb-10 border-b border-[#6E6D68]/30"
-      >
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-          <div className="text-5xl sm:text-7xl md:text-[96px] font-black uppercase tracking-[-0.05em] leading-[0.84] text-[#F4F3EF]">
-            {BRAND_INFO.name}
-          </div>
-          <div className="lg:text-right font-mono text-[11px] uppercase tracking-[0.1em]">
-            <p className="text-[#EAE8E1]">
-              {BRAND_INFO.established} // {BRAND_INFO.locations}
-            </p>
-            <p className="text-[#9E3E24] mt-1.5">
-              GPS {BRAND_INFO.coordinates}
-            </p>
-          </div>
-        </div>
-      </div>
+const SHOP_LINKS = [
+  { label: 'Home', to: '/' },
+  { label: 'Shop All', to: '/shop' },
+  { label: 'T-Shirts', to: '/shop?category=t-shirts' },
+  { label: 'Denim / Jeans', to: '/shop?category=jeans' },
+  { label: 'Shop The Look', to: '/shop-the-look' },
+  { label: 'About LAGIISM', to: '/about' },
+] as const;
 
-      {/* Archive Index & Atelier Contact */}
+const POLICY_LINKS = [
+  { label: 'Điều khoản dịch vụ & Liên hệ', to: '/policies/terms' },
+  { label: 'Chính sách đổi trả', to: '/policies/returns' },
+  { label: 'Phương thức thanh toán', to: '/policies/payment' },
+  { label: 'Chính sách giao nhận - vận chuyển', to: '/policies/shipping' },
+  { label: 'Hướng dẫn mua hàng', to: '/policies/buying-guide' },
+  { label: 'Chính sách bảo mật', to: '/policies/privacy' },
+] as const;
+
+export const Footer: React.FC<FooterProps> = () => {
+  return (
+    <footer className="w-full bg-[#F4F3EF] text-[#111111] border-t border-[#D4D2CA]">
+      {/* Flush 2-Column Architectural Sitemap Grid (50% / 50%) with 1px Vertical Center Divider */}
       <div
         data-footer-reveal
-        className="max-w-[1440px] mx-auto px-4 md:px-8 py-10 md:py-12 grid grid-cols-1 md:grid-cols-12 gap-8 border-b border-[#6E6D68]/30"
+        className="w-full grid grid-cols-1 md:grid-cols-2 gap-0"
       >
-        <div className="md:col-span-7">
-          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#6E6D68] mb-4">
-            ARCHIVE INDEX
-          </p>
-          <nav
-            aria-label="Footer Navigation"
-            className="grid grid-cols-2 sm:grid-cols-4 gap-y-3 gap-x-6"
-          >
-            <button
-              type="button"
-              onClick={() => onNavigate('HOME', 'drop-collection')}
-              className="min-h-[40px] text-left font-mono text-xs font-bold uppercase text-[#F4F3EF] hover:text-[#9E3E24] transition-colors cursor-pointer"
-            >
-              NEW IN
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('SHOP_ALL')}
-              className="min-h-[40px] text-left font-mono text-xs font-bold uppercase text-[#F4F3EF] hover:text-[#9E3E24] transition-colors cursor-pointer"
-            >
-              SHOP ALL
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('HOME', 'shop-the-set')}
-              className="min-h-[40px] text-left font-mono text-xs font-bold uppercase text-[#F4F3EF] hover:text-[#9E3E24] transition-colors cursor-pointer"
-            >
-              SETS
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('ABOUT')}
-              className="min-h-[40px] text-left font-mono text-xs font-bold uppercase text-[#F4F3EF] hover:text-[#9E3E24] transition-colors cursor-pointer"
-            >
-              ABOUT STORY
-            </button>
+        {/* Column 1: SHOP */}
+        <div className="px-6 py-10 border-b md:border-b-0 md:border-r border-[#D4D2CA]">
+          <h2 className="font-mono text-xs tracking-widest uppercase text-[#6E6D68] border-b border-[#D4D2CA] pb-3 mb-4">
+            SHOP
+          </h2>
+          <nav aria-label="Shop navigation" className="flex flex-col space-y-2.5">
+            {SHOP_LINKS.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                onClick={() => window.scrollTo({ top: 0 })}
+                className="w-fit rounded-none text-sm font-medium text-[#111111] hover:text-[#9E3E24] hover:underline underline-offset-4 transition-colors"
+              >
+                {item.label}
+              </Link>
+            ))}
           </nav>
         </div>
 
-        <div className="md:col-span-5 md:text-right">
-          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#6E6D68] mb-4">
-            ATELIER CONTACT
-          </p>
-          <a
-            href="mailto:STUDIO@LAGIISM.VN"
-            className="font-mono text-xs font-bold uppercase text-[#F4F3EF] hover:text-[#9E3E24] transition-colors"
-          >
-            STUDIO@LAGIISM.VN
-          </a>
-          <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#6E6D68] mt-2">
-            LA GI, BÌNH THUẬN — TP.HCM
-          </p>
+        {/* Column 2: CHÍNH SÁCH */}
+        <div className="px-6 py-10">
+          <h2 className="font-mono text-xs tracking-widest uppercase text-[#6E6D68] border-b border-[#D4D2CA] pb-3 mb-4">
+            CHÍNH SÁCH
+          </h2>
+          <nav aria-label="Policy navigation" className="flex flex-col space-y-2.5">
+            {POLICY_LINKS.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                onClick={() => window.scrollTo({ top: 0 })}
+                className="w-fit rounded-none text-sm font-medium text-[#111111] hover:text-[#9E3E24] hover:underline underline-offset-4 transition-colors"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
         </div>
       </div>
 
-      {/* Bottom Legal Strip */}
-      <div className="max-w-[1440px] mx-auto px-4 md:px-8 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.1em] text-[#6E6D68]">
-        <span>© 2026 {BRAND_INFO.name}. ALL RIGHTS RESERVED.</span>
+      {/* Minimal 1px Top-Bordered Sub-Footer Bar */}
+      <div className="w-full border-t border-[#D4D2CA]">
+        <div className="w-full px-6 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 font-mono text-[11px] uppercase tracking-[0.08em] text-[#6E6D68]">
+          <span>© 2026 LAGIISM — LA GI, BÌNH THUẬN</span>
+          <div className="flex items-center gap-5">
+            <a
+              href="https://www.instagram.com/lagiism"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#111111] hover:text-[#9E3E24] hover:underline underline-offset-4 transition-colors"
+            >
+              INSTAGRAM
+            </a>
+            <a
+              href="https://www.tiktok.com/@lagiism"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#111111] hover:text-[#9E3E24] hover:underline underline-offset-4 transition-colors"
+            >
+              TIKTOK
+            </a>
+          </div>
+        </div>
       </div>
     </footer>
   );

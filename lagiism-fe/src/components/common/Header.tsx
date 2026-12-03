@@ -1,8 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, LogOut, Menu, Package, Search, User as UserIcon, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { BRAND_INFO, PRODUCTS } from '../../data/catalog';
 import { useAuthStore } from '../../stores/auth.store';
 import { useUiStore } from '../../stores/ui.store';
+import { DropCollectionDto } from '../../types/api';
 import { ActiveView, Product } from '../../types/store';
 import { formatVND } from '../../utils/storeLogic';
 
@@ -11,10 +13,123 @@ interface HeaderProps {
   bagCount: number;
   searchQuery: string;
   products?: Product[];
+  newArrivalDrops?: DropCollectionDto[];
   onNavigate: (view: ActiveView, anchor?: string) => void;
   onOpenBag: () => void;
   onSearchChange: (q: string) => void;
   onSelectProduct: (product: Product) => void;
+}
+
+type MegaMenuKey = 'NEW_ARRIVALS' | 'SHOP_ALL' | 'T_SHIRTS' | 'DENIM';
+type NavTabKey = MegaMenuKey | 'ABOUT';
+
+interface CategoryNavItem {
+  slug: string;
+  label: string;
+  to: string;
+  subcategories?: { label: string; to: string }[];
+}
+
+const CATEGORIES: CategoryNavItem[] = [
+  {
+    slug: 'all',
+    label: 'Shop All',
+    to: '/shop',
+  },
+  {
+    slug: 't-shirts',
+    label: 'T-Shirts',
+    to: '/shop?category=t-shirts',
+    subcategories: [
+      { label: 'All T-Shirts', to: '/shop?category=t-shirts' },
+      { label: 'Washed Charcoal', to: '/shop?category=t-shirts&q=charcoal' },
+      { label: 'Sun-Faded Indigo', to: '/shop?category=t-shirts&q=indigo' },
+    ],
+  },
+  {
+    slug: 'jeans',
+    label: 'Jeans / Denim',
+    to: '/shop?category=jeans',
+    subcategories: [
+      { label: 'All Denim', to: '/shop?category=jeans' },
+      { label: 'Hand-Distressed Raw Denim', to: '/shop?category=jeans&q=raw' },
+      { label: 'Wide-Leg Carpenter Denim', to: '/shop?category=jeans&q=carpenter' },
+    ],
+  },
+  {
+    slug: 'outerwears',
+    label: 'Outerwears',
+    to: '/shop?category=outerwears',
+  },
+  {
+    slug: 'accessories',
+    label: 'Accessories',
+    to: '/shop?category=accessories',
+  },
+];
+
+interface NavTabConfig {
+  key: NavTabKey;
+  label: string;
+  href: string;
+  megaMenuCategorySlug?: 'new-arrivals' | 'all' | 't-shirts' | 'jeans';
+}
+
+const NAV_TABS: NavTabConfig[] = [
+  {
+    key: 'NEW_ARRIVALS',
+    label: 'NEW ARRIVALS',
+    href: '/shop?collection=new-arrivals',
+    megaMenuCategorySlug: 'new-arrivals',
+  },
+  {
+    key: 'SHOP_ALL',
+    label: 'SHOP ALL',
+    href: '/shop',
+    megaMenuCategorySlug: 'all',
+  },
+  {
+    key: 'T_SHIRTS',
+    label: 'T-SHIRTS',
+    href: '/shop?category=t-shirts',
+    megaMenuCategorySlug: 't-shirts',
+  },
+  {
+    key: 'DENIM',
+    label: 'DENIM',
+    href: '/shop?category=jeans',
+    megaMenuCategorySlug: 'jeans',
+  },
+  {
+    key: 'ABOUT',
+    label: 'ABOUT',
+    href: '/about',
+  },
+];
+
+function getMegaMenuLinks(
+  tab: NavTabConfig | null,
+  newArrivalDrops: DropCollectionDto[]
+): { label: string; to: string }[] {
+  if (!tab?.megaMenuCategorySlug) return [];
+  if (tab.megaMenuCategorySlug === 'new-arrivals') {
+    const drops =
+      newArrivalDrops.length > 0
+        ? newArrivalDrops.map((d) => ({
+            label: d.name,
+            to: `/shop?collection=${encodeURIComponent(d.code)}`,
+          }))
+        : [{ label: 'DROP 01', to: '/shop?collection=drop-01' }];
+    return [...drops, { label: 'All New Arrivals', to: '/shop?collection=new-arrivals' }];
+  }
+  if (tab.megaMenuCategorySlug === 'all') {
+    return CATEGORIES.map((c) => ({ label: c.label, to: c.to }));
+  }
+  const matched = CATEGORIES.find((c) => c.slug === tab.megaMenuCategorySlug);
+  if (matched?.subcategories && matched.subcategories.length > 0) {
+    return matched.subcategories;
+  }
+  return CATEGORIES.map((c) => ({ label: c.label, to: c.to }));
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -22,401 +137,501 @@ export const Header: React.FC<HeaderProps> = ({
   bagCount,
   searchQuery,
   products = PRODUCTS,
+  newArrivalDrops = [],
   onNavigate,
   onOpenBag,
   onSearchChange,
   onSelectProduct,
 }) => {
-  const [searchOpen, setSearchOpen] = useState(false);
+  const navigate = useNavigate();
+  const [activeMegaMenu, setActiveMegaMenu] = useState<MegaMenuKey | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+
+  const hoverTimerRef = useRef<number | null>(null);
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
   const { user, logout } = useAuthStore();
   const { openAuthModal } = useUiStore();
 
+  const clearHoverTimer = () => {
+    if (hoverTimerRef.current !== null) {
+      window.clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => clearHoverTimer();
+  }, []);
+
+  // Close mega-menu & profile dropdown on Escape
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        clearHoverTimer();
+        setActiveMegaMenu(null);
+        setProfileMenuOpen(false);
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Dismiss profile dropdown on outside click
   useEffect(() => {
     if (!profileMenuOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setProfileMenuOpen(false);
-    };
     const onPointerDown = (e: MouseEvent) => {
       if (profileMenuRef.current && !profileMenuRef.current.contains(e.target as Node)) {
         setProfileMenuOpen(false);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
     window.addEventListener('mousedown', onPointerDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('mousedown', onPointerDown);
-    };
+    return () => window.removeEventListener('mousedown', onPointerDown);
   }, [profileMenuOpen]);
+
+  const handleNavMouseEnter = (tab: NavTabConfig) => {
+    clearHoverTimer();
+    if (!tab.megaMenuCategorySlug) {
+      setActiveMegaMenu(null);
+      return;
+    }
+    const key = tab.key as MegaMenuKey;
+    if (activeMegaMenu) {
+      // Switch immediately when mega-menu is already open
+      setActiveMegaMenu(key);
+      return;
+    }
+    // 150ms hover intent delay so accidental cursor sweeps don't flicker
+    hoverTimerRef.current = window.setTimeout(() => {
+      setActiveMegaMenu(key);
+      hoverTimerRef.current = null;
+    }, 150);
+  };
+
+  const handleWrapperMouseLeave = () => {
+    clearHoverTimer();
+    setActiveMegaMenu(null);
+  };
+
+  const closeMegaMenu = () => {
+    clearHoverTimer();
+    setActiveMegaMenu(null);
+  };
+
+  const handleRouteGo = (to: string) => {
+    closeMegaMenu();
+    setMobileMenuOpen(false);
+    if (to === '/#drop-collection') {
+      onNavigate('HOME', 'drop-collection');
+      return;
+    }
+    if (to === '/shop-the-look') {
+      onNavigate('HOME', 'shop-the-set');
+      return;
+    }
+    if (to === '/about') {
+      onNavigate('ABOUT');
+      return;
+    }
+    navigate(to);
+    window.scrollTo({ top: 0 });
+  };
 
   const handleProfileSignOut = async () => {
     setProfileMenuOpen(false);
     setMobileMenuOpen(false);
+    closeMegaMenu();
     await logout();
     if (activeView === 'PROFILE') {
       onNavigate('HOME');
     }
   };
 
+  const activeTabConfig = useMemo(
+    () => NAV_TABS.find((t) => t.key === activeMegaMenu) ?? null,
+    [activeMegaMenu]
+  );
+
+  const activeCategoryLinks = useMemo(
+    () => getMegaMenuLinks(activeTabConfig, newArrivalDrops),
+    [activeTabConfig, newArrivalDrops]
+  );
+
   const trimmed = searchQuery.trim().toLowerCase();
-  const quickMatches = trimmed
-    ? products
-        .filter(
-          (p) =>
-            p.name.toLowerCase().includes(trimmed) ||
-            p.nameVi.toLowerCase().includes(trimmed) ||
-            p.category.toLowerCase().includes(trimmed) ||
-            p.colorName.toLowerCase().includes(trimmed)
-        )
-        .slice(0, 4)
-    : [];
-
-  const handleNavClick = (view: ActiveView, anchor?: string) => {
-    setMobileMenuOpen(false);
-    setSearchOpen(false);
-    onNavigate(view, anchor);
-  };
-
-  const navLinkClass = (isActive: boolean) =>
-    `min-h-[44px] inline-flex items-center font-mono text-[11px] font-bold tracking-[0.08em] uppercase whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-      isActive
-        ? 'text-[#111111] underline decoration-[#9E3E24] decoration-2 underline-offset-8'
-        : 'text-[#6E6D68] hover:text-[#111111]'
-    }`;
+  const quickMatches = useMemo(() => {
+    if (!trimmed) return [];
+    return products
+      .filter(
+        (p) =>
+          p.name.toLowerCase().includes(trimmed) ||
+          p.nameVi.toLowerCase().includes(trimmed) ||
+          p.category.toLowerCase().includes(trimmed) ||
+          p.colorName.toLowerCase().includes(trimmed)
+      )
+      .slice(0, 6);
+  }, [products, trimmed]);
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-40 bg-[#F4F3EF]/92 backdrop-blur-md border-b border-[#111111]">
-      <div className="max-w-[1440px] mx-auto px-4 md:px-8 h-14 flex items-center justify-between gap-4">
-        {/* Left Navigation (Desktop) */}
-        <nav
-          aria-label="Primary Navigation"
-          className="hidden md:flex items-center gap-7"
-        >
-          <button
-            type="button"
-            onClick={() => handleNavClick('HOME', 'drop-collection')}
-            className={navLinkClass(activeView === 'HOME')}
-          >
-            NEW IN
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavClick('SHOP_ALL')}
-            className={navLinkClass(activeView === 'SHOP_ALL')}
-          >
-            SHOP ALL
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavClick('ABOUT')}
-            className={navLinkClass(activeView === 'ABOUT')}
-          >
-            ABOUT
-          </button>
-        </nav>
+    <>
+      {/* Subtle Backdrop Dim Over Page Content Below Open Mega-Menu */}
+      {activeMegaMenu && (
+        <div
+          aria-hidden="true"
+          onClick={closeMegaMenu}
+          className="fixed inset-0 top-14 z-30 bg-black/30 transition-opacity duration-150"
+        />
+      )}
 
-        {/* Mobile Menu Trigger (>=44x44px hit target) */}
-        <div className="flex md:hidden items-center">
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            aria-expanded={mobileMenuOpen}
-            className="w-11 h-11 -ml-2 inline-flex items-center justify-center text-[#111111] hover:bg-[#EAE8E1] cursor-pointer"
+      <header
+        onMouseLeave={handleWrapperMouseLeave}
+        className="fixed top-0 left-0 right-0 z-40 w-full bg-[#F4F3EF] border-b border-[#111111]"
+      >
+        {/* Top Sticky Header Bar */}
+        <div className="relative w-full px-4 md:px-6 h-14 flex items-center justify-between gap-4">
+          {/* Left Navigation (Desktop — Balenciaga-inspired micro-typography + 1px hover box) */}
+          <nav
+            aria-label="Primary Navigation"
+            className="hidden xl:flex items-center gap-4"
           >
-            {mobileMenuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
-          </button>
-        </div>
+            {NAV_TABS.map((tab) => {
+              const hasMegaMenu = Boolean(tab.megaMenuCategorySlug);
+              const isHovered = hasMegaMenu && activeMegaMenu === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onMouseEnter={() => handleNavMouseEnter(tab)}
+                  onFocus={() => {
+                    if (hasMegaMenu) {
+                      setActiveMegaMenu(tab.key as MegaMenuKey);
+                    } else {
+                      closeMegaMenu();
+                    }
+                  }}
+                  onClick={() => handleRouteGo(tab.href)}
+                  aria-expanded={hasMegaMenu ? isHovered : undefined}
+                  className={`rounded-none font-mono text-[11px] font-medium tracking-widest uppercase text-[#111111] whitespace-nowrap cursor-pointer transition-colors px-2.5 py-1 border ${isHovered
+                    ? 'border-[#111111] bg-[#F4F3EF]'
+                    : 'border-transparent hover:border-[#111111]'
+                    }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </nav>
 
-        {/* Center Official Brand Wordmark */}
-        <button
-          type="button"
-          onClick={() => handleNavClick('HOME')}
-          className="min-h-[44px] inline-flex items-center text-base md:text-lg font-black tracking-[-0.04em] uppercase text-[#0E0E0E] whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          {BRAND_INFO.name}
-        </button>
-
-        {/* Right Actions */}
-        <div className="flex items-center gap-2 md:gap-4 shrink-0">
-          <button
-            type="button"
-            onClick={() => setSearchOpen((prev) => !prev)}
-            aria-expanded={searchOpen}
-            aria-label="Toggle product search"
-            className="min-h-[44px] min-w-[44px] sm:min-w-0 sm:px-2 inline-flex items-center justify-center gap-1.5 font-mono text-[11px] font-bold tracking-[0.06em] uppercase text-[#111111] hover:text-[#9E3E24] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-          >
-            <Search size={14} strokeWidth={2} aria-hidden="true" />
-            <span className="hidden sm:inline">SEARCH</span>
-          </button>
-
-          {user ? (
-            <div
-              ref={profileMenuRef}
-              onMouseEnter={() => setProfileMenuOpen(true)}
-              onMouseLeave={() => setProfileMenuOpen(false)}
-              onBlur={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-                  setProfileMenuOpen(false);
-                }
-              }}
-              className="relative hidden sm:flex items-center"
+          {/* Mobile / Tablet Menu Trigger */}
+          <div className="flex xl:hidden items-center">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+              className="w-10 h-10 -ml-2 inline-flex items-center justify-center text-[#111111] hover:bg-[#EAE8E1] cursor-pointer"
             >
-              <button
-                type="button"
-                onClick={() => setProfileMenuOpen((prev) => !prev)}
-                aria-haspopup="menu"
-                aria-expanded={profileMenuOpen}
-                aria-label="Open member menu"
-                className={`min-h-[44px] inline-flex items-center gap-1.5 px-2 font-mono text-[11px] font-bold uppercase max-w-[180px] cursor-pointer transition-colors ${
-                  activeView === 'PROFILE' || profileMenuOpen
-                    ? 'text-[#9E3E24]'
-                    : 'text-[#111111] hover:text-[#9E3E24]'
-                }`}
-              >
-                <UserIcon size={13} strokeWidth={2} className="shrink-0" aria-hidden="true" />
-                <span className="truncate">{user.fullName}</span>
-                <ChevronDown
-                  size={12}
-                  strokeWidth={2}
-                  aria-hidden="true"
-                  className={`shrink-0 transition-transform duration-150 ${
-                    profileMenuOpen ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
+              {mobileMenuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
+            </button>
+          </div>
 
-              {profileMenuOpen && (
-                <div className="absolute right-0 top-full pt-1.5 z-50 w-60">
+          {/* Center Official Brand Wordmark (Dead-Centered) */}
+          <button
+            type="button"
+            onClick={() => {
+              closeMegaMenu();
+              setMobileMenuOpen(false);
+              onNavigate('HOME');
+            }}
+            className="absolute left-1/2 -translate-x-1/2 min-h-[44px] inline-flex items-center text-base md:text-lg font-black tracking-[-0.04em] uppercase text-[#0E0E0E] whitespace-nowrap cursor-pointer"
+          >
+            {BRAND_INFO.name}
+          </button>
+
+          {/* Right Utility Actions: TÀI KHOẢN & GIỎ HÀNG (N) */}
+          <div className="flex items-center gap-4 md:gap-5 shrink-0">
+            {user ? (
+              <div ref={profileMenuRef} className="relative hidden sm:block">
+                <button
+                  type="button"
+                  onClick={() => setProfileMenuOpen((v) => !v)}
+                  aria-expanded={profileMenuOpen}
+                  className="inline-flex items-center gap-1 font-mono text-[11px] font-medium tracking-widest uppercase text-[#111111] hover:text-[#9E3E24] whitespace-nowrap cursor-pointer transition-colors"
+                >
+                  <span>TÀI KHOẢN</span>
+                  <ChevronDown
+                    size={12}
+                    aria-hidden="true"
+                    className={`transition-transform ${profileMenuOpen ? 'rotate-180' : ''}`}
+                  />
+                </button>
+
+                {profileMenuOpen && (
                   <div
                     role="menu"
-                    aria-label="Member account menu"
-                    className="bg-[#F4F3EF] border border-[#111111] shadow-xl divide-y divide-[#D4D2CA]"
+                    className="absolute right-0 top-full mt-2 w-56 bg-[#F4F3EF] border border-[#111111] z-50"
                   >
-                    <div className="px-4 py-3 bg-[#EAE8E1]/70">
-                      <p className="font-mono text-[11px] font-bold uppercase text-[#111111] truncate">
-                        {user.fullName}
+                    <div className="px-3.5 py-2.5 border-b border-[#D4D2CA] bg-[#EAE8E1]/60">
+                      <p className="font-mono text-[10px] font-bold uppercase text-[#111111] truncate">
+                        {user.fullName || 'LAGIISM MEMBER'}
                       </p>
-                      <p className="font-mono text-[10px] text-[#6E6D68] truncate mt-0.5">
+                      <p className="font-mono text-[10px] text-[#6E6D68] truncate">
                         {user.email}
                       </p>
                     </div>
-
-                    <div className="py-1">
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setProfileMenuOpen(false);
-                          handleNavClick('PROFILE');
-                        }}
-                        className="w-full min-h-[42px] px-4 py-2.5 flex items-center gap-2.5 text-left font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[#111111] hover:bg-[#0E0E0E] hover:text-[#F4F3EF] transition-colors cursor-pointer"
-                      >
-                        <UserIcon size={13} aria-hidden="true" />
-                        <span>PROFILE</span>
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setProfileMenuOpen(false);
-                          handleNavClick('PROFILE', 'history');
-                        }}
-                        className="w-full min-h-[42px] px-4 py-2.5 flex items-center gap-2.5 text-left font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[#111111] hover:bg-[#0E0E0E] hover:text-[#F4F3EF] transition-colors cursor-pointer"
-                      >
-                        <Package size={13} aria-hidden="true" />
-                        <span>ORDER HISTORY</span>
-                      </button>
-                    </div>
-
-                    <div className="py-1">
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={handleProfileSignOut}
-                        className="w-full min-h-[42px] px-4 py-2.5 flex items-center gap-2.5 text-left font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[#9E3E24] hover:bg-[#9E3E24] hover:text-[#F4F3EF] transition-colors cursor-pointer"
-                      >
-                        <LogOut size={13} aria-hidden="true" />
-                        <span>SIGN OUT</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => openAuthModal('LOGIN')}
-              aria-label="Open sign in modal"
-              className="min-h-[44px] min-w-[44px] sm:min-w-0 sm:px-2 inline-flex items-center justify-center gap-1.5 font-mono text-[11px] font-bold tracking-[0.06em] uppercase text-[#111111] hover:text-[#9E3E24] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-            >
-              <UserIcon size={14} strokeWidth={2} aria-hidden="true" />
-              <span className="hidden sm:inline">SIGN IN</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={onOpenBag}
-            data-testid="header-bag-button"
-            className="min-h-[38px] text-[11px] font-mono font-bold tracking-[0.06em] uppercase bg-[#0E0E0E] text-[#F4F3EF] hover:bg-[#9E3E24] px-3 py-1.5 border border-[#111111] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-          >
-            BAG ({bagCount})
-          </button>
-        </div>
-      </div>
-
-      {/* Expandable Search Panel */}
-      {searchOpen && (
-        <div className="border-t border-[#111111] bg-[#F4F3EF]">
-          <div className="max-w-[1440px] mx-auto px-4 md:px-8 py-4">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                setSearchOpen(false);
-                onNavigate('SHOP_ALL');
-              }}
-              className="flex items-center gap-3"
-            >
-              <label htmlFor="lagiism-search-input" className="sr-only">
-                Search garments by name, category, or SKU
-              </label>
-              <input
-                id="lagiism-search-input"
-                type="text"
-                autoFocus
-                value={searchQuery}
-                onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="SEARCH GARMENTS, DENIM, TEES, SKU..."
-                className="flex-1 bg-[#EAE8E1] border border-[#111111] px-3.5 py-2.5 text-xs font-mono uppercase tracking-[0.04em] text-[#111111] placeholder:text-[#6E6D68]"
-              />
-              <button
-                type="submit"
-                className="min-h-[44px] bg-[#0E0E0E] text-[#F4F3EF] border border-[#111111] px-5 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] hover:bg-[#9E3E24] cursor-pointer whitespace-nowrap transition-colors"
-              >
-                FILTER ALL
-              </button>
-              <button
-                type="button"
-                aria-label="Close search bar"
-                onClick={() => setSearchOpen(false)}
-                className="w-11 h-11 inline-flex items-center justify-center border border-[#111111] bg-[#EAE8E1] text-[#111111] hover:bg-[#0E0E0E] hover:text-[#F4F3EF] cursor-pointer transition-colors"
-              >
-                <X size={16} aria-hidden="true" />
-              </button>
-            </form>
-
-            {trimmed && (
-              <div className="mt-4 border-t border-[#D4D2CA] pt-4">
-                {quickMatches.length === 0 ? (
-                  <p className="font-mono text-xs uppercase text-[#6E6D68]">
-                    NO ARCHIVE MATCHES FOR &ldquo;{searchQuery.toUpperCase()}&rdquo;
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {quickMatches.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => {
-                          setSearchOpen(false);
-                          onSelectProduct(item);
-                        }}
-                        className="flex items-center gap-3 border border-[#D4D2CA] hover:border-[#111111] p-2 text-left bg-[#EAE8E1]/50 cursor-pointer transition-colors"
-                      >
-                        <img
-                          src={item.image}
-                          alt={item.name}
-                          referrerPolicy="no-referrer"
-                          className="w-12 h-16 object-cover bg-[#EAE8E1] shrink-0"
-                        />
-                        <div className="min-w-0">
-                          <div className="text-[11px] font-bold uppercase tracking-[-0.02em] text-[#111111] truncate">
-                            {item.name}
-                          </div>
-                          <div className="font-mono-tabular text-[11px] text-[#6E6D68] mt-1">
-                            {formatVND(item.priceVnd)}
-                          </div>
-                        </div>
-                      </button>
-                    ))}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        closeMegaMenu();
+                        onNavigate('PROFILE');
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 font-mono text-[11px] font-bold uppercase text-[#111111] hover:bg-[#111111] hover:text-[#F4F3EF] cursor-pointer transition-colors"
+                    >
+                      <UserIcon size={13} aria-hidden="true" />
+                      <span>HỒ SƠ CÁ NHÂN</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        closeMegaMenu();
+                        navigate('/profile?tab=HISTORY');
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 border-t border-[#D4D2CA] font-mono text-[11px] font-bold uppercase text-[#111111] hover:bg-[#111111] hover:text-[#F4F3EF] cursor-pointer transition-colors"
+                    >
+                      <Package size={13} aria-hidden="true" />
+                      <span>ĐƠN HÀNG CỦA TÔI</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleProfileSignOut}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 border-t border-[#111111] font-mono text-[11px] font-bold uppercase text-[#9E3E24] hover:bg-[#9E3E24] hover:text-[#F4F3EF] cursor-pointer transition-colors"
+                    >
+                      <LogOut size={13} aria-hidden="true" />
+                      <span>ĐĂNG XUẤT</span>
+                    </button>
                   </div>
                 )}
               </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  closeMegaMenu();
+                  openAuthModal('LOGIN');
+                }}
+                className="hidden sm:inline-flex items-center font-mono text-[11px] font-medium tracking-widest uppercase text-[#111111] hover:text-[#9E3E24] whitespace-nowrap cursor-pointer transition-colors"
+              >
+                TÀI KHOẢN
+              </button>
             )}
-          </div>
-        </div>
-      )}
 
-      {/* Mobile Drawer */}
-      {mobileMenuOpen && (
-        <nav
-          aria-label="Mobile Navigation"
-          className="md:hidden border-t border-[#111111] bg-[#F4F3EF] flex flex-col divide-y divide-[#D4D2CA]"
-        >
-          <button
-            type="button"
-            onClick={() => handleNavClick('HOME', 'drop-collection')}
-            className="min-h-[48px] px-4 py-3.5 text-left font-mono text-xs font-bold uppercase tracking-[0.08em] text-[#111111] hover:bg-[#EAE8E1]"
-          >
-            NEW IN
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavClick('SHOP_ALL')}
-            className="min-h-[48px] px-4 py-3.5 text-left font-mono text-xs font-bold uppercase tracking-[0.08em] text-[#111111] hover:bg-[#EAE8E1]"
-          >
-            SHOP ALL
-          </button>
-          <button
-            type="button"
-            onClick={() => handleNavClick('ABOUT')}
-            className="min-h-[48px] px-4 py-3.5 text-left font-mono text-xs font-bold uppercase tracking-[0.08em] text-[#111111] hover:bg-[#EAE8E1]"
-          >
-            ABOUT
-          </button>
-          {user ? (
-            <>
-              <button
-                type="button"
-                onClick={() => handleNavClick('PROFILE')}
-                className="min-h-[48px] px-4 py-3.5 text-left font-mono text-xs font-bold uppercase tracking-[0.08em] text-[#111111] hover:bg-[#EAE8E1]"
-              >
-                PROFILE
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNavClick('PROFILE', 'history')}
-                className="min-h-[48px] px-4 py-3.5 text-left font-mono text-xs font-bold uppercase tracking-[0.08em] text-[#111111] hover:bg-[#EAE8E1]"
-              >
-                ORDER HISTORY
-              </button>
-              <button
-                type="button"
-                onClick={handleProfileSignOut}
-                className="min-h-[48px] px-4 py-3.5 text-left font-mono text-xs font-bold uppercase tracking-[0.08em] text-[#9E3E24] hover:bg-[#EAE8E1]"
-              >
-                SIGN OUT ({user.fullName})
-              </button>
-            </>
-          ) : (
             <button
               type="button"
+              data-testid="header-bag-button"
               onClick={() => {
-                setMobileMenuOpen(false);
-                openAuthModal('LOGIN');
+                closeMegaMenu();
+                onOpenBag();
               }}
-              className="min-h-[48px] px-4 py-3.5 text-left font-mono text-xs font-bold uppercase tracking-[0.08em] text-[#111111] hover:bg-[#EAE8E1]"
+              className="inline-flex items-center font-mono text-[11px] font-bold tracking-widest uppercase text-[#111111] hover:text-[#9E3E24] whitespace-nowrap cursor-pointer transition-colors"
             >
-              SIGN IN / REGISTER
+              GIỎ HÀNG ({bagCount})
             </button>
-          )}
-        </nav>
-      )}
-    </header>
+          </div>
+        </div>
+
+        {/* FULL-BLEED BALENCIAGA-INSPIRED HOVER MEGA-MENU DRAWER (Desktop) */}
+        {activeTabConfig && (
+          <div
+            role="region"
+            aria-label={`${activeTabConfig.label} navigation menu`}
+            className="hidden xl:block w-full bg-[#F4F3EF] border-t border-[#111111]"
+          >
+            {/* 2. Full-Width Search Sub-Bar */}
+            <div className="w-full border-b border-[#111111] bg-[#F4F3EF] px-6 py-3 flex items-center gap-3">
+              <Search size={16} className="text-[#111111] shrink-0" aria-hidden="true" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && searchQuery.trim()) {
+                    closeMegaMenu();
+                    navigate(`/shop?q=${encodeURIComponent(searchQuery.trim())}`);
+                  }
+                }}
+                aria-label="Search LAGIISM catalog"
+                placeholder="WHAT ARE YOU LOOKING FOR? / TÌM KIẾM SẢN PHẨM..."
+                className="w-full bg-transparent font-mono text-xs uppercase tracking-widest text-[#111111] placeholder:text-[#6E6D68] focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => onSearchChange('')}
+                  className="font-mono text-[10px] uppercase tracking-widest text-[#6E6D68] hover:text-[#111111] cursor-pointer shrink-0"
+                >
+                  CLEAR
+                </button>
+              )}
+            </div>
+
+            {/* 3. Full-Bleed Category-Only Mega-Menu Panel */}
+            <div className="w-full bg-[#F4F3EF] border-b border-[#111111] relative flex flex-col justify-between">
+              {/* Top-Right Close Button */}
+              <button
+                type="button"
+                onClick={closeMegaMenu}
+                aria-label="Close mega-menu"
+                className="absolute top-4 right-4 w-8 h-8 inline-flex items-center justify-center text-[#111111] hover:bg-[#111111] hover:text-[#F4F3EF] transition-colors cursor-pointer"
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+
+              {trimmed ? (
+                /* Live Filtered Search Results */
+                <div className="px-6 pt-8 pb-6 pr-14 space-y-3 max-w-2xl">
+                  <p className="font-mono text-[10px] tracking-widest uppercase text-[#6E6D68]">
+                    SEARCH RESULTS ({quickMatches.length})
+                  </p>
+                  {quickMatches.length === 0 ? (
+                    <p className="text-sm text-[#6E6D68] pt-2">
+                      No products matched &ldquo;{searchQuery}&rdquo;.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-[#D4D2CA] border-t border-[#D4D2CA]">
+                      {quickMatches.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => {
+                            closeMegaMenu();
+                            onSelectProduct(p);
+                          }}
+                          className="w-full py-2.5 flex items-center justify-between gap-3 text-left hover:bg-[#EAE8E1] px-2 -mx-2 transition-colors cursor-pointer"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <img
+                              src={p.image}
+                              alt={p.name}
+                              referrerPolicy="no-referrer"
+                              className="w-10 h-12 object-cover bg-[#EAE8E1] border border-[#D4D2CA] shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold uppercase text-[#111111] truncate">
+                                {p.name}
+                              </p>
+                              <p className="font-mono text-[10px] uppercase text-[#6E6D68]">
+                                {p.category}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="font-mono-tabular text-xs font-bold text-[#111111] shrink-0">
+                            {formatVND(p.priceVnd)}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                /* Clean Category-Only Vertical List */
+                <div className="px-6 pt-8 pb-8 pr-14">
+                  <ul className="space-y-3 text-sm font-medium text-[#111111]">
+                    {activeCategoryLinks.map((item) => (
+                      <li key={item.label}>
+                        <button
+                          type="button"
+                          onClick={() => handleRouteGo(item.to)}
+                          className="text-left text-sm font-medium text-[#111111] hover:text-[#9E3E24] hover:underline underline-offset-4 cursor-pointer transition-colors"
+                        >
+                          {item.label}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Mobile / Tablet Navigation Drawer */}
+        {mobileMenuOpen && (
+          <nav
+            aria-label="Mobile Navigation"
+            className="xl:hidden border-t border-[#111111] bg-[#F4F3EF] px-4 py-4 space-y-3"
+          >
+            <div className="flex items-center gap-2 border border-[#111111] bg-white px-3 py-2">
+              <Search size={14} className="text-[#111111] shrink-0" aria-hidden="true" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && searchQuery.trim()) {
+                    setMobileMenuOpen(false);
+                    navigate(`/shop?q=${encodeURIComponent(searchQuery.trim())}`);
+                  }
+                }}
+                placeholder="TÌM KIẾM SẢN PHẨM..."
+                className="w-full bg-transparent font-mono text-xs uppercase text-[#111111] placeholder:text-[#6E6D68] focus:outline-none"
+              />
+            </div>
+
+            <div className="divide-y divide-[#D4D2CA] border-t border-[#D4D2CA]">
+              {NAV_TABS.map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => handleRouteGo(tab.href)}
+                  className="w-full py-3 text-left font-mono text-xs font-bold tracking-widest uppercase text-[#111111] hover:text-[#9E3E24] cursor-pointer"
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="pt-2 border-t border-[#111111] flex flex-col gap-2">
+              {user ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onNavigate('PROFILE');
+                    }}
+                    className="w-full bg-[#111111] text-[#F4F3EF] py-3 font-mono text-xs font-bold tracking-widest uppercase cursor-pointer"
+                  >
+                    TÀI KHOẢN ({user.fullName || user.email})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleProfileSignOut}
+                    className="w-full border border-[#111111] py-2.5 font-mono text-xs font-bold tracking-widest uppercase text-[#9E3E24] cursor-pointer"
+                  >
+                    ĐĂNG XUẤT
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    openAuthModal('LOGIN');
+                  }}
+                  className="w-full bg-[#111111] text-[#F4F3EF] py-3 font-mono text-xs font-bold tracking-widest uppercase cursor-pointer"
+                >
+                  SIGN IN / TÀI KHOẢN
+                </button>
+              )}
+            </div>
+          </nav>
+        )}
+      </header>
+    </>
   );
 };

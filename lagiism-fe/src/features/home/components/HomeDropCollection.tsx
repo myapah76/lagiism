@@ -33,11 +33,11 @@ export const HomeDropCollection: React.FC<HomeDropCollectionProps> = ({
     <section
       id="drop-collection"
       data-home-section="collection"
-      className="py-16 md:py-24 scroll-mt-14 bg-[#F4F3EF]"
+      className="w-full scroll-mt-14 bg-[#F4F3EF]"
     >
-      {/* Sticky Editorial Category Header */}
-      <div className="sticky top-14 z-30 bg-[#F4F3EF]/94 backdrop-blur-md border-y border-[#111111]">
-        <div className="max-w-[1440px] mx-auto px-4 md:px-8 py-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      {/* Edge-to-Edge Section Header connecting directly into Hero above & Product Grid below */}
+      <div className="sticky top-14 z-30 w-full bg-[#F4F3EF]/95 backdrop-blur-md border-y border-[#D4D2CA]">
+        <div className="w-full px-4 py-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <h2 className="text-2xl md:text-4xl font-black uppercase tracking-[-0.035em] text-[#111111] leading-none">
               {dropLabel}
@@ -69,22 +69,30 @@ export const HomeDropCollection: React.FC<HomeDropCollectionProps> = ({
         </div>
       </div>
 
-      {/* Editorial Product Discovery Grid */}
-      <div className="max-w-[1440px] mx-auto px-4 md:px-8">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-8 mt-10">
-          {visibleProducts.map((product) => (
-            <div key={product.id} data-reveal-card>
-              <ProductCard
-                product={product}
-                onSelectProduct={onSelectProduct}
-                onQuickAdd={onQuickAdd}
-              />
-            </div>
-          ))}
-        </div>
+      {/* Zero-Gap Full-Bleed Architectural Product Grid */}
+      <div className="w-full">
+        {visibleProducts.length === 0 ? (
+          <div className="w-full py-16 px-4 text-center border-b border-[#D4D2CA]">
+            <p className="font-mono text-xs uppercase tracking-widest text-[#6E6D68]">
+              NO PRODUCTS IN THIS CATEGORY FOR {dropLabel}
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-0 border-l border-[#D4D2CA]">
+            {visibleProducts.map((product) => (
+              <div key={product.id} data-reveal-card className="min-w-0">
+                <ProductCard
+                  product={product}
+                  onSelectProduct={onSelectProduct}
+                  onQuickAdd={onQuickAdd}
+                />
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Genuine Progressive Loading Sentinel */}
-        <div ref={sentinelRef} className="mt-10 flex justify-center">
+        <div ref={sentinelRef} className={hasMore ? 'py-6 flex justify-center border-b border-[#D4D2CA]' : 'h-0'}>
           {hasMore && (
             <div className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#6E6D68] border border-[#D4D2CA] bg-[#EAE8E1]/60 px-4 py-2">
               SCROLLING TO LOAD MORE ({visibleProducts.length} / {totalCount})...

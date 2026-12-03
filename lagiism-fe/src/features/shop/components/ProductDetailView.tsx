@@ -9,6 +9,7 @@ interface ProductDetailViewProps {
   relatedProducts: Product[];
   onBack: () => void;
   onAddToBag: (product: Product, size: SizeOption) => void;
+  onBuyNow: (product: Product, size: SizeOption) => void;
   onSelectProduct: (product: Product) => void;
 }
 
@@ -18,14 +19,13 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   relatedProducts,
   onBack,
   onAddToBag,
+  onBuyNow,
   onSelectProduct,
 }) => {
   const [selectedSize, setSelectedSize] = useState<SizeOption>('L');
-  const [activeMediaIndex, setActiveMediaIndex] = useState<number>(0);
 
   const galleryScrollRef = useRef<HTMLDivElement | null>(null);
   const infoScrollRef = useRef<HTMLDivElement | null>(null);
-  const slideRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   const images = useMemo(
     () =>
@@ -40,34 +40,9 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   );
 
   useEffect(() => {
-    setActiveMediaIndex(0);
     galleryScrollRef.current?.scrollTo({ top: 0 });
     infoScrollRef.current?.scrollTo({ top: 0 });
   }, [product.id]);
-
-  const handleGalleryScroll = () => {
-    const container = galleryScrollRef.current;
-    if (!container || container.clientHeight === 0) return;
-    const nextIndex = Math.max(
-      0,
-      Math.min(images.length - 1, Math.round(container.scrollTop / container.clientHeight))
-    );
-    if (nextIndex !== activeMediaIndex) {
-      setActiveMediaIndex(nextIndex);
-    }
-  };
-
-  const scrollToImage = (idx: number) => {
-    setActiveMediaIndex(idx);
-    const container = galleryScrollRef.current;
-    const slide = slideRefs.current[idx];
-    if (container && slide) {
-      container.scrollTo({
-        top: slide.offsetTop,
-        behavior: 'smooth',
-      });
-    }
-  };
 
   return (
     <section className="max-w-[1440px] mx-auto px-4 md:px-8 pt-20 pb-16">
@@ -88,56 +63,22 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
 
       {/* Split-Screen Product Detail with Independent Left & Right Scroll */}
       <div className="grid grid-cols-1 lg:grid-cols-12 border-x border-b border-black lg:h-[calc(100vh-8.5rem)] lg:min-h-[620px] lg:overflow-hidden">
-        {/* Left: Independent Vertical Scroll Gallery + Hover Vertical Image Strip */}
-        <div className="relative group lg:col-span-7 bg-[#F4F4F4] border-b lg:border-b-0 lg:border-r border-black flex flex-col lg:h-full lg:overflow-hidden">
+        {/* Left: Independent Vertical Scroll Gallery */}
+        <div className="relative lg:col-span-7 bg-[#F4F4F4] border-b lg:border-b-0 lg:border-r border-black flex flex-col lg:h-full lg:overflow-hidden">
           <div className="shrink-0 px-4 py-3 border-b border-[#E0E0E0] bg-white flex items-center justify-between">
             <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-black">
               {product.specs.sku}
             </span>
           </div>
 
-          {/* Hover Vertical Image Popup Strip (shows all images vertically on hover) */}
-          {images.length > 1 && (
-            <div
-              aria-label="Product gallery quick navigation"
-              className="hidden lg:flex flex-col gap-2 absolute left-4 top-1/2 -translate-y-1/2 z-20 bg-white/95 backdrop-blur-md border border-black p-2 shadow-xl max-h-[78%] overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden opacity-0 -translate-x-2 pointer-events-none group-hover:opacity-100 group-hover:translate-x-0 group-hover:pointer-events-auto focus-within:opacity-100 focus-within:translate-x-0 focus-within:pointer-events-auto transition-all duration-200"
-            >
-              {images.map((src, idx) => (
-                <button
-                  key={`${src}-thumb-${idx}`}
-                  type="button"
-                  onClick={() => scrollToImage(idx)}
-                  aria-label={`View image ${idx + 1} of ${images.length}`}
-                  aria-current={activeMediaIndex === idx ? 'true' : undefined}
-                  className={`relative w-14 h-20 overflow-hidden bg-[#F4F4F4] border cursor-pointer transition-all shrink-0 ${
-                    activeMediaIndex === idx
-                      ? 'border-black ring-2 ring-black opacity-100'
-                      : 'border-[#D4D2CA] opacity-70 hover:opacity-100 hover:border-black'
-                  }`}
-                >
-                  <img
-                    src={src}
-                    alt={`${product.name} preview ${idx + 1}`}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
-                  />
-                </button>
-              ))}
-            </div>
-          )}
-
           {/* Vertical Scrollable Image Stack (scroll moves to next image) */}
           <div
             ref={galleryScrollRef}
-            onScroll={handleGalleryScroll}
             className="relative flex-1 lg:overflow-y-auto snap-y snap-mandatory scroll-smooth [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
           >
             {images.map((src, idx) => (
               <div
                 key={`${src}-slide-${idx}`}
-                ref={(el) => {
-                  slideRefs.current[idx] = el;
-                }}
                 className="w-full aspect-[3/4] lg:aspect-auto lg:h-full shrink-0 snap-start bg-[#F4F4F4] flex items-center justify-center overflow-hidden border-b border-[#E0E0E0] last:border-b-0"
               >
                 <img
@@ -259,20 +200,33 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
               </div>
             </div>
 
-            {/* Primary CTA */}
-            <button
-              type="button"
-              data-testid="pdp-add-to-bag"
-              disabled={Boolean(product.outOfStock)}
-              onClick={() => {
-                if (!product.outOfStock) onAddToBag(product, selectedSize);
-              }}
-              className="mt-6 w-full bg-black text-white border border-black py-4 text-xs font-bold uppercase tracking-[0.08em] hover:bg-white hover:text-black disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-black disabled:hover:text-white transition-colors cursor-pointer"
-            >
-              {product.outOfStock
-                ? 'OUT OF STOCK — UNAVAILABLE'
-                : `ADD TO BAG — ${formatVND(product.priceVnd)}`}
-            </button>
+            {/* Primary CTAs */}
+            <div className="mt-6 space-y-2.5">
+              <button
+                type="button"
+                data-testid="pdp-add-to-bag"
+                disabled={Boolean(product.outOfStock)}
+                onClick={() => {
+                  if (!product.outOfStock) onAddToBag(product, selectedSize);
+                }}
+                className="w-full bg-white text-black border border-black py-3.5 text-xs font-bold uppercase tracking-[0.08em] hover:bg-[#F4F4F4] disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-white transition-colors cursor-pointer"
+              >
+                {product.outOfStock
+                  ? 'OUT OF STOCK — UNAVAILABLE'
+                  : `ADD TO BAG — ${formatVND(product.priceVnd)}`}
+              </button>
+
+              {!product.outOfStock && (
+                <button
+                  type="button"
+                  data-testid="pdp-buy-now"
+                  onClick={() => onBuyNow(product, selectedSize)}
+                  className="w-full bg-black text-white border border-black py-4 text-xs font-bold uppercase tracking-[0.08em] hover:bg-[#9E3E24] hover:border-[#9E3E24] transition-colors cursor-pointer"
+                >
+                  BUY NOW — GO TO CHECKOUT
+                </button>
+              )}
+            </div>
 
             {/* Technical Garment Specification Table */}
             <div className="mt-8 border border-black">

@@ -19,12 +19,12 @@ export const CustomizeLookCanvas: React.FC<CustomizeLookCanvasProps> = ({
   return (
     <div
       data-testid="customize-look-section"
-      className="mt-14 pt-10 border-t border-[#111111]"
+      className="w-full"
     >
       {/* Section Top Header Bar */}
       <div
         data-studio-reveal
-        className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-5"
+        className="w-full px-4 py-4 border-b border-[#D4D2CA] flex flex-col md:flex-row md:items-center justify-between gap-3"
       >
         <div className="flex items-center gap-2.5">
           <span
@@ -47,7 +47,7 @@ export const CustomizeLookCanvas: React.FC<CustomizeLookCanvasProps> = ({
       <div
         data-studio-reveal
         data-testid="customize-look-grid"
-        className="border border-[#111111] p-5 sm:p-8 lg:p-10 bg-[#EAE8E1]"
+        className="w-full border-b border-[#D4D2CA] p-5 sm:p-8 lg:p-10 bg-[#EAE8E1]"
         style={{
           backgroundImage:
             'linear-gradient(to right, rgba(17,17,17,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(17,17,17,0.08) 1px, transparent 1px)',
@@ -136,7 +136,7 @@ export const CustomizeLookCanvas: React.FC<CustomizeLookCanvasProps> = ({
       </div>
 
       {/* Bottom Technical Metadata Bar */}
-      <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.06em] text-[#6E6D68]">
+      <div className="w-full px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.06em] text-[#6E6D68]">
         <span>[ LAT: 10.681° N // LONG: 107.771° E — LA GI HARBOR ]</span>
         <span>TAP CARD TO BIND / UNBIND FROM STUDIO VIEWPORT</span>
       </div>

@@ -21,7 +21,7 @@ import { cmsService } from '../../../services/cms.service';
 import { getAccessToken } from '../../../lib/axios';
 import { useAuthStore } from '../../../stores/auth.store';
 import { useUiStore } from '../../../stores/ui.store';
-import { HomepageAggregateDto, ProductDto } from '../../../types/api';
+import { DropCollectionDto, HomepageAggregateDto, ProductDto } from '../../../types/api';
 import {
   ActiveView,
   BagItem,
@@ -67,10 +67,15 @@ const VALID_DROP_CATEGORIES: DropFilterCategory[] = [
 
 type SortOrder = 'FEATURED' | 'PRICE_ASC' | 'PRICE_DESC';
 
-function parseShopCategory(slug?: string): ShopAllCategory {
+function parseShopCategory(slug?: string | null): ShopAllCategory {
   if (!slug) return 'ALL';
-  const upper = slug.toUpperCase() as ShopAllCategory;
-  return VALID_SHOP_CATEGORIES.includes(upper) ? upper : 'ALL';
+  const upper = slug.trim().toUpperCase();
+  if (upper === 'T-SHIRTS' || upper === 'TSHIRTS' || upper === 'TEES') return 'TEES';
+  if (upper === 'JEANS' || upper === 'DENIM') return 'DENIM';
+  if (upper === 'OUTERWEARS' || upper === 'OUTERWEAR') return 'OUTERWEAR';
+  return VALID_SHOP_CATEGORIES.includes(upper as ShopAllCategory)
+    ? (upper as ShopAllCategory)
+    : 'ALL';
 }
 
 function parseDropCategory(param: string | null): DropFilterCategory {
@@ -120,6 +125,7 @@ function mapProductDto(dto: ProductDto): Product {
     glbModelSlot: dto.glbModelSlot || '',
     description: dto.description || '',
     outOfStock: Boolean(dto.outOfStock),
+    dropCode: dto.dropCode ?? null,
     specs: {
       sku: dto.sku,
       gsm: dto.gsm || '',
@@ -149,6 +155,7 @@ export function StorefrontApp() {
   const [homepage, setHomepage] = useState<HomepageAggregateDto | null>(
     () => initialData?.homepage ?? null
   );
+  const [newArrivalDrops, setNewArrivalDrops] = useState<DropCollectionDto[]>([]);
   const [bag, setBag] = useState<BagItem[]>(() => loadPersistedBag());
   const { isBagOpen, setBagOpen } = useUiStore();
 
@@ -162,6 +169,21 @@ export function StorefrontApp() {
       checkSession();
     }
   }, [authInitialized, checkSession]);
+
+  useEffect(() => {
+    let active = true;
+    catalogService
+      .listPublicNewArrivals()
+      .then((drops) => {
+        if (active && Array.isArray(drops)) {
+          setNewArrivalDrops(drops);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     // Skip client-side /api/public/* JSON fetches when already hydrated from server-injected HTML
@@ -197,10 +219,38 @@ export function StorefrontApp() {
     return 'HOME';
   }, [location.pathname]);
 
-  const shopAllCategory = parseShopCategory(categorySlug);
+  const shopAllCategory = parseShopCategory(
+    categorySlug || searchParams.get('category')
+  );
+  const activeCollection = (searchParams.get('collection') || '').trim().toLowerCase();
   const dropCategory = parseDropCategory(searchParams.get('drop'));
   const searchQuery = searchParams.get('q') || '';
   const sortOrder = parseSortOrder(searchParams.get('sort'));
+
+  const shopFilteredProducts = useMemo(() => {
+    if (!activeCollection) return products;
+    if (activeCollection === 'new-arrivals') {
+      const codes = new Set(newArrivalDrops.map((d) => d.code.toLowerCase()));
+      if (codes.size === 0) return [];
+      return products.filter((p) => p.dropCode && codes.has(p.dropCode.toLowerCase()));
+    }
+    return products.filter(
+      (p) => (p.dropCode || '').toLowerCase() === activeCollection
+    );
+  }, [products, activeCollection, newArrivalDrops]);
+
+  const activeCollectionLabel = useMemo(() => {
+    if (!activeCollection) return null;
+    if (activeCollection === 'new-arrivals') return 'NEW ARRIVALS';
+    const found = newArrivalDrops.find((d) => d.code.toLowerCase() === activeCollection);
+    return found ? found.name : activeCollection.toUpperCase();
+  }, [activeCollection, newArrivalDrops]);
+
+  const handleClearCollection = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('collection');
+    setSearchParams(next);
+  };
 
   const selectedProduct = useMemo(() => {
     if (productSlug) {
@@ -213,7 +263,15 @@ export function StorefrontApp() {
   }, [productSlug, products]);
 
   const bagCount = calculateBagCount(bag);
-  const dropProducts = filterDropProducts(products, dropCategory);
+  const primaryNewArrival = newArrivalDrops[0] || null;
+
+  const homeCollectionProducts = useMemo(() => {
+    if (newArrivalDrops.length === 0) return products;
+    const codes = new Set(newArrivalDrops.map((d) => d.code.toLowerCase()));
+    return products.filter((p) => p.dropCode && codes.has(p.dropCode.toLowerCase()));
+  }, [products, newArrivalDrops]);
+
+  const dropProducts = filterDropProducts(homeCollectionProducts, dropCategory);
   const {
     visibleCount: dropVisibleCount,
     hasMore: dropHasMore,
@@ -221,11 +279,16 @@ export function StorefrontApp() {
   } = useInfiniteScroll({
     totalItems: dropProducts.length,
     batchSize: 4,
-    resetKey: dropCategory,
+    resetKey: `${dropCategory}|${newArrivalDrops.map((d) => d.code).join(',')}`,
   });
   const visibleDropProducts = dropProducts.slice(0, dropVisibleCount);
 
-  const heroHeadline = homepage?.hero?.headline || 'LAGIISM // DROP 01';
+  const rawHeroHeadline = homepage?.hero?.headline?.trim() || '';
+  const heroHeadline =
+    primaryNewArrival && (!rawHeroHeadline || rawHeroHeadline.toUpperCase() === 'LAGIISM // DROP 01')
+      ? `LAGIISM // ${primaryNewArrival.name.toUpperCase()}`
+      : rawHeroHeadline || 'LAGIISM // DROP 01';
+
   const heroSubheadline =
     homepage?.hero?.subheadline || `${BRAND_INFO.established} | ${BRAND_INFO.locations}`;
   const cmsHeroImage = homepage?.hero?.imageUrl;
@@ -233,11 +296,30 @@ export function StorefrontApp() {
     cmsHeroImage && cmsHeroImage !== '/src/assets/images/hero_campaign_lagi_1795607741441.jpg'
       ? cmsHeroImage
       : BRAND_INFO.heroImage;
-  const primaryCta = homepage?.hero?.primaryCtaLabel || 'EXPLORE DROP 01';
+
+  const rawPrimaryCta = homepage?.hero?.primaryCtaLabel?.trim() || '';
+  const primaryCta =
+    primaryNewArrival && (!rawPrimaryCta || rawPrimaryCta.toUpperCase() === 'EXPLORE DROP 01')
+      ? `EXPLORE ${primaryNewArrival.name.toUpperCase()}`
+      : rawPrimaryCta || 'EXPLORE DROP 01';
+
   const secondaryCta = homepage?.hero?.secondaryCtaLabel || 'SHOP THE SET';
-  const dropLabel = homepage?.settings?.drop_label || BRAND_INFO.dropLabel;
+  const dropLabel = useMemo(() => {
+    if (newArrivalDrops.length === 1 && primaryNewArrival) {
+      return `${primaryNewArrival.name.toUpperCase()} // ${(
+        primaryNewArrival.subtitle || 'NEW COLLECTION'
+      ).toUpperCase()}`;
+    }
+    if (newArrivalDrops.length > 1) {
+      return `${newArrivalDrops.map((d) => d.name.toUpperCase()).join(' · ')} // NEW ARRIVALS`;
+    }
+    return homepage?.settings?.drop_label || BRAND_INFO.dropLabel;
+  }, [newArrivalDrops, primaryNewArrival, homepage?.settings?.drop_label]);
   const coordinates = homepage?.settings?.brand_coordinates || BRAND_INFO.coordinates;
   const originStorySection = homepage?.sections?.find((s) => s.sectionKey === 'origin-story');
+  const showEditorialFilm = homepage?.settings?.show_editorial_film !== 'false';
+  const showCategoryArchive = homepage?.settings?.show_category_archive !== 'false';
+  const showShopTheSet = homepage?.settings?.show_shop_the_set !== 'false';
 
   const buildShopUrl = (
     category: ShopAllCategory,
@@ -333,6 +415,23 @@ export function StorefrontApp() {
     setBagOpen(true);
   };
 
+  const handleBuyNow = (product: Product, size: SizeOption) => {
+    if (product.outOfStock) return;
+    const nextBag = addItemToBag(bag, product, size);
+    setBag(nextBag);
+    savePersistedBag(nextBag);
+    setBagOpen(false);
+    navigate('/checkout');
+    window.scrollTo({ top: 0 });
+  };
+
+  const handleProceedToCheckout = () => {
+    savePersistedBag(bag);
+    setBagOpen(false);
+    navigate('/checkout');
+    window.scrollTo({ top: 0 });
+  };
+
   const handleAddSetToBag = (payload: {
     topProduct?: Product;
     bottomProduct?: Product;
@@ -367,6 +466,7 @@ export function StorefrontApp() {
         bagCount={bagCount}
         searchQuery={searchQuery}
         products={products}
+        newArrivalDrops={newArrivalDrops}
         onNavigate={handleNavigate}
         onOpenBag={() => setBagOpen(true)}
         onSearchChange={handleSearchChange}
@@ -399,35 +499,43 @@ export function StorefrontApp() {
               onQuickAdd={handleQuickAdd}
             />
 
-            <HomeEditorialFilm
-              imageUrl={originStorySection?.imageUrl || undefined}
-              eyebrow={originStorySection?.subtitle || undefined}
-              title={originStorySection?.title || undefined}
-              content={originStorySection?.content || undefined}
-              onNavigate={handleNavigate}
-            />
+            {showEditorialFilm && (
+              <HomeEditorialFilm
+                imageUrl={originStorySection?.imageUrl || undefined}
+                eyebrow={originStorySection?.subtitle || undefined}
+                title={originStorySection?.title || undefined}
+                content={originStorySection?.content || undefined}
+                onNavigate={handleNavigate}
+              />
+            )}
 
-            <HomeCategoryArchive
-              categories={CATEGORY_STRIP}
-              onSelectCategory={handleSelectCategoryStrip}
-              onViewFullArchive={() => {
-                navigate('/shop');
-                window.scrollTo({ top: 0 });
-              }}
-            />
+            {showCategoryArchive && (
+              <HomeCategoryArchive
+                categories={CATEGORY_STRIP}
+                onSelectCategory={handleSelectCategoryStrip}
+                onViewFullArchive={() => {
+                  navigate('/shop');
+                  window.scrollTo({ top: 0 });
+                }}
+              />
+            )}
 
-            <ShopTheSet
-              products={products}
-              onAddSetToBag={handleAddSetToBag}
-              onSelectProduct={handleSelectProduct}
-            />
+            {showShopTheSet && (
+              <ShopTheSet
+                products={products}
+                onAddSetToBag={handleAddSetToBag}
+                onSelectProduct={handleSelectProduct}
+              />
+            )}
           </>
         )}
 
         {activeView === 'SHOP_ALL' && (
           <ShopAllView
-            products={products}
+            products={shopFilteredProducts}
             selectedCategory={shopAllCategory}
+            activeCollectionLabel={activeCollectionLabel}
+            onClearCollection={handleClearCollection}
             searchQuery={searchQuery}
             sortOrder={sortOrder}
             onCategoryChange={handleShopCategoryChange}
@@ -456,6 +564,7 @@ export function StorefrontApp() {
               window.history.length > 1 ? navigate(-1) : navigate('/shop')
             }
             onAddToBag={handleQuickAdd}
+            onBuyNow={handleBuyNow}
             onSelectProduct={handleSelectProduct}
           />
         )}
@@ -476,6 +585,7 @@ export function StorefrontApp() {
         }
         onRemoveItem={(key) => setBag((prev) => removeBagItem(prev, key))}
         onClearBag={() => setBag([])}
+        onProceedToCheckout={handleProceedToCheckout}
       />
 
       <AuthModal />

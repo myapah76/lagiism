@@ -23,18 +23,18 @@ export const HomeEditorialFilm: React.FC<HomeEditorialFilmProps> = ({
     <section
       data-home-section="editorial-film"
       aria-label="LAGIISM LAGI Harbor Origin Story"
-      className="border-y border-[#111111] bg-[#EAE8E1] overflow-hidden"
+      className="w-full border-b border-[#D4D2CA] bg-[#EAE8E1] overflow-hidden"
     >
-      <div className="max-w-[1440px] mx-auto px-4 md:px-8 py-16 md:py-24 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+      <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-0 items-stretch">
         {/* Asymmetric Harbor Editorial Frame */}
-        <div className="lg:col-span-7 relative border border-[#111111] bg-[#F4F3EF] overflow-hidden">
-          <div data-film-media className="will-change-transform">
+        <div className="lg:col-span-7 relative border-b lg:border-b-0 lg:border-r border-[#D4D2CA] bg-[#F4F3EF] overflow-hidden">
+          <div data-film-media className="will-change-transform h-full">
             <img
               src={imageUrl}
               alt="Fishing boats at LAGI harbor, Bình Thuận — the origin behind LAGIISM"
               loading="lazy"
               decoding="async"
-              className="w-full aspect-[16/10] object-cover object-[50%_26%] scale-[1.12]"
+              className="w-full h-full aspect-[16/10] object-cover object-[50%_26%] scale-[1.12]"
             />
           </div>
           <div className="absolute bottom-3 left-3 bg-[#0E0E0E]/85 backdrop-blur-sm text-[#F4F3EF] border border-[#F4F3EF]/20 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.1em]">
@@ -43,7 +43,7 @@ export const HomeEditorialFilm: React.FC<HomeEditorialFilmProps> = ({
         </div>
 
         {/* Editorial Storytelling Copy & Route Entry */}
-        <div data-reveal-block className="lg:col-span-5 space-y-5">
+        <div data-reveal-block className="lg:col-span-5 p-6 md:p-12 flex flex-col justify-center space-y-5">
           <p className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#9E3E24]">
             {eyebrow}
           </p>

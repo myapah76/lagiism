@@ -219,12 +219,12 @@ export const ShopTheSet: React.FC<ShopTheSetProps> = ({
     <section
       id="shop-the-set"
       data-home-section="kit-builder"
-      className="max-w-[1440px] mx-auto px-4 md:px-8 py-16 md:py-24 border-t border-[#111111] scroll-mt-14 bg-[#F4F3EF]"
+      className="w-full scroll-mt-14 bg-[#F4F3EF]"
     >
       {/* Section Header with Honest [ 2D STUDIO ] / [ 3D SILHOUETTE ] Toggle */}
       <div
         data-set-reveal
-        className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#111111]"
+        className="w-full px-4 py-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#D4D2CA]"
       >
         <div>
           <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#9E3E24] font-bold">
@@ -270,7 +270,7 @@ export const ShopTheSet: React.FC<ShopTheSetProps> = ({
       {/* Main Split Builder Grid */}
       <div
         data-set-reveal
-        className="grid grid-cols-1 lg:grid-cols-12 border-x border-b border-[#111111]"
+        className="w-full grid grid-cols-1 lg:grid-cols-12 border-b border-[#D4D2CA]"
       >
         {/* Left Viewport: 2D Studio or 3D Silhouette Turntable */}
         <div className="lg:col-span-7 bg-[#EAE8E1] border-b lg:border-b-0 lg:border-r border-[#111111] flex flex-col">

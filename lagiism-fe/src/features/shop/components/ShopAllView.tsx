@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
@@ -13,6 +13,8 @@ gsap.registerPlugin(ScrollTrigger, useGSAP);
 interface ShopAllViewProps {
   products?: Product[];
   selectedCategory: ShopAllCategory;
+  activeCollectionLabel?: string | null;
+  onClearCollection?: () => void;
   searchQuery: string;
   sortOrder: 'FEATURED' | 'PRICE_ASC' | 'PRICE_DESC';
   onCategoryChange: (cat: ShopAllCategory) => void;
@@ -33,6 +35,8 @@ const CATEGORIES: { id: ShopAllCategory; label: string }[] = [
 export const ShopAllView: React.FC<ShopAllViewProps> = ({
   products = PRODUCTS,
   selectedCategory,
+  activeCollectionLabel,
+  onClearCollection,
   searchQuery,
   sortOrder,
   onCategoryChange,
@@ -56,6 +60,26 @@ export const ShopAllView: React.FC<ShopAllViewProps> = ({
   const visibleProducts = filtered.slice(0, visibleCount);
   const sectionRef = useRef<HTMLElement | null>(null);
   const cardTriggersRef = useRef<ScrollTrigger[]>([]);
+  const [showFilterBar, setShowFilterBar] = useState(true);
+  const lastScrollYRef = useRef(0);
+
+  // Hide sticky search/filter bar when scrolling down; reveal immediately when scrolling up
+  useEffect(() => {
+    lastScrollYRef.current = window.scrollY;
+    const onScroll = () => {
+      const currentY = window.scrollY;
+      if (currentY <= 120) {
+        setShowFilterBar(true);
+      } else if (currentY > lastScrollYRef.current + 8) {
+        setShowFilterBar(false);
+      } else if (currentY < lastScrollYRef.current - 8) {
+        setShowFilterBar(true);
+      }
+      lastScrollYRef.current = currentY;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   // 1. Editorial header entrance, layout observers, and prefers-reduced-motion cleanup (same as homepage)
   useGSAP(
@@ -180,17 +204,32 @@ export const ShopAllView: React.FC<ShopAllViewProps> = ({
   }, [selectedCategory, searchQuery, sortOrder, visibleProducts.length, products.length]);
 
   return (
-    <section ref={sectionRef} className="pt-20 pb-20">
-      {/* Page Title */}
-      <div className="max-w-[1440px] mx-auto px-4 md:px-8 pt-4 pb-5">
-        <h1 data-shop-header className="text-3xl md:text-5xl font-black uppercase tracking-[-0.03em] text-black">
-          SHOP ALL — DROP 01
+    <section ref={sectionRef} className="w-full pt-14 bg-[#F4F3EF]">
+      {/* Full-Bleed Page Title */}
+      <div className="w-full px-4 py-5 border-b border-[#D4D2CA] flex flex-wrap items-center justify-between gap-3">
+        <h1 data-shop-header className="text-3xl md:text-5xl font-black uppercase tracking-[-0.03em] text-black leading-none">
+          {activeCollectionLabel ? activeCollectionLabel : 'SHOP ALL — DROP 01'}
         </h1>
+        {activeCollectionLabel && onClearCollection && (
+          <button
+            type="button"
+            onClick={onClearCollection}
+            className="font-mono text-[11px] font-bold uppercase tracking-widest border border-[#111111] px-3 py-1.5 text-[#111111] hover:bg-[#111111] hover:text-[#F4F3EF] transition-colors cursor-pointer"
+          >
+            CLEAR FILTER ✕
+          </button>
+        )}
       </div>
 
-      {/* Sticky Filter Bar — stays pinned beneath fixed header while scrolling */}
-      <div className="sticky top-14 z-30 bg-[#F4F3EF]/95 backdrop-blur-sm border-y border-[#111111]">
-        <div className="max-w-[1440px] mx-auto px-4 md:px-8 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      {/* Sticky Filter Bar — hides while scrolling down, reveals when scrolling up */}
+      <div
+        className={`sticky top-14 z-30 w-full bg-[#F4F3EF]/95 backdrop-blur-sm border-b border-[#D4D2CA] transition-[transform,opacity] duration-200 ease-out ${
+          showFilterBar
+            ? 'translate-y-0 opacity-100 pointer-events-auto'
+            : '-translate-y-full opacity-0 pointer-events-none'
+        }`}
+      >
+        <div className="w-full px-4 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Category Filter Tabs */}
           <div className="flex flex-wrap items-center gap-1.5">
             {CATEGORIES.map((cat) => (
@@ -253,10 +292,10 @@ export const ShopAllView: React.FC<ShopAllViewProps> = ({
         </div>
       </div>
 
-      {/* Product Grid with Infinite Scroll (No Pagination) */}
-      <div className="max-w-[1440px] mx-auto px-4 md:px-8">
+      {/* Full-Bleed Zero-Gap Product Grid with Infinite Scroll */}
+      <div className="w-full">
         {filtered.length === 0 ? (
-          <div className="py-20 text-center border border-black mt-8 bg-[#F4F4F4]">
+          <div className="py-20 text-center border-b border-[#D4D2CA] bg-[#F4F3EF]">
             <p className="font-mono text-sm uppercase font-bold text-black">
               NO GARMENTS MATCH CURRENT FILTER
             </p>
@@ -273,9 +312,9 @@ export const ShopAllView: React.FC<ShopAllViewProps> = ({
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mt-8">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-0 border-l border-[#D4D2CA]">
               {visibleProducts.map((product) => (
-                <div key={product.id} data-reveal-card>
+                <div key={product.id} data-reveal-card className="min-w-0">
                   <ProductCard
                     product={product}
                     onSelectProduct={onSelectProduct}
@@ -286,13 +325,13 @@ export const ShopAllView: React.FC<ShopAllViewProps> = ({
             </div>
 
             {/* Infinite Scroll Sentinel */}
-            <div ref={sentinelRef} className="mt-10 flex justify-center">
+            <div ref={sentinelRef} className="w-full flex justify-center">
               {hasMore ? (
-                <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#555555] py-3">
+                <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#555555] py-5">
                   LOADING MORE GARMENTS ({visibleProducts.length} / {filtered.length})...
                 </div>
               ) : (
-                <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#767676] py-3 border-t border-[#E0E0E0] w-full text-center">
+                <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#767676] py-4 w-full text-center">
                   SHOWING ALL {filtered.length}
                 </div>
               )}

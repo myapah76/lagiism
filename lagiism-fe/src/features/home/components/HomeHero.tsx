@@ -24,7 +24,7 @@ export const HomeHero: React.FC<HomeHeroProps> = ({
     <section
       data-home-hero
       aria-label="LAGIISM Drop 01 Campaign Hero"
-      className="pt-14 border-b border-[#111111] bg-[#0E0E0E]"
+      className="w-full pt-14 bg-[#0E0E0E]"
     >
       <div className="relative w-full min-h-[84svh] max-h-[960px] overflow-hidden flex flex-col justify-between">
         {/* Background Editorial Photography with restrained parallax wrapper */}
@@ -51,7 +51,7 @@ export const HomeHero: React.FC<HomeHeroProps> = ({
           className="relative z-10 flex-1 flex flex-col justify-between"
         >
           {/* Top Editorial Metadata Strip */}
-          <div className="max-w-[1440px] w-full mx-auto px-4 md:px-8 pt-6 md:pt-8 flex flex-wrap items-center justify-end gap-3">
+          <div className="w-full px-4 md:px-6 pt-6 md:pt-8 flex flex-wrap items-center justify-end gap-3">
             <div
               data-hero-meta
               className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#EAE8E1]/90"
@@ -61,7 +61,7 @@ export const HomeHero: React.FC<HomeHeroProps> = ({
           </div>
 
           {/* Bottom Oversized Monochrome Editorial Composition */}
-          <div className="max-w-[1440px] w-full mx-auto px-4 md:px-8 pb-8 md:pb-12 pt-20 grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
+          <div className="w-full px-4 md:px-6 pb-8 md:pb-12 pt-20 grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
             <div className="lg:col-span-8">
               <div className="overflow-hidden">
                 <p
