@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Product, SizeOption } from '../../../types/store';
 import { formatVND } from '../../../utils/storeLogic';
@@ -22,10 +22,9 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   onBuyNow,
   onSelectProduct,
 }) => {
-  const [selectedSize, setSelectedSize] = useState<SizeOption>('L');
-
-  const galleryScrollRef = useRef<HTMLDivElement | null>(null);
-  const infoScrollRef = useRef<HTMLDivElement | null>(null);
+  const [selectedSize, setSelectedSize] = useState<SizeOption>(
+    product.sizes.includes('L') ? 'L' : product.sizes[0] || 'L'
+  );
 
   const images = useMemo(
     () =>
@@ -39,19 +38,23 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
     [product.image, product.secondaryImage, product.galleryImages]
   );
 
+  const swatches = useMemo(
+    () => (colorVariants.length > 0 ? colorVariants : [product]),
+    [colorVariants, product]
+  );
+
   useEffect(() => {
-    galleryScrollRef.current?.scrollTo({ top: 0 });
-    infoScrollRef.current?.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0 });
   }, [product.id]);
 
   return (
-    <section className="max-w-[1440px] mx-auto px-4 md:px-8 pt-20 pb-16">
+    <section className="w-full pt-14 pb-16 bg-[#F4F3EF] border-0 rounded-none">
       {/* Top Breadcrumb / Back Action */}
-      <div className="flex items-center justify-between py-4 border-b border-black">
+      <div className="w-full px-4 md:px-6 py-3.5 flex items-center justify-between border-0 rounded-none">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-black hover:underline cursor-pointer"
+          className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-black hover:underline cursor-pointer border-0 rounded-none"
         >
           <ArrowLeft size={14} aria-hidden="true" />
           BACK TO ARCHIVE
@@ -61,44 +64,23 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
         </span>
       </div>
 
-      {/* Split-Screen Product Detail with Independent Left & Right Scroll */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 border-x border-b border-black lg:h-[calc(100vh-8.5rem)] lg:min-h-[620px] lg:overflow-hidden">
-        {/* Left: Independent Vertical Scroll Gallery */}
-        <div className="relative lg:col-span-7 bg-[#F4F4F4] border-b lg:border-b-0 lg:border-r border-black flex flex-col lg:h-full lg:overflow-hidden">
-          <div className="shrink-0 px-4 py-3 border-b border-[#E0E0E0] bg-white flex items-center justify-between">
-            <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-black">
-              {product.specs.sku}
-            </span>
-          </div>
-
-          {/* Vertical Scrollable Image Stack (scroll moves to next image) */}
-          <div
-            ref={galleryScrollRef}
-            className="relative flex-1 lg:overflow-y-auto snap-y snap-mandatory scroll-smooth [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-          >
-            {images.map((src, idx) => (
-              <div
-                key={`${src}-slide-${idx}`}
-                className="w-full aspect-[3/4] lg:aspect-auto lg:h-full shrink-0 snap-start bg-[#F4F4F4] flex items-center justify-center overflow-hidden border-b border-[#E0E0E0] last:border-b-0"
-              >
-                <img
-                  src={src}
-                  alt={`${product.name} view ${idx + 1}`}
-                  referrerPolicy="no-referrer"
-                  className={`w-full h-full ${
-                    idx === 0 ? 'object-contain' : 'object-cover'
-                  }`}
-                />
-              </div>
-            ))}
-          </div>
+      {/* Edge-to-Edge Zero-Gap 2-Column Editorial Split */}
+      <div className="w-full grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-0 border-0 rounded-none items-start">
+        {/* Left: Free-Scrolling Full-Bleed Stacked Gallery (No Scroll Snap, No Inner Scroll Container) */}
+        <div className="w-full flex flex-col gap-0 border-0 rounded-none bg-[#F4F4F4]">
+          {images.map((src, idx) => (
+            <img
+              key={`${src}-slide-${idx}`}
+              src={src}
+              alt={`${product.name} view ${idx + 1}`}
+              referrerPolicy="no-referrer"
+              className="w-full h-auto block object-cover border-0 rounded-none"
+            />
+          ))}
         </div>
 
-        {/* Right: Independent Scrollable Purchase Module + Garment Manifest */}
-        <div
-          ref={infoScrollRef}
-          className="lg:col-span-5 bg-white p-6 md:p-8 flex flex-col justify-between lg:h-full lg:overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-        >
+        {/* Right: Sticky Product Panel */}
+        <div className="w-full lg:sticky lg:top-16 lg:self-start bg-[#F4F3EF] p-6 md:p-10 border-0 rounded-none">
           <div>
             <h1 className="text-2xl md:text-3xl font-black uppercase tracking-[-0.03em] text-black">
               {product.name}
@@ -107,101 +89,87 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
               {product.nameVi}
             </p>
 
-            <div className="mt-5 pb-5 border-b border-[#E0E0E0] flex items-baseline justify-between gap-3">
+            <div className="mt-5 flex items-baseline justify-between gap-3 border-0 rounded-none">
               <span className="font-mono-tabular text-2xl font-bold text-black">
                 {formatVND(product.priceVnd)}
               </span>
               {product.outOfStock && (
-                <span className="bg-black text-white px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em]">
+                <span className="bg-black text-white px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] border-0 rounded-none">
                   OUT OF STOCK
                 </span>
               )}
             </div>
 
-            <p className="mt-5 text-sm leading-relaxed text-[#1A1C1C]">
-              {product.description}
-            </p>
+            {product.description && (
+              <p className="mt-5 text-sm leading-relaxed text-[#1A1C1C]">
+                {product.description}
+              </p>
+            )}
 
-            {/* Colorway (Switches across sibling color variants sharing the same product name) */}
-            <div className="mt-6">
-              <div className="font-mono text-[10px] font-bold uppercase tracking-[0.06em] text-[#555555] mb-2">
-                COLORWAY — <span className="text-black">{product.colorName}</span>
+            {/* COLOUR Selector — Square Swatch Only + Centered 4px Active Indicator Dot */}
+            <div className="mt-7 border-0 rounded-none">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#555555] mb-2.5">
+                COLOUR
               </div>
-              {colorVariants.length > 1 ? (
-                <div className="flex flex-wrap gap-2">
-                  {colorVariants.map((variant) => {
-                    const isSelected = variant.id === product.id;
-                    return (
-                      <button
-                        key={variant.id}
-                        type="button"
-                        onClick={() => {
-                          if (!isSelected) onSelectProduct(variant);
-                        }}
-                        aria-pressed={isSelected}
-                        className={`inline-flex items-center gap-2 border px-3 py-2 font-mono text-xs font-bold uppercase cursor-pointer transition-colors ${
-                          isSelected
-                            ? 'border-black bg-black text-white'
-                            : 'border-black/40 bg-white text-black hover:border-black hover:bg-[#F4F4F4]'
+              <div className="flex flex-wrap items-start gap-3">
+                {swatches.map((variant) => {
+                  const isSelected = variant.id === product.id;
+                  return (
+                    <button
+                      key={variant.id}
+                      type="button"
+                      onClick={() => {
+                        if (!isSelected) onSelectProduct(variant);
+                      }}
+                      aria-label={variant.colorName || 'Select colour'}
+                      aria-pressed={isSelected}
+                      className="flex flex-col items-center border-0 rounded-none bg-transparent p-0 cursor-pointer"
+                    >
+                      <span
+                        className="block w-7 h-7 border-0 rounded-none"
+                        style={{ backgroundColor: variant.colorHex || '#B8B5AD' }}
+                      />
+                      <span
+                        aria-hidden="true"
+                        className={`mt-1.5 block w-1 h-1 border-0 rounded-none ${
+                          isSelected ? 'bg-black' : 'bg-transparent'
                         }`}
-                      >
-                        <span
-                          className={`w-3.5 h-3.5 border inline-block shrink-0 ${
-                            isSelected ? 'border-white' : 'border-black'
-                          }`}
-                          style={{ backgroundColor: variant.colorHex }}
-                        />
-                        <span>{variant.colorName}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="inline-flex items-center gap-2.5 border border-black px-3 py-2 bg-[#F4F4F4]">
-                  <span
-                    className="w-4 h-4 border border-black inline-block"
-                    style={{ backgroundColor: product.colorHex }}
-                  />
-                  <span className="font-mono text-xs font-bold uppercase">
-                    {product.colorName}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Size Selector */}
-            <div className="mt-6">
-              <div className="flex items-center justify-between mb-2">
-                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.06em] text-[#555555]">
-                  SELECT SIZE
-                </span>
-                <span className="font-mono text-[10px] uppercase text-[#555555]">
-                  {product.specs.fit}
-                </span>
-              </div>
-              <div className="grid grid-cols-4 border border-black">
-                {product.sizes.map((size, idx) => (
-                  <button
-                    key={size}
-                    type="button"
-                    onClick={() => setSelectedSize(size)}
-                    aria-pressed={selectedSize === size}
-                    className={`py-3 font-mono text-xs font-bold uppercase cursor-pointer transition-colors ${
-                      idx > 0 ? 'border-l border-black' : ''
-                    } ${
-                      selectedSize === size
-                        ? 'bg-black text-white'
-                        : 'bg-white text-black hover:bg-[#F4F4F4]'
-                    }`}
-                  >
-                    {size}
-                  </button>
-                ))}
+                      />
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            {/* Primary CTAs */}
-            <div className="mt-6 space-y-2.5">
+            {/* SIZE Selector — Flat Borderless Squares */}
+            <div className="mt-6 border-0 rounded-none">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#555555] mb-2.5">
+                SIZE
+              </div>
+              <div className="grid grid-cols-4 gap-2 border-0 rounded-none">
+                {product.sizes.map((size) => {
+                  const isSelected = selectedSize === size;
+                  return (
+                    <button
+                      key={size}
+                      type="button"
+                      onClick={() => setSelectedSize(size)}
+                      aria-pressed={isSelected}
+                      className={`py-3 font-mono text-xs font-bold uppercase border-0 rounded-none cursor-pointer transition-colors ${
+                        isSelected
+                          ? 'bg-black text-white'
+                          : 'bg-[#F5F5F5] text-black hover:bg-[#EAE8E1]'
+                      }`}
+                    >
+                      {size}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Primary CTAs — ONLY Elements With Crisp 1px Black Borders */}
+            <div className="mt-7 space-y-2.5">
               <button
                 type="button"
                 data-testid="pdp-add-to-bag"
@@ -209,7 +177,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                 onClick={() => {
                   if (!product.outOfStock) onAddToBag(product, selectedSize);
                 }}
-                className="w-full bg-white text-black border border-black py-3.5 text-xs font-bold uppercase tracking-[0.08em] hover:bg-[#F4F4F4] disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-white transition-colors cursor-pointer"
+                className="w-full bg-black text-white border border-black rounded-none py-4 text-xs font-bold uppercase tracking-[0.08em] hover:bg-[#222222] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 {product.outOfStock
                   ? 'OUT OF STOCK — UNAVAILABLE'
@@ -221,38 +189,38 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                   type="button"
                   data-testid="pdp-buy-now"
                   onClick={() => onBuyNow(product, selectedSize)}
-                  className="w-full bg-black text-white border border-black py-4 text-xs font-bold uppercase tracking-[0.08em] hover:bg-[#9E3E24] hover:border-[#9E3E24] transition-colors cursor-pointer"
+                  className="w-full bg-white text-black border border-black rounded-none py-4 text-xs font-bold uppercase tracking-[0.08em] hover:bg-black hover:text-white transition-colors cursor-pointer"
                 >
                   BUY NOW — GO TO CHECKOUT
                 </button>
               )}
             </div>
 
-            {/* Technical Garment Specification Table */}
-            <div className="mt-8 border border-black">
-              <div className="bg-black text-white px-3.5 py-2 font-mono text-[10px] font-bold uppercase tracking-[0.06em]">
+            {/* Technical Garment Specification Table (Borderless) */}
+            <div className="mt-8 border-0 rounded-none bg-[#EAE8E1]/60">
+              <div className="bg-black text-white px-3.5 py-2 font-mono text-[10px] font-bold uppercase tracking-[0.06em] border-0 rounded-none">
                 GARMENT TECHNICAL MANIFEST
               </div>
-              <dl className="divide-y divide-[#E0E0E0] text-xs font-mono">
-                <div className="grid grid-cols-2 px-3.5 py-2.5">
+              <dl className="text-xs font-mono border-0 rounded-none">
+                <div className="grid grid-cols-2 px-3.5 py-2.5 border-0">
                   <dt className="text-[#555555] uppercase">WEIGHT / SPEC</dt>
                   <dd className="text-right font-bold text-black">
                     {product.specs.gsm}
                   </dd>
                 </div>
-                <div className="grid grid-cols-2 px-3.5 py-2.5">
+                <div className="grid grid-cols-2 px-3.5 py-2.5 border-0 bg-[#F4F3EF]/60">
                   <dt className="text-[#555555] uppercase">COMPOSITION</dt>
                   <dd className="text-right font-bold text-black">
                     {product.specs.fabric}
                   </dd>
                 </div>
-                <div className="grid grid-cols-2 px-3.5 py-2.5">
+                <div className="grid grid-cols-2 px-3.5 py-2.5 border-0">
                   <dt className="text-[#555555] uppercase">ORIGIN</dt>
                   <dd className="text-right font-bold text-black">
                     {product.specs.origin}
                   </dd>
                 </div>
-                <div className="grid grid-cols-2 px-3.5 py-2.5">
+                <div className="grid grid-cols-2 px-3.5 py-2.5 border-0 bg-[#F4F3EF]/60">
                   <dt className="text-[#555555] uppercase">COORDINATES</dt>
                   <dd className="text-right font-bold text-black">
                     {product.specs.coordinates}
@@ -264,29 +232,29 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
         </div>
       </div>
 
-      {/* Related Archive Items */}
+      {/* Related Archive Items (Borderless) */}
       {relatedProducts.length > 0 && (
-        <div className="mt-14">
-          <h2 className="text-lg font-black uppercase tracking-[-0.02em] pb-3 border-b border-black">
+        <div className="w-full px-4 md:px-6 mt-14 border-0 rounded-none">
+          <h2 className="text-lg font-black uppercase tracking-[-0.02em] pb-3 border-0 rounded-none">
             YOU MAY LIKE
           </h2>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-4 border-0 rounded-none">
             {relatedProducts.slice(0, 4).map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => onSelectProduct(item)}
-                className="border border-[#E0E0E0] hover:border-black bg-white text-left cursor-pointer transition-colors"
+                className="border-0 rounded-none bg-transparent text-left cursor-pointer group"
               >
-                <div className="aspect-[3/4] bg-[#F4F4F4] overflow-hidden">
+                <div className="aspect-[3/4] bg-[#EAE8E1] overflow-hidden border-0 rounded-none">
                   <img
                     src={item.image}
                     alt={item.name}
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover border-0 rounded-none transition-transform duration-500 group-hover:scale-[1.03]"
                   />
                 </div>
-                <div className="p-3 border-t border-[#E0E0E0] flex items-center justify-between gap-2">
+                <div className="pt-3 flex items-center justify-between gap-2 border-0 rounded-none">
                   <span className="text-[11px] font-bold uppercase tracking-[-0.02em] truncate">
                     {item.name}
                   </span>
