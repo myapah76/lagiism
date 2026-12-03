@@ -1,4 +1,4 @@
-import { ArrowLeft, LogOut, Package, User as UserIcon } from 'lucide-react';
+import { ArrowLeft, LogOut, Package } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { userService } from '../../../services/user.service';
@@ -145,7 +145,14 @@ export function ProfilePage() {
                 : 'bg-white text-[#111111] hover:bg-[#EAE8E1]'
             }`}
           >
-            <UserIcon size={14} aria-hidden="true" />
+            <img
+              src="/images/lagiism-icon.png"
+              alt=""
+              aria-hidden="true"
+              className={`h-3.5 w-auto object-contain shrink-0 ${
+                activeTab === 'PROFILE' ? '' : 'invert'
+              }`}
+            />
             <span>PROFILE</span>
           </button>
           <button
