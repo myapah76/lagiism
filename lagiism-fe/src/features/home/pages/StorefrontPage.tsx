@@ -33,6 +33,12 @@ import {
   SizeOption,
 } from '../../../types/store';
 import { loadPersistedBag, savePersistedBag } from '../../../utils/bagStorage';
+import {
+  cacheSingleProduct,
+  getCachedProduct,
+  refreshProductInBackground,
+  seedProductCache,
+} from '../../../utils/productCache';
 import { readInitialStorefrontData } from '../../../utils/initialData';
 import {
   addItemToBag,
@@ -160,6 +166,10 @@ export function StorefrontApp() {
   const { isBagOpen, setBagOpen } = useUiStore();
 
   useEffect(() => {
+    seedProductCache(products);
+  }, [products]);
+
+  useEffect(() => {
     savePersistedBag(bag);
   }, [bag]);
   const { initialized: authInitialized, checkSession } = useAuthStore();
@@ -255,12 +265,34 @@ export function StorefrontApp() {
   const selectedProduct = useMemo(() => {
     if (productSlug) {
       return (
+        getCachedProduct(productSlug) ||
         products.find((p) => p.id.toLowerCase() === productSlug.toLowerCase()) ||
         products[0]
       );
     }
     return products[0];
   }, [productSlug, products]);
+
+  // Silently refresh live inventory for the viewed product in the background (60s stale-while-revalidate)
+  useEffect(() => {
+    if (activeView !== 'PRODUCT_DETAIL' || !productSlug) return;
+    let active = true;
+    refreshProductInBackground(productSlug).then((freshDto) => {
+      if (!active || !freshDto) return;
+      const mapped = mapProductDto(freshDto);
+      cacheSingleProduct(mapped);
+      setProducts((prev) => {
+        const idx = prev.findIndex((p) => p.id.toLowerCase() === mapped.id.toLowerCase());
+        if (idx === -1) return [...prev, mapped];
+        const next = [...prev];
+        next[idx] = mapped;
+        return next;
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeView, productSlug]);
 
   const bagCount = calculateBagCount(bag);
   const primaryNewArrival = newArrivalDrops[0] || null;
@@ -405,8 +437,9 @@ export function StorefrontApp() {
   };
 
   const handleSelectProduct = (product: Product) => {
-    navigate(`/product/${product.id}`);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    cacheSingleProduct(product);
+    navigate(`/product/${encodeURIComponent(product.id)}`);
+    window.scrollTo({ top: 0 });
   };
 
   const handleQuickAdd = (product: Product, size: SizeOption) => {

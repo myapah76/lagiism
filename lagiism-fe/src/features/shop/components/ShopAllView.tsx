@@ -208,7 +208,7 @@ export const ShopAllView: React.FC<ShopAllViewProps> = ({
       {/* Full-Bleed Page Title */}
       <div className="w-full px-4 py-5 border-b border-[#D4D2CA] flex flex-wrap items-center justify-between gap-3">
         <h1 data-shop-header className="text-3xl md:text-5xl font-black uppercase tracking-[-0.03em] text-black leading-none">
-          {activeCollectionLabel ? activeCollectionLabel : 'SHOP ALL — DROP 01'}
+          {activeCollectionLabel ? activeCollectionLabel : 'SHOP ALL'}
         </h1>
         {activeCollectionLabel && onClearCollection && (
           <button
@@ -223,14 +223,14 @@ export const ShopAllView: React.FC<ShopAllViewProps> = ({
 
       {/* Sticky Filter Bar — hides while scrolling down, reveals when scrolling up */}
       <div
-        className={`sticky top-14 z-30 w-full bg-[#F4F3EF]/95 backdrop-blur-sm border-b border-[#D4D2CA] transition-[transform,opacity] duration-200 ease-out ${
+        className={`sticky top-14 z-30 w-full bg-[#F4F3EF]/95 backdrop-blur-sm border-0 rounded-none transition-[transform,opacity] duration-200 ease-out ${
           showFilterBar
             ? 'translate-y-0 opacity-100 pointer-events-auto'
             : '-translate-y-full opacity-0 pointer-events-none'
         }`}
       >
         <div className="w-full px-4 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          {/* Category Filter Tabs */}
+          {/* Category Filter Tabs (borderless, hover preserved) */}
           <div className="flex flex-wrap items-center gap-1.5">
             {CATEGORIES.map((cat) => (
               <button
@@ -238,7 +238,7 @@ export const ShopAllView: React.FC<ShopAllViewProps> = ({
                 type="button"
                 onClick={() => onCategoryChange(cat.id)}
                 aria-pressed={selectedCategory === cat.id}
-                className={`min-h-[40px] font-mono text-[11px] font-bold uppercase px-3.5 py-2 border border-[#111111] cursor-pointer transition-colors whitespace-nowrap ${
+                className={`min-h-[40px] font-mono text-[11px] font-bold uppercase px-3.5 py-2 border-0 rounded-none cursor-pointer transition-colors whitespace-nowrap ${
                   selectedCategory === cat.id
                     ? 'bg-[#0E0E0E] text-[#F4F3EF]'
                     : 'bg-[#F4F3EF] text-[#111111] hover:bg-[#EAE8E1]'
@@ -249,7 +249,7 @@ export const ShopAllView: React.FC<ShopAllViewProps> = ({
             ))}
           </div>
 
-          {/* Sort, Inline Search & Clear */}
+          {/* Sort, Inline Search & Clear (borderless, hover preserved) */}
           <div className="flex flex-wrap items-center gap-2.5">
             <input
               type="text"
@@ -257,7 +257,7 @@ export const ShopAllView: React.FC<ShopAllViewProps> = ({
               onChange={(e) => onSearchChange(e.target.value)}
               aria-label="Filter archive by keyword"
               placeholder="FILTER ARCHIVE..."
-              className="min-h-[40px] border border-[#111111] bg-[#EAE8E1] px-3 py-2 font-mono text-xs uppercase text-[#111111] placeholder:text-[#6E6D68] w-44 sm:w-52"
+              className="min-h-[40px] border-0 rounded-none bg-[#EAE8E1] hover:bg-[#E2E0D8] focus:bg-[#E2E0D8] focus:outline-none px-3 py-2 font-mono text-xs uppercase text-[#111111] placeholder:text-[#6E6D68] w-44 sm:w-52 transition-colors"
             />
             <label htmlFor="archive-sort" className="sr-only">
               Sort products
@@ -270,7 +270,7 @@ export const ShopAllView: React.FC<ShopAllViewProps> = ({
                   e.target.value as 'FEATURED' | 'PRICE_ASC' | 'PRICE_DESC'
                 )
               }
-              className="min-h-[40px] border border-[#111111] bg-[#F4F3EF] px-3 py-2 font-mono text-xs font-bold uppercase text-[#111111] cursor-pointer"
+              className="min-h-[40px] border-0 rounded-none bg-[#F4F3EF] hover:bg-[#EAE8E1] focus:outline-none px-3 py-2 font-mono text-xs font-bold uppercase text-[#111111] cursor-pointer transition-colors"
             >
               <option value="FEATURED">SORT: FEATURED</option>
               <option value="PRICE_ASC">PRICE: LOW → HIGH</option>
@@ -283,7 +283,7 @@ export const ShopAllView: React.FC<ShopAllViewProps> = ({
                   onCategoryChange('ALL');
                   onSearchChange('');
                 }}
-                className="min-h-[40px] font-mono text-[11px] uppercase px-3 py-2 border border-[#D4D2CA] text-[#6E6D68] hover:border-[#111111] hover:text-[#111111] cursor-pointer"
+                className="min-h-[40px] font-mono text-[11px] uppercase px-3 py-2 border-0 rounded-none text-[#6E6D68] hover:bg-[#EAE8E1] hover:text-[#111111] cursor-pointer transition-colors"
               >
                 RESET ×
               </button>
@@ -312,7 +312,7 @@ export const ShopAllView: React.FC<ShopAllViewProps> = ({
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-0 border-l border-[#D4D2CA]">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-0 border-0 rounded-none">
               {visibleProducts.map((product) => (
                 <div key={product.id} data-reveal-card className="min-w-0">
                   <ProductCard

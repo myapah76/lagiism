@@ -12,6 +12,12 @@ export const catalogService = {
     });
   },
 
+  getPublicProductBySlug(slug: string): Promise<ProductDto> {
+    return apiGet<ProductDto>(
+      `${API_ENDPOINTS.PUBLIC.PRODUCTS}/${encodeURIComponent(slug)}`
+    );
+  },
+
   listPublicCategories(): Promise<CategoryDto[]> {
     return apiGet<CategoryDto[]>(API_ENDPOINTS.PUBLIC.CATEGORIES);
   },

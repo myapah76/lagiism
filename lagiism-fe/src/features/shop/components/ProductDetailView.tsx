@@ -1,6 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Product, SizeOption } from '../../../types/store';
+import {
+  cacheSingleProduct,
+  prefetchProductForNavigation,
+  seedProductCache,
+} from '../../../utils/productCache';
 import { formatVND } from '../../../utils/storeLogic';
 
 interface ProductDetailViewProps {
@@ -47,6 +53,13 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
     window.scrollTo({ top: 0 });
   }, [product.id]);
 
+  // Seed related products into client cache & preload their view 1 hero images
+  useEffect(() => {
+    if (relatedProducts.length > 0) {
+      seedProductCache(relatedProducts);
+    }
+  }, [relatedProducts]);
+
   return (
     <section className="w-full pt-14 pb-16 bg-[#F4F3EF] border-0 rounded-none">
       {/* Top Breadcrumb / Back Action */}
@@ -73,6 +86,9 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
               key={`${src}-slide-${idx}`}
               src={src}
               alt={`${product.name} view ${idx + 1}`}
+              loading={idx === 0 ? 'eager' : 'lazy'}
+              decoding={idx === 0 ? 'sync' : 'async'}
+              fetchPriority={idx === 0 ? 'high' : 'auto'}
               referrerPolicy="no-referrer"
               className="w-full h-auto block object-cover border-0 rounded-none"
             />
@@ -80,7 +96,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
         </div>
 
         {/* Right: Sticky Product Panel */}
-        <div className="w-full lg:sticky lg:top-16 lg:self-start bg-[#F4F3EF] p-6 md:p-10 border-0 rounded-none">
+        <div className="w-full lg:sticky lg:top-14 lg:self-start bg-[#F4F3EF] p-6 md:p-10 border-0 rounded-none">
           <div>
             <h1 className="text-2xl md:text-3xl font-black uppercase tracking-[-0.03em] text-black">
               {product.name}
@@ -240,29 +256,40 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
           </h2>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-4 border-0 rounded-none">
             {relatedProducts.slice(0, 4).map((item) => (
-              <button
+              <Link
                 key={item.id}
-                type="button"
-                onClick={() => onSelectProduct(item)}
-                className="border-0 rounded-none bg-transparent text-left cursor-pointer group"
+                to={`/product/${encodeURIComponent(item.id)}`}
+                onMouseEnter={() => prefetchProductForNavigation(item)}
+                onTouchStart={() => prefetchProductForNavigation(item)}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                    return;
+                  }
+                  e.preventDefault();
+                  cacheSingleProduct(item);
+                  onSelectProduct(item);
+                }}
+                className="border-0 rounded-none bg-transparent text-left cursor-pointer group block"
               >
                 <div className="aspect-[3/4] bg-[#EAE8E1] overflow-hidden border-0 rounded-none">
                   <img
                     src={item.image}
                     alt={item.name}
+                    loading="lazy"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover border-0 rounded-none transition-transform duration-500 group-hover:scale-[1.03]"
                   />
                 </div>
                 <div className="pt-3 flex items-center justify-between gap-2 border-0 rounded-none">
-                  <span className="text-[11px] font-bold uppercase tracking-[-0.02em] truncate">
+                  <span className="text-[11px] font-bold uppercase tracking-[-0.02em] truncate text-black">
                     {item.name}
                   </span>
-                  <span className="font-mono-tabular text-[11px] font-bold shrink-0">
+                  <span className="font-mono-tabular text-[11px] font-bold shrink-0 text-black">
                     {formatVND(item.priceVnd)}
                   </span>
                 </div>
-              </button>
+              </Link>
             ))}
           </div>
         </div>

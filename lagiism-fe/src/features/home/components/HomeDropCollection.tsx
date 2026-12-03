@@ -78,7 +78,7 @@ export const HomeDropCollection: React.FC<HomeDropCollectionProps> = ({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-0 border-l border-[#D4D2CA]">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-0 border-0 rounded-none">
             {visibleProducts.map((product) => (
               <div key={product.id} data-reveal-card className="min-w-0">
                 <ProductCard
