@@ -144,6 +144,9 @@ lagiism/
   - Every schema or seed change MUST be authored as a versioned SQL file in `lagiism-be/src/main/resources/db/migration/` named `V<version>__<snake_case_description>.sql`.
   - **NEVER modify an already-applied migration file.** Always create a new `V<next>__...sql` migration.
   - Production JPA `ddl-auto` MUST be `validate` (never `update` or `create-drop`).
+- **Vendor-Specific Migrations (PostgreSQL vs. H2):**
+  - Never place PostgreSQL-only SQL (e.g., `CREATE EXTENSION pg_trgm`, GIN trigram indexes) inside a subdirectory of `db/migration/` because Flyway scans `classpath:db/migration` recursively and H2 test runs will fail.
+  - Always place PostgreSQL-only migrations in the sibling directory `lagiism-be/src/main/resources/db/vendor/postgresql/` (loaded via `locations: classpath:db/migration,classpath:db/vendor/{vendor}` in `application.yml`, while `application-test.yml` scans only `classpath:db/migration`).
 - **Network Isolation:**
   - In `docker-compose.prod.yml`, PostgreSQL `:5432` MUST be bound only to the internal Docker network and NEVER exposed to the public internet.
 - **Admin Database Operations:**
@@ -220,9 +223,15 @@ lagiism/
 - Audit `README.md` against the actual `git status` / `git diff`, update it only where needed without inventing undocumented features, and include it in the commit when modified.
 - Never `push`, `amend`, `squash`, or `force-push` without explicit user permission.
 
-### Verification Checklist
-Before finishing any change:
-1. **Secrets Hygiene:** Verify no `.env`, API keys, SMTP secrets, or passwords are committed.
-2. **Backend Changes:** Run the test suite (`lagiism-be`) and verify Flyway migrations apply cleanly on a fresh database.
-3. **Frontend Changes:** Run TypeScript check (`tsc --noEmit`) and production build (`vite build`) in `lagiism-fe/`.
-4. **Cross-Layer Contract:** Verify DTO field names, `ApiResponse<T>` envelope, CSRF header handling, and upload timeouts stay aligned between `lagiism-be/` and `lagiism-fe/`.
+### Mandatory Local CI Gate (Test → Fix → Retry Loop)
+Before **any** `git commit` or `git push` (when explicitly approved by the user):
+1. **Run Full Local CI Matching `.github/workflows/ci.yml`:**
+   - **Backend (`lagiism-be/`):** Run `mvn -B clean test` (if `mvn` is not installed on the host PATH, run inside Docker: `docker run --rm -v "D:/lagiism/lagiism-be:/app" -v "lagiism-m2-cache:/root/.m2" -w /app maven:3.9.9-eclipse-temurin-21-alpine mvn -B clean test`). Never treat `mvn package -DskipTests` as passing CI.
+   - **Frontend (`lagiism-fe/`):** Run `npm run lint` (`tsc --noEmit`) and `npm run build` (`vite build`).
+2. **Fix-and-Retry Loop (MANDATORY):**
+   - If **any** local CI check fails, **DO NOT commit or push**.
+   - Diagnose the root cause, apply the fix, and re-run the failing local CI suite in a loop until **all** backend tests and frontend checks exit with code `0`.
+   - Only after local CI is 100% green may you create commits or push (with user permission).
+3. **Secrets & Contract Hygiene:**
+   - Verify no `.env`, API keys, SMTP secrets, or passwords are staged.
+   - Verify DTO field names, `ApiResponse<T>` envelope, CSRF header handling, and upload timeouts stay aligned between `lagiism-be/` and `lagiism-fe/`.

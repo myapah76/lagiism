@@ -13,6 +13,12 @@ Whenever the user says **"commit"** or asks to create a Git commit, execute this
 
 ## Mandatory Workflow
 
+0. **Run Local CI Gate (Test → Fix → Retry Loop)**
+   - Before committing, run local CI checks for every modified stack matching `.github/workflows/ci.yml`:
+     - Backend changes (`lagiism-be/`): `mvn -B clean test` (via Docker `maven:3.9.9-eclipse-temurin-21-alpine` with `lagiism-m2-cache` volume if `mvn` is not on host PATH).
+     - Frontend changes (`lagiism-fe/`): `npm run lint` (`tsc --noEmit`) and `npm run build`.
+   - If any check fails, stop the commit, fix the failure, and re-run local CI in a loop until all checks pass (`exit code 0`).
+
 1. **Inspect Git Changes**
    - Run `git status` and inspect all staged and unstaged changes (`git diff`).
    - Identify new or modified features, modules, APIs, configurations, dependencies, commands, and architectural changes.
