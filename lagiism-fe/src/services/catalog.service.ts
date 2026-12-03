@@ -1,16 +1,27 @@
 import { API_ENDPOINTS } from '../constants/api';
-import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api-client';
-import { CategoryDto, ProductDto } from '../types/api';
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from '../lib/api-client';
+import { CategoryDto, DropCollectionDto, ProductDto } from '../types/api';
 
 export const catalogService = {
-  listPublicProducts(category?: string): Promise<ProductDto[]> {
+  listPublicProducts(category?: string, drop?: string): Promise<ProductDto[]> {
+    const params: Record<string, string> = {};
+    if (category && category !== 'ALL') params.category = category;
+    if (drop && drop !== 'ALL') params.drop = drop;
     return apiGet<ProductDto[]>(API_ENDPOINTS.PUBLIC.PRODUCTS, {
-      params: category && category !== 'ALL' ? { category } : undefined,
+      params: Object.keys(params).length > 0 ? params : undefined,
     });
   },
 
   listPublicCategories(): Promise<CategoryDto[]> {
     return apiGet<CategoryDto[]>(API_ENDPOINTS.PUBLIC.CATEGORIES);
+  },
+
+  listPublicDrops(): Promise<DropCollectionDto[]> {
+    return apiGet<DropCollectionDto[]>(API_ENDPOINTS.PUBLIC.DROPS);
+  },
+
+  listPublicNewArrivals(): Promise<DropCollectionDto[]> {
+    return apiGet<DropCollectionDto[]>(API_ENDPOINTS.PUBLIC.NEW_ARRIVALS);
   },
 
   listAdminProducts(): Promise<ProductDto[]> {
@@ -43,5 +54,27 @@ export const catalogService = {
 
   deleteCategory(id: number): Promise<void> {
     return apiDelete(`${API_ENDPOINTS.ADMIN.CATEGORIES}/${id}`);
+  },
+
+  listAdminDrops(): Promise<DropCollectionDto[]> {
+    return apiGet<DropCollectionDto[]>(API_ENDPOINTS.ADMIN.DROPS);
+  },
+
+  createDrop(payload: Omit<DropCollectionDto, 'id'>): Promise<DropCollectionDto> {
+    return apiPost<DropCollectionDto>(API_ENDPOINTS.ADMIN.DROPS, payload);
+  },
+
+  updateDrop(id: number, payload: Omit<DropCollectionDto, 'id'>): Promise<DropCollectionDto> {
+    return apiPut<DropCollectionDto>(`${API_ENDPOINTS.ADMIN.DROPS}/${id}`, payload);
+  },
+
+  setDropNewArrival(id: number, value: boolean): Promise<DropCollectionDto> {
+    return apiPatch<DropCollectionDto>(`${API_ENDPOINTS.ADMIN.DROPS}/${id}/new-arrival`, null, {
+      params: { value },
+    });
+  },
+
+  deleteDrop(id: number): Promise<void> {
+    return apiDelete(`${API_ENDPOINTS.ADMIN.DROPS}/${id}`);
   },
 };

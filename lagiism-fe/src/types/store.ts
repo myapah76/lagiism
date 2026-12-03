@@ -37,6 +37,7 @@ export interface Product {
   glbModelSlot: string;
   description: string;
   outOfStock?: boolean;
+  dropCode?: string | null;
   specs: ProductSpec;
 }
 

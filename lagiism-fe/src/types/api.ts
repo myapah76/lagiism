@@ -69,6 +69,12 @@ export interface CreateOrderRequest {
   recipientEmail?: string;
   shippingAddress: string;
   shippingCity?: string;
+  countryId?: string;
+  provinceCode?: string;
+  districtCode?: string;
+  wardCode?: string;
+  shippingMethod?: string;
+  shippingFeeVnd?: number;
   paymentMethod?: string;
   note?: string;
   items: {
@@ -151,6 +157,17 @@ export interface CategoryDto {
   active: boolean;
 }
 
+export interface DropCollectionDto {
+  id: number;
+  code: string;
+  name: string;
+  subtitle?: string | null;
+  description?: string | null;
+  newArrival: boolean;
+  active: boolean;
+  sortOrder: number;
+}
+
 export interface ProductDto {
   id: number;
   slug: string;
@@ -179,6 +196,7 @@ export interface ProductDto {
   active: boolean;
   outOfStock?: boolean;
   sortOrder: number;
+  dropCode?: string | null;
 }
 
 export interface AccountDto {
@@ -260,4 +278,14 @@ export interface SqlPreviewDto {
   statementCount: number;
   containsDropOrTruncate: boolean;
   sampleLines: string[];
+}
+
+export interface LocationSuggestionDto {
+  address: string;
+  streetLine: string;
+  adminLabel: string;
+  countryId: string;
+  provinceId: string | null;
+  districtId: string | null;
+  wardId: string | null;
 }

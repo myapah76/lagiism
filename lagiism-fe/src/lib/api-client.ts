@@ -25,6 +25,15 @@ export async function apiPut<T>(
   return res.data.data;
 }
 
+export async function apiPatch<T>(
+  url: string,
+  body?: unknown,
+  config?: AxiosRequestConfig
+): Promise<T> {
+  const res = await axiosInstance.patch<ApiResponse<T>>(url, body, config);
+  return res.data.data;
+}
+
 export async function apiDelete<T = void>(
   url: string,
   config?: AxiosRequestConfig
