@@ -36,6 +36,9 @@ public class Product {
     @Column(name = "category_code", nullable = false, length = 40)
     private String categoryCode;
 
+    @Column(name = "drop_code", length = 60)
+    private String dropCode;
+
     @Column(name = "set_slot", nullable = false, length = 20)
     @Builder.Default
     private String setSlot = "NONE";

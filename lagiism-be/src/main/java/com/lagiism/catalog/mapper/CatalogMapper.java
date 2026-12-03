@@ -1,10 +1,13 @@
 package com.lagiism.catalog.mapper;
 
 import com.lagiism.catalog.dto.CategoryDto;
+import com.lagiism.catalog.dto.DropCollectionDto;
 import com.lagiism.catalog.dto.ProductDto;
 import com.lagiism.catalog.dto.SaveCategoryRequest;
+import com.lagiism.catalog.dto.SaveDropCollectionRequest;
 import com.lagiism.catalog.dto.SaveProductRequest;
 import com.lagiism.catalog.entity.Category;
+import com.lagiism.catalog.entity.DropCollection;
 import com.lagiism.catalog.entity.Product;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -53,7 +56,8 @@ public class CatalogMapper {
                 p.getBadgeText(),
                 p.isActive(),
                 p.isOutOfStock(),
-                p.getSortOrder()
+                p.getSortOrder(),
+                p.getDropCode()
         );
     }
 
@@ -86,6 +90,9 @@ public class CatalogMapper {
         product.setActive(req.active());
         product.setOutOfStock(req.outOfStock());
         product.setSortOrder(req.sortOrder());
+        product.setDropCode(req.dropCode() != null && !req.dropCode().isBlank()
+                ? req.dropCode().trim().toLowerCase()
+                : null);
     }
 
     private List<String> parseGalleryImages(String json) {
@@ -147,5 +154,28 @@ public class CatalogMapper {
         category.setImagePublicId(req.imagePublicId());
         category.setSortOrder(req.sortOrder());
         category.setActive(req.active());
+    }
+
+    public DropCollectionDto toDropDto(DropCollection drop) {
+        return new DropCollectionDto(
+                drop.getId(),
+                drop.getCode(),
+                drop.getName(),
+                drop.getSubtitle(),
+                drop.getDescription(),
+                drop.isNewArrival(),
+                drop.isActive(),
+                drop.getSortOrder()
+        );
+    }
+
+    public void applyDropRequest(DropCollection drop, SaveDropCollectionRequest req) {
+        drop.setCode(req.code().trim().toLowerCase());
+        drop.setName(req.name().trim());
+        drop.setSubtitle(req.subtitle() != null && !req.subtitle().isBlank() ? req.subtitle().trim() : null);
+        drop.setDescription(req.description() != null && !req.description().isBlank() ? req.description().trim() : null);
+        drop.setNewArrival(req.newArrival());
+        drop.setActive(req.active());
+        drop.setSortOrder(req.sortOrder());
     }
 }

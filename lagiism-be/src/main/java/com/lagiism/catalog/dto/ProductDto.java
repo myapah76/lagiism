@@ -29,5 +29,6 @@ public record ProductDto(
         String badgeText,
         boolean active,
         boolean outOfStock,
-        int sortOrder
+        int sortOrder,
+        String dropCode
 ) {}

@@ -64,4 +64,36 @@ public class AdminCatalogController {
         catalogService.deleteCategory(id, authentication.getName());
         return ApiResponse.ok("Category deleted", null);
     }
+
+    @GetMapping("/drops")
+    public ApiResponse<List<DropCollectionDto>> listDrops() {
+        return ApiResponse.ok(catalogService.listAllDropsAdmin());
+    }
+
+    @PostMapping("/drops")
+    public ApiResponse<DropCollectionDto> createDrop(@Valid @RequestBody SaveDropCollectionRequest request,
+                                                     Authentication authentication) {
+        return ApiResponse.ok("Drop created", catalogService.saveDrop(null, request, authentication.getName()));
+    }
+
+    @PutMapping("/drops/{id}")
+    public ApiResponse<DropCollectionDto> updateDrop(@PathVariable Long id,
+                                                     @Valid @RequestBody SaveDropCollectionRequest request,
+                                                     Authentication authentication) {
+        return ApiResponse.ok("Drop updated", catalogService.saveDrop(id, request, authentication.getName()));
+    }
+
+    @PatchMapping("/drops/{id}/new-arrival")
+    public ApiResponse<DropCollectionDto> setDropNewArrival(@PathVariable Long id,
+                                                            @RequestParam boolean value,
+                                                            Authentication authentication) {
+        return ApiResponse.ok("Drop new-arrival status updated",
+                catalogService.setDropNewArrival(id, value, authentication.getName()));
+    }
+
+    @DeleteMapping("/drops/{id}")
+    public ApiResponse<Void> deleteDrop(@PathVariable Long id, Authentication authentication) {
+        catalogService.deleteDrop(id, authentication.getName());
+        return ApiResponse.ok("Drop deleted", null);
+    }
 }

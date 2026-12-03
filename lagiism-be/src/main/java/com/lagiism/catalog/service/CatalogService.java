@@ -3,11 +3,14 @@ package com.lagiism.catalog.service;
 import com.lagiism.account.service.AuditLogService;
 import com.lagiism.catalog.dto.*;
 import com.lagiism.catalog.entity.Category;
+import com.lagiism.catalog.entity.DropCollection;
 import com.lagiism.catalog.entity.Product;
 import com.lagiism.catalog.mapper.CatalogMapper;
 import com.lagiism.catalog.repository.CategoryRepository;
+import com.lagiism.catalog.repository.DropCollectionRepository;
 import com.lagiism.catalog.repository.ProductRepository;
 import com.lagiism.cloudinary.CloudinaryService;
+import com.lagiism.shared.BadRequestException;
 import com.lagiism.shared.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -21,15 +24,26 @@ public class CatalogService {
 
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
+    private final DropCollectionRepository dropCollectionRepository;
     private final CloudinaryService cloudinaryService;
     private final AuditLogService auditLogService;
     private final CatalogMapper catalogMapper;
 
     @Transactional(readOnly = true)
-    public List<ProductDto> listPublicProducts(String categoryCode) {
-        List<Product> products = (categoryCode != null && !categoryCode.isBlank() && !categoryCode.equalsIgnoreCase("ALL"))
-                ? productRepository.findAllByActiveTrueAndCategoryCodeIgnoreCaseOrderBySortOrderAsc(categoryCode.trim())
-                : productRepository.findAllByActiveTrueOrderBySortOrderAsc();
+    public List<ProductDto> listPublicProducts(String categoryCode, String dropCode) {
+        boolean hasCategory = categoryCode != null && !categoryCode.isBlank() && !categoryCode.equalsIgnoreCase("ALL");
+        boolean hasDrop = dropCode != null && !dropCode.isBlank() && !dropCode.equalsIgnoreCase("ALL");
+        List<Product> products;
+        if (hasCategory && hasDrop) {
+            products = productRepository.findAllByActiveTrueAndCategoryCodeIgnoreCaseAndDropCodeIgnoreCaseOrderBySortOrderAsc(
+                    categoryCode.trim(), dropCode.trim());
+        } else if (hasCategory) {
+            products = productRepository.findAllByActiveTrueAndCategoryCodeIgnoreCaseOrderBySortOrderAsc(categoryCode.trim());
+        } else if (hasDrop) {
+            products = productRepository.findAllByActiveTrueAndDropCodeIgnoreCaseOrderBySortOrderAsc(dropCode.trim());
+        } else {
+            products = productRepository.findAllByActiveTrueOrderBySortOrderAsc();
+        }
         return products.stream().map(catalogMapper::toProductDto).toList();
     }
 
@@ -114,5 +128,72 @@ public class CatalogService {
         cloudinaryService.deleteQuietly(pubId);
         auditLogService.record(actorEmail, "CATEGORY_DELETED", "CATEGORY", String.valueOf(id),
                 "Deleted category " + category.getCode());
+    }
+
+    // ── Drops / Collections & New Arrivals ──────────────────────────────────
+
+    @Transactional(readOnly = true)
+    public List<DropCollectionDto> listPublicDrops() {
+        return dropCollectionRepository.findAllByActiveTrueOrderBySortOrderAscIdAsc().stream()
+                .map(catalogMapper::toDropDto)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<DropCollectionDto> listPublicNewArrivalDrops() {
+        return dropCollectionRepository.findAllByActiveTrueAndNewArrivalTrueOrderBySortOrderAscIdAsc().stream()
+                .map(catalogMapper::toDropDto)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<DropCollectionDto> listAllDropsAdmin() {
+        return dropCollectionRepository.findAllByOrderBySortOrderAscIdAsc().stream()
+                .map(catalogMapper::toDropDto)
+                .toList();
+    }
+
+    @Transactional
+    public DropCollectionDto saveDrop(Long id, SaveDropCollectionRequest req, String actorEmail) {
+        String normalizedCode = req.code().trim().toLowerCase();
+        dropCollectionRepository.findByCodeIgnoreCase(normalizedCode)
+                .ifPresent(existing -> {
+                    if (id == null || !existing.getId().equals(id)) {
+                        throw new BadRequestException("Drop code already exists: " + normalizedCode);
+                    }
+                });
+
+        DropCollection drop = (id != null)
+                ? dropCollectionRepository.findById(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Drop not found: " + id))
+                : new DropCollection();
+
+        catalogMapper.applyDropRequest(drop, req);
+        DropCollection saved = dropCollectionRepository.save(drop);
+        auditLogService.record(actorEmail, id == null ? "DROP_CREATED" : "DROP_UPDATED",
+                "DROP", String.valueOf(saved.getId()),
+                "Saved drop " + saved.getCode() + " (newArrival=" + saved.isNewArrival() + ")");
+        return catalogMapper.toDropDto(saved);
+    }
+
+    @Transactional
+    public DropCollectionDto setDropNewArrival(Long id, boolean newArrival, String actorEmail) {
+        DropCollection drop = dropCollectionRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Drop not found: " + id));
+        drop.setNewArrival(newArrival);
+        DropCollection saved = dropCollectionRepository.save(drop);
+        auditLogService.record(actorEmail, "DROP_NEW_ARRIVAL_UPDATED",
+                "DROP", String.valueOf(saved.getId()),
+                "Set drop " + saved.getCode() + " newArrival=" + newArrival);
+        return catalogMapper.toDropDto(saved);
+    }
+
+    @Transactional
+    public void deleteDrop(Long id, String actorEmail) {
+        DropCollection drop = dropCollectionRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Drop not found: " + id));
+        dropCollectionRepository.delete(drop);
+        auditLogService.record(actorEmail, "DROP_DELETED", "DROP", String.valueOf(id),
+                "Deleted drop " + drop.getCode());
     }
 }
