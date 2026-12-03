@@ -6,6 +6,7 @@ import com.lagiism.account.service.AuditLogService;
 import com.lagiism.catalog.entity.Product;
 import com.lagiism.catalog.repository.ProductRepository;
 import com.lagiism.email.service.EmailService;
+import com.lagiism.location.service.AddressAutocompleteService;
 import com.lagiism.payment.service.PayOsService;
 import com.lagiism.shared.BadRequestException;
 import com.lagiism.shared.ResourceNotFoundException;
@@ -44,6 +45,7 @@ public class UserProfileService {
     private final AuditLogService auditLogService;
     private final PayOsService payOsService;
     private final EmailService emailService;
+    private final AddressAutocompleteService addressAutocompleteService;
 
     @Value("${app.frontend-url:http://localhost:5173}")
     private String frontendUrl;
@@ -76,6 +78,9 @@ public class UserProfileService {
         User user = getUserByEmail(email);
         validateStorefrontItemsAvailable(request.items());
         String paymentMethod = "BANK";
+        long shippingFeeVnd = resolveShippingFeeVnd(
+                request.countryId(), request.provinceCode(), request.shippingMethod(), request.shippingFeeVnd()
+        );
         Order saved = createOrderInternal(
                 user,
                 "WEBSITE",
@@ -89,9 +94,18 @@ public class UserProfileService {
                 request.shippingAddress(),
                 request.shippingCity(),
                 request.note(),
+                shippingFeeVnd,
                 request.items()
         );
         syncUserDefaultsIfEmpty(user, saved);
+        addressAutocompleteService.recordOrderAddress(
+                request.countryId(),
+                request.shippingAddress(),
+                request.shippingCity(),
+                request.provinceCode(),
+                request.districtCode(),
+                request.wardCode()
+        );
         return mapper.toOrderDto(saved);
     }
 
@@ -99,6 +113,9 @@ public class UserProfileService {
     public OrderDto placeGuestOrder(CreateOrderRequest request) {
         validateStorefrontItemsAvailable(request.items());
         String paymentMethod = "BANK";
+        long shippingFeeVnd = resolveShippingFeeVnd(
+                request.countryId(), request.provinceCode(), request.shippingMethod(), request.shippingFeeVnd()
+        );
         Order saved = createOrderInternal(
                 null,
                 "WEBSITE",
@@ -110,9 +127,33 @@ public class UserProfileService {
                 request.shippingAddress(),
                 request.shippingCity(),
                 request.note(),
+                shippingFeeVnd,
                 request.items()
         );
+        addressAutocompleteService.recordOrderAddress(
+                request.countryId(),
+                request.shippingAddress(),
+                request.shippingCity(),
+                request.provinceCode(),
+                request.districtCode(),
+                request.wardCode()
+        );
         return mapper.toOrderDto(saved);
+    }
+
+    private long resolveShippingFeeVnd(String countryId, String provinceCode, String shippingMethod, Long requestedFee) {
+        String country = (countryId == null || countryId.isBlank()) ? "VN" : countryId.trim().toUpperCase();
+        if (!"VN".equals(country)) {
+            return 250_000L;
+        }
+        if (provinceCode != null && !provinceCode.isBlank()) {
+            String pCode = provinceCode.trim();
+            if ("79".equals(pCode)) {
+                return "HCM_EXPRESS".equalsIgnoreCase(shippingMethod) ? 40_000L : 25_000L;
+            }
+            return 35_000L;
+        }
+        return (requestedFee != null && requestedFee > 0) ? requestedFee : 0L;
     }
 
     private void validateStorefrontItemsAvailable(List<CreateOrderItemRequest> items) {
@@ -196,6 +237,7 @@ public class UserProfileService {
                 request.shippingAddress(),
                 request.shippingCity(),
                 request.note(),
+                0L,
                 request.items()
         );
 
@@ -389,10 +431,12 @@ public class UserProfileService {
                                       String shippingAddress,
                                       String shippingCity,
                                       String note,
+                                      long shippingFeeVnd,
                                       List<CreateOrderItemRequest> reqItems) {
-        long totalVnd = reqItems.stream()
+        long itemsSubtotalVnd = reqItems.stream()
                 .mapToLong(item -> item.unitPriceVnd() * item.quantity())
                 .sum();
+        long totalVnd = itemsSubtotalVnd + Math.max(0L, shippingFeeVnd);
 
         String orderCode = "LG-" + LocalDate.now().format(ORDER_DATE_FMT) + "-"
                 + UUID.randomUUID().toString().substring(0, 6).toUpperCase();

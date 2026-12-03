@@ -110,6 +110,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(
                                 "/api/public/**",
+                                "/api/v1/locations/**",
                                 "/api/auth/csrf",
                                 "/api/auth/register",
                                 "/api/auth/login",

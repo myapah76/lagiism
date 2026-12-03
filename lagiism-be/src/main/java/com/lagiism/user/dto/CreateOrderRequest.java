@@ -16,6 +16,12 @@ public record CreateOrderRequest(
         String recipientEmail,
         @NotBlank String shippingAddress,
         String shippingCity,
+        String countryId,
+        String provinceCode,
+        String districtCode,
+        String wardCode,
+        String shippingMethod,
+        Long shippingFeeVnd,
         String paymentMethod,
         String note,
         @NotEmpty List<@Valid CreateOrderItemRequest> items
