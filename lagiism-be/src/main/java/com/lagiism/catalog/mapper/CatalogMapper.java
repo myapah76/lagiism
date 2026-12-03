@@ -113,7 +113,7 @@ public class CatalogMapper {
     }
 
     private List<String> parseSizes(String sizesCsv) {
-        return Arrays.stream((sizesCsv != null ? sizesCsv : "S,M,L,XL").split(","))
+        return Arrays.stream((sizesCsv != null ? sizesCsv : "1,2,3,4").split(","))
                 .map(String::trim)
                 .filter(s -> !s.isBlank())
                 .toList();
@@ -131,7 +131,7 @@ public class CatalogMapper {
         product.setColorHex(req.colorHex().trim());
         product.setSizesCsv((req.sizes() != null && !req.sizes().isEmpty())
                 ? String.join(",", req.sizes())
-                : "S,M,L,XL");
+                : "1,2,3,4");
         product.setImageUrl(req.imageUrl().trim());
         product.setImagePublicId(req.imagePublicId());
         product.setSecondaryImageUrl(req.secondaryImageUrl());
