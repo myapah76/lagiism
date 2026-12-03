@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import worldCountries from 'world-countries';
 import { PaymentQrCard } from '../../payment/components/PaymentQrCard';
+import { cmsService } from '../../../services/cms.service';
 import { userService } from '../../../services/user.service';
 import { useAuthStore } from '../../../stores/auth.store';
 import { LocationSuggestionDto, OrderDto } from '../../../types/api';
@@ -92,6 +93,7 @@ export function CheckoutPage() {
   const [intlRegion, setIntlRegion] = useState('');
 
   const [shippingMethod, setShippingMethod] = useState<ShippingMethodId>('HCM_STANDARD');
+  const [freeShippingEnabled, setFreeShippingEnabled] = useState<boolean>(false);
   const [lockedShippingFee, setLockedShippingFee] = useState<number>(0);
   const [orderNote, setOrderNote] = useState('');
 
@@ -108,6 +110,21 @@ export function CheckoutPage() {
       checkSession();
     }
   }, [initialized, checkSession]);
+
+  useEffect(() => {
+    let active = true;
+    cmsService
+      .getPublicHomepage()
+      .then((hp) => {
+        if (active && hp?.settings) {
+          setFreeShippingEnabled(hp.settings.free_shipping_enabled === 'true');
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (user) {
@@ -191,13 +208,17 @@ export function CheckoutPage() {
     ? Boolean(adminLabelOverride.trim() || selectedLocation)
     : intlRegion.trim().length > 0;
 
-  const shippingOptions: ShippingOption[] = !hasValidRegion
+  const baseShippingOptions: ShippingOption[] = !hasValidRegion
     ? []
     : !isVietnam
       ? INTERNATIONAL_SHIPPING_OPTIONS
       : provinceId === '79'
         ? HCM_SHIPPING_OPTIONS
         : NATIONWIDE_SHIPPING_OPTIONS;
+
+  const shippingOptions: ShippingOption[] = freeShippingEnabled
+    ? baseShippingOptions.map((opt) => ({ ...opt, feeVnd: 0 }))
+    : baseShippingOptions;
 
   const activeShippingOption =
     shippingOptions.find((o) => o.id === shippingMethod) ?? shippingOptions[0] ?? null;
@@ -308,19 +329,19 @@ export function CheckoutPage() {
       }));
 
   return (
-    <div className="min-h-screen bg-[#F4F3EF] text-[#111111]">
+    <div className="font-checkout min-h-screen bg-white text-[#111111] border-0 rounded-none">
       {/* Top Bar */}
-      <header className="border-b border-[#111111] bg-white">
-        <div className="max-w-6xl mx-auto px-4 md:px-8 h-16 flex items-center justify-between">
+      <header className="bg-[#F8F8F8] border-0 rounded-none">
+        <div className="w-full px-4 md:px-8 h-16 flex items-center justify-between">
           <Link
             to="/"
-            className="text-xl font-black uppercase tracking-[-0.04em] text-[#0E0E0E]"
+            className="text-xl font-bold uppercase tracking-[-0.04em] text-[#0E0E0E]"
           >
             LAGIISM
           </Link>
           <Link
             to="/shop"
-            className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#111111] hover:text-[#9E3E24] transition-colors"
+            className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.08em] text-[#111111] hover:text-[#9E3E24] transition-colors"
           >
             <ArrowLeft size={14} aria-hidden="true" />
             <span>QUAY LẠI CỬA HÀNG</span>
@@ -328,11 +349,11 @@ export function CheckoutPage() {
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 md:px-8 py-8 md:py-12">
+      <main className="w-full px-4 md:px-8 py-8 md:py-12">
         {displayItems.length === 0 && !confirmedOrder ? (
-          <div className="border border-[#111111] bg-white p-12 text-center space-y-4 max-w-lg mx-auto">
+          <div className="border-0 rounded-none bg-[#F8F8F8] p-12 text-center space-y-4 max-w-lg mx-auto">
             <ShoppingBag size={28} className="mx-auto text-[#6E6D68]" aria-hidden="true" />
-            <h1 className="text-xl font-black uppercase tracking-[-0.02em]">
+            <h1 className="text-xl font-bold uppercase tracking-[-0.02em]">
               GIỎ HÀNG ĐANG TRỐNG
             </h1>
             <p className="text-xs text-[#6E6D68]">
@@ -340,7 +361,7 @@ export function CheckoutPage() {
             </p>
             <Link
               to="/shop"
-              className="inline-block bg-[#0E0E0E] text-[#F4F3EF] border border-[#111111] px-6 py-3 font-mono text-xs font-bold uppercase tracking-[0.08em] hover:bg-[#9E3E24] hover:border-[#9E3E24] transition-colors"
+              className="inline-block bg-black text-white border border-black rounded-none px-6 py-3 text-xs font-bold uppercase tracking-[0.08em] hover:bg-[#222222] transition-colors"
             >
               KHÁM PHÁ SẢN PHẨM
             </Link>
@@ -348,20 +369,20 @@ export function CheckoutPage() {
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* LEFT COLUMN: Shipping & Payment Form */}
-            <div className="lg:col-span-7 space-y-6">
+            <div className="lg:col-span-7 space-y-8">
               <form
                 id="checkout-form"
                 onSubmit={handleSubmit}
-                className="border border-[#111111] bg-white p-6 md:p-8 space-y-6"
+                className="border-0 rounded-none bg-white space-y-8"
               >
                 {/* Section 1: Thông tin giao hàng */}
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between border-b border-[#111111] pb-2.5">
-                    <h1 className="text-base font-black uppercase tracking-[-0.02em]">
+                  <div className="flex items-center justify-between pb-1">
+                    <h1 className="text-base font-bold uppercase tracking-[0.02em]">
                       Thông tin giao hàng
                     </h1>
                     {confirmedOrder && (
-                      <span className="font-mono text-[10px] font-bold uppercase text-[#555555]">
+                      <span className="text-[11px] font-bold uppercase text-[#555555]">
                         #{confirmedOrder.orderCode}
                       </span>
                     )}
@@ -370,7 +391,7 @@ export function CheckoutPage() {
                   {formError && (
                     <div
                       role="alert"
-                      className="border border-red-700 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800"
+                      className="border-0 rounded-none bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800"
                     >
                       {formError}
                     </div>
@@ -380,7 +401,7 @@ export function CheckoutPage() {
                   <div>
                     <label
                       htmlFor="co-name"
-                      className="block font-mono text-[10px] font-bold uppercase tracking-[0.05em] text-[#333333] mb-1.5"
+                      className="block text-[10px] font-bold uppercase tracking-[0.05em] text-[#333333] mb-1.5"
                     >
                       Họ và tên <span className="text-red-700">*</span>
                     </label>
@@ -395,7 +416,7 @@ export function CheckoutPage() {
                         if (formError) setFormError('');
                       }}
                       placeholder="Nhập họ và tên"
-                      className="w-full rounded-none shadow-none border border-[#D4D2CA] focus:border-[#111111] bg-[#F4F3EF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6E6D68] focus:outline-none disabled:opacity-70 transition-colors"
+                      className="w-full rounded-none shadow-none border-0 bg-[#F5F5F5] focus:bg-[#EFEFEF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6E6D68] focus:outline-none disabled:opacity-70 transition-colors"
                     />
                   </div>
 
@@ -404,12 +425,12 @@ export function CheckoutPage() {
                     <div>
                       <label
                         htmlFor="co-phone"
-                        className="block font-mono text-[10px] font-bold uppercase tracking-[0.05em] text-[#333333] mb-1.5"
+                        className="block text-[10px] font-bold uppercase tracking-[0.05em] text-[#333333] mb-1.5"
                       >
                         Số điện thoại <span className="text-red-700">*</span>
                       </label>
-                      <div className="flex items-stretch border border-[#D4D2CA] focus-within:border-[#111111] bg-[#F4F3EF] transition-colors">
-                        <span className="inline-flex items-center px-3 border-r border-[#D4D2CA] font-mono text-xs font-bold text-[#333333] bg-[#EAE8E1] shrink-0">
+                      <div className="flex items-stretch border-0 rounded-none bg-[#F5F5F5] focus-within:bg-[#EFEFEF] transition-colors">
+                        <span className="inline-flex items-center px-3 text-xs font-bold text-[#333333] bg-[#EAEAEA] shrink-0">
                           {countryId} {activeCountry?.callingCode || ''}
                         </span>
                         <input
@@ -423,7 +444,7 @@ export function CheckoutPage() {
                             if (formError) setFormError('');
                           }}
                           placeholder="Nhập số điện thoại"
-                          className="w-full rounded-none shadow-none px-3 py-2.5 font-mono text-sm text-[#111111] placeholder:text-[#6E6D68] bg-transparent focus:outline-none disabled:opacity-70"
+                          className="w-full rounded-none shadow-none border-0 px-3 py-2.5 text-sm text-[#111111] placeholder:text-[#6E6D68] bg-transparent focus:outline-none disabled:opacity-70"
                         />
                       </div>
                     </div>
@@ -431,11 +452,11 @@ export function CheckoutPage() {
                     <div>
                       <label
                         htmlFor="co-email"
-                        className="block font-mono text-[10px] font-bold uppercase tracking-[0.05em] text-[#333333] mb-1.5"
+                        className="block text-[10px] font-bold uppercase tracking-[0.05em] text-[#333333] mb-1.5"
                       >
                         Email {!user && <span className="text-red-700">*</span>}
                         {user && (
-                          <span className="font-normal text-[#6E6D68]"> (Không bắt buộc)</span>
+                          <span className="font-normal text-[#6E6D68]"> (Khuyến khích)</span>
                         )}
                       </label>
                       <input
@@ -448,9 +469,12 @@ export function CheckoutPage() {
                           setEmail(e.target.value);
                           if (formError) setFormError('');
                         }}
-                        placeholder="Nhập email"
-                        className="w-full rounded-none shadow-none border border-[#D4D2CA] focus:border-[#111111] bg-[#F4F3EF] px-3.5 py-2.5 font-mono text-sm text-[#111111] placeholder:text-[#6E6D68] focus:outline-none disabled:opacity-70 transition-colors"
+                        placeholder="Nhập email để theo dõi đơn hàng"
+                        className="w-full rounded-none shadow-none border-0 bg-[#F5F5F5] focus:bg-[#EFEFEF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6E6D68] focus:outline-none disabled:opacity-70 transition-colors"
                       />
+                      <p className="mt-1.5 text-[11px] leading-snug text-[#6E6D68]">
+                        Nhập email để nhận xác nhận và dễ dàng theo dõi tình trạng đơn hàng của bạn.
+                      </p>
                     </div>
                   </div>
 
@@ -458,7 +482,7 @@ export function CheckoutPage() {
                   <div>
                     <label
                       htmlFor="co-country"
-                      className="block font-mono text-[10px] font-bold uppercase tracking-[0.05em] text-[#333333] mb-1.5"
+                      className="block text-[10px] font-bold uppercase tracking-[0.05em] text-[#333333] mb-1.5"
                     >
                       Quốc gia / Khu vực <span className="text-red-700">*</span>
                     </label>
@@ -467,7 +491,7 @@ export function CheckoutPage() {
                       disabled={Boolean(confirmedOrder)}
                       value={countryId}
                       onChange={(e) => handleCountryChange(e.target.value)}
-                      className="w-full rounded-none shadow-none border border-[#D4D2CA] focus:border-[#111111] bg-[#F4F3EF] px-3.5 py-2.5 text-sm font-medium text-[#111111] focus:outline-none disabled:opacity-70 cursor-pointer transition-colors"
+                      className="w-full rounded-none shadow-none border-0 bg-[#F5F5F5] focus:bg-[#EFEFEF] px-3.5 py-2.5 text-sm font-medium text-[#111111] focus:outline-none disabled:opacity-70 cursor-pointer transition-colors"
                     >
                       {countryOptions.map((c) => (
                         <option key={c.code} value={c.code}>
@@ -483,7 +507,7 @@ export function CheckoutPage() {
                       <div>
                         <label
                           htmlFor="co-street"
-                          className="block font-mono text-[10px] font-bold uppercase tracking-[0.05em] text-[#333333] mb-1.5"
+                          className="block text-[10px] font-bold uppercase tracking-[0.05em] text-[#333333] mb-1.5"
                         >
                           Địa chỉ, tên đường <span className="text-red-700">*</span>
                         </label>
@@ -504,9 +528,9 @@ export function CheckoutPage() {
                       {/* VN Province / Ward Selector (auto-populated from street suggestion or manual pick) */}
                       <div className="space-y-2">
                         {adminLabelOverride && (
-                          <div className="border border-[#111111] bg-[#EAE8E1]/60 px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
+                          <div className="border-0 rounded-none bg-[#F5F5F5] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
                             <span className="font-medium text-[#111111]">
-                              <span className="font-mono text-[10px] uppercase text-[#6E6D68] mr-2">
+                              <span className="text-[10px] uppercase text-[#6E6D68] mr-2">
                                 KHU VỰC:
                               </span>
                               {adminLabelOverride}
@@ -521,7 +545,7 @@ export function CheckoutPage() {
                                   setDistrictId(null);
                                   setWardId(null);
                                 }}
-                                className="font-mono text-[10px] uppercase underline text-[#6E6D68] hover:text-[#111111] cursor-pointer shrink-0"
+                                className="text-[10px] uppercase underline text-[#6E6D68] hover:text-[#111111] cursor-pointer shrink-0"
                               >
                                 ĐỔI
                               </button>
@@ -545,7 +569,7 @@ export function CheckoutPage() {
                       <div>
                         <label
                           htmlFor="co-street"
-                          className="block font-mono text-[10px] font-bold uppercase tracking-[0.05em] text-[#333333] mb-1.5"
+                          className="block text-[10px] font-bold uppercase tracking-[0.05em] text-[#333333] mb-1.5"
                         >
                           Địa chỉ, tên đường / Street Address <span className="text-red-700">*</span>
                         </label>
@@ -560,14 +584,14 @@ export function CheckoutPage() {
                             if (formError) setFormError('');
                           }}
                           placeholder="Street address, apartment, suite..."
-                          className="w-full rounded-none shadow-none border border-[#D4D2CA] focus:border-[#111111] bg-[#F4F3EF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6E6D68] focus:outline-none disabled:opacity-70 transition-colors"
+                          className="w-full rounded-none shadow-none border-0 bg-[#F5F5F5] focus:bg-[#EFEFEF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6E6D68] focus:outline-none disabled:opacity-70 transition-colors"
                         />
                       </div>
 
                       <div>
                         <label
                           htmlFor="co-intl-region"
-                          className="block font-mono text-[10px] font-bold uppercase tracking-[0.05em] text-[#333333] mb-1.5"
+                          className="block text-[10px] font-bold uppercase tracking-[0.05em] text-[#333333] mb-1.5"
                         >
                           Thành phố / Bang / Mã bưu điện <span className="text-red-700">*</span>
                         </label>
@@ -582,7 +606,7 @@ export function CheckoutPage() {
                             if (formError) setFormError('');
                           }}
                           placeholder="City, State/Province, Postal Code"
-                          className="w-full rounded-none shadow-none border border-[#D4D2CA] focus:border-[#111111] bg-[#F4F3EF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6E6D68] focus:outline-none disabled:opacity-70 transition-colors"
+                          className="w-full rounded-none shadow-none border-0 bg-[#F5F5F5] focus:bg-[#EFEFEF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6E6D68] focus:outline-none disabled:opacity-70 transition-colors"
                         />
                       </div>
                     </>
@@ -590,13 +614,13 @@ export function CheckoutPage() {
                 </div>
 
                 {/* Section 2: Phương thức giao hàng */}
-                <div className="space-y-2.5 pt-2 border-t border-[#E5E4DF]">
-                  <h2 className="text-sm font-black uppercase tracking-[-0.01em] flex items-center gap-2">
+                <div className="space-y-3 pt-2">
+                  <h2 className="text-sm font-bold uppercase tracking-[0.02em] flex items-center gap-2">
                     <Truck size={15} aria-hidden="true" />
                     <span>Phương thức giao hàng</span>
                   </h2>
                   {!hasValidRegion ? (
-                    <div className="border border-dashed border-[#B8B6AE] bg-[#F4F3EF] px-4 py-3 text-xs text-[#6E6D68]">
+                    <div className="border-0 rounded-none bg-[#F5F5F5] px-4 py-3 text-xs text-[#6E6D68]">
                       Nhập địa chỉ để xem các phương thức giao hàng
                     </div>
                   ) : (
@@ -610,24 +634,24 @@ export function CheckoutPage() {
                             disabled={Boolean(confirmedOrder)}
                             onClick={() => setShippingMethod(opt.id)}
                             aria-pressed={selected}
-                            className={`w-full text-left rounded-none shadow-none border px-4 py-3 flex items-center justify-between gap-3 cursor-pointer disabled:cursor-default transition-colors ${
+                            className={`w-full text-left rounded-none shadow-none border-0 px-4 py-3 flex items-center justify-between gap-3 cursor-pointer disabled:cursor-default transition-colors ${
                               selected
-                                ? 'border-[#111111] bg-[#111111] text-[#F4F3EF]'
-                                : 'border-[#D4D2CA] bg-[#F4F3EF] text-[#111111] hover:bg-[#EAE8E1] hover:border-[#111111]'
+                                ? 'bg-[#111111] text-white'
+                                : 'bg-[#F5F5F5] text-[#111111] hover:bg-[#EAEAEA]'
                             }`}
                           >
                             <div>
                               <p className="text-xs font-bold">{opt.label}</p>
                               <p
                                 className={`text-[11px] mt-0.5 ${
-                                  selected ? 'text-[#F4F3EF]/75' : 'text-[#6E6D68]'
+                                  selected ? 'text-white/75' : 'text-[#6E6D68]'
                                 }`}
                               >
                                 {opt.subtitle}
                               </p>
                             </div>
-                            <span className="font-mono-tabular text-xs font-bold shrink-0">
-                              {formatVND(opt.feeVnd)}
+                            <span className="text-xs font-bold shrink-0">
+                              {opt.feeVnd === 0 ? 'MIỄN PHÍ' : formatVND(opt.feeVnd)}
                             </span>
                           </button>
                         );
@@ -637,12 +661,12 @@ export function CheckoutPage() {
                 </div>
 
                 {/* Section 3: Phương thức thanh toán (Bank Transfer Only) */}
-                <div className="space-y-2.5 pt-2 border-t border-[#E5E4DF]">
-                  <h2 className="text-sm font-black uppercase tracking-[-0.01em] flex items-center gap-2">
+                <div className="space-y-3 pt-2">
+                  <h2 className="text-sm font-bold uppercase tracking-[0.02em] flex items-center gap-2">
                     <Lock size={14} aria-hidden="true" />
                     <span>Phương thức thanh toán</span>
                   </h2>
-                  <div className="border border-[#111111] bg-[#F4F3EF] px-4 py-3.5 flex items-center justify-between gap-3">
+                  <div className="border-0 rounded-none bg-[#F5F5F5] px-4 py-3.5 flex items-center justify-between gap-3">
                     <div>
                       <p className="text-xs font-bold uppercase text-[#111111]">
                         Chuyển khoản ngân hàng (VietQR)
@@ -651,17 +675,17 @@ export function CheckoutPage() {
                         Mã QR thanh toán sẽ hiển thị ngay bên dưới sau khi tạo đơn hàng.
                       </p>
                     </div>
-                    <span className="border border-[#111111] bg-[#111111] text-white px-2 py-0.5 font-mono text-[9px] font-bold uppercase shrink-0">
+                    <span className="border-0 rounded-none bg-[#111111] text-white px-2.5 py-1 text-[9px] font-bold uppercase shrink-0">
                       BANK TRANSFER
                     </span>
                   </div>
                 </div>
 
                 {/* Section 4: Ghi chú đơn hàng */}
-                <div className="space-y-2 pt-2 border-t border-[#E5E4DF]">
+                <div className="space-y-2 pt-2">
                   <label
                     htmlFor="co-note"
-                    className="block text-sm font-black uppercase tracking-[-0.01em]"
+                    className="block text-sm font-bold uppercase tracking-[0.02em]"
                   >
                     Ghi chú đơn hàng
                   </label>
@@ -672,87 +696,22 @@ export function CheckoutPage() {
                     value={orderNote}
                     onChange={(e) => setOrderNote(e.target.value)}
                     placeholder="Ghi chú thêm về giao hàng (không bắt buộc)"
-                    className="w-full rounded-none shadow-none border border-[#D4D2CA] focus:border-[#111111] bg-[#F4F3EF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6E6D68] focus:outline-none disabled:opacity-70 transition-colors"
+                    className="w-full rounded-none shadow-none border-0 bg-[#F5F5F5] focus:bg-[#EFEFEF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6E6D68] focus:outline-none disabled:opacity-70 transition-colors"
                   />
                 </div>
               </form>
-
-              {/* Inline QR Payment Panel directly below Shipping Information */}
-              {confirmedOrder && (
-                <div
-                  ref={paymentSectionRef}
-                  className="border-2 border-[#111111] bg-white p-6 md:p-8 space-y-4"
-                >
-                  <div
-                    className={`border p-4 space-y-2 ${
-                      isOrderPaid
-                        ? 'border-emerald-700 bg-emerald-50/70'
-                        : 'border-[#111111] bg-[#F4F3EF]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.06em] ${
-                          isOrderPaid ? 'text-emerald-800' : 'text-[#9E3E24]'
-                        }`}
-                      >
-                        {isOrderPaid && <CheckCircle2 size={14} aria-hidden="true" />}
-                        {isOrderPaid ? 'PAYMENT CONFIRMED' : 'AWAITING PAYMENT'}
-                      </span>
-                      <span className="font-mono text-[10px] uppercase text-[#555555]">
-                        BANK TRANSFER
-                      </span>
-                    </div>
-
-                    <h3 className="font-mono-tabular text-base font-black text-[#111111]">
-                      {isOrderPaid
-                        ? `ĐƠN HÀNG #${confirmedOrder.orderCode} ĐÃ THANH TOÁN`
-                        : `THANH TOÁN CHO ĐƠN HÀNG #${confirmedOrder.orderCode}`}
-                    </h3>
-
-                    <p className="text-xs leading-relaxed text-[#333333]">
-                      {isOrderPaid
-                        ? 'Thanh toán thành công! Đơn hàng đã được xác nhận và email xác nhận đã được gửi tới hộp thư của bạn.'
-                        : 'Quét mã QR bên dưới bằng ứng dụng ngân hàng để thanh toán cho đơn hàng này. Trạng thái sẽ tự động cập nhật ngay khi chuyển khoản hoàn tất.'}
-                    </p>
-                  </div>
-
-                  <PaymentQrCard
-                    order={confirmedOrder}
-                    mode="customer"
-                    onOrderUpdated={setConfirmedOrder}
-                  />
-
-                  <div className="flex flex-col sm:flex-row gap-3 pt-2">
-                    {confirmedOrder.publicAccessToken && (
-                      <Link
-                        to={`/order/${confirmedOrder.orderCode}?token=${confirmedOrder.publicAccessToken}`}
-                        className="flex-1 text-center border border-[#111111] bg-white text-[#111111] hover:bg-[#111111] hover:text-white py-3 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors"
-                      >
-                        XEM CHI TIẾT ĐƠN HÀNG →
-                      </Link>
-                    )}
-                    <Link
-                      to="/shop"
-                      className="flex-1 text-center bg-[#0E0E0E] text-[#F4F3EF] border border-[#111111] py-3 font-mono text-[11px] font-bold uppercase tracking-[0.08em] hover:bg-[#9E3E24] hover:border-[#9E3E24] transition-colors"
-                    >
-                      TIẾP TỤC MUA SẮM
-                    </Link>
-                  </div>
-                </div>
-              )}
             </div>
 
             {/* RIGHT COLUMN: Sticky Cart, Order Summary & Payment CTA */}
-            <aside className="lg:col-span-5 lg:sticky lg:top-8 border border-[#111111] bg-white p-6 md:p-7 space-y-5">
-              <div className="flex items-center justify-between border-b border-[#111111] pb-3">
-                <h2 className="text-base font-black uppercase tracking-[-0.02em]">
+            <aside className="lg:col-span-5 lg:sticky lg:top-8 border-0 rounded-none bg-[#F8F8F8] p-6 md:p-7 space-y-5">
+              <div className="flex items-center justify-between pb-2">
+                <h2 className="text-base font-bold uppercase tracking-[0.02em]">
                   Giỏ hàng ({totalQuantity})
                 </h2>
                 {!confirmedOrder && (
                   <Link
                     to="/shop"
-                    className="font-mono text-[10px] uppercase underline text-[#555555] hover:text-[#111111]"
+                    className="text-[10px] uppercase underline text-[#555555] hover:text-[#111111]"
                   >
                     THÊM SẢN PHẨM
                   </Link>
@@ -760,30 +719,30 @@ export function CheckoutPage() {
               </div>
 
               {/* Cart Items List */}
-              <ul className="divide-y divide-[#EAEAE8] max-h-[380px] overflow-y-auto pr-1">
+              <ul className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
                 {displayItems.map((item) => (
-                  <li key={item.key} className="py-3.5 flex items-center gap-3.5">
-                    <div className="relative w-16 h-20 bg-[#EAE8E1] border border-[#D4D2CA] shrink-0">
+                  <li key={item.key} className="bg-white p-3 flex items-center gap-3.5 border-0 rounded-none">
+                    <div className="relative w-16 h-20 bg-[#F5F5F5] border-0 rounded-none shrink-0">
                       {item.image ? (
                         <img
                           src={item.image}
                           alt={item.name}
                           referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-cover border-0 rounded-none"
                         />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center font-mono text-[9px] text-[#6E6D68]">
+                        <div className="w-full h-full flex items-center justify-center text-[9px] text-[#6E6D68]">
                           LAGIISM
                         </div>
                       )}
-                      <span className="absolute -top-2 -right-2 min-w-[20px] h-5 px-1 bg-[#111111] text-white font-mono text-[10px] font-bold flex items-center justify-center">
+                      <span className="absolute -top-2 -right-2 min-w-[20px] h-5 px-1 bg-[#111111] text-white text-[10px] font-bold flex items-center justify-center border-0 rounded-none">
                         {item.quantity}
                       </span>
                     </div>
 
                     <div className="flex-1 min-w-0">
                       {item.variant && (
-                        <p className="font-mono text-[10px] uppercase text-[#6E6D68]">
+                        <p className="text-[10px] uppercase text-[#6E6D68]">
                           {item.variant}
                         </p>
                       )}
@@ -792,7 +751,7 @@ export function CheckoutPage() {
                       </p>
                     </div>
 
-                    <span className="font-mono-tabular text-xs font-bold text-[#111111] shrink-0">
+                    <span className="text-xs font-bold text-[#111111] shrink-0">
                       {formatVND(item.lineTotal)}
                     </span>
                   </li>
@@ -800,47 +759,121 @@ export function CheckoutPage() {
               </ul>
 
               {/* Tóm tắt đơn hàng */}
-              <div className="border-t border-[#111111] pt-4 space-y-2.5">
-                <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-[#555555]">
+              <div className="bg-white p-4 space-y-2.5 border-0 rounded-none">
+                <h3 className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#555555]">
                   Tóm tắt đơn hàng
                 </h3>
 
                 <div className="flex items-center justify-between text-xs text-[#333333]">
                   <span>Tổng tiền hàng</span>
-                  <span className="font-mono-tabular font-semibold text-[#111111]">
+                  <span className="font-semibold text-[#111111]">
                     {formatVND(itemsSubtotal)}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between text-xs text-[#333333]">
                   <span>Phí vận chuyển</span>
-                  <span className="font-mono-tabular text-xs font-semibold text-[#111111]">
-                    {hasValidRegion || confirmedOrder ? formatVND(activeShippingFee) : '—'}
+                  <span className="text-xs font-semibold text-[#111111]">
+                    {hasValidRegion || confirmedOrder
+                      ? activeShippingFee === 0
+                        ? 'MIỄN PHÍ'
+                        : formatVND(activeShippingFee)
+                      : '—'}
                   </span>
                 </div>
 
-                <div className="flex items-baseline justify-between border-t border-[#E5E4DF] pt-3 mt-2">
-                  <span className="text-sm font-black uppercase text-[#111111]">
+                <div className="flex items-baseline justify-between pt-3 mt-1">
+                  <span className="text-sm font-bold uppercase text-[#111111]">
                     Tổng thanh toán
                   </span>
-                  <span className="font-mono-tabular text-xl font-black text-[#111111]">
+                  <span className="text-xl font-bold text-[#111111]">
                     {formatVND(grandTotal)}
                   </span>
                 </div>
               </div>
 
-              {/* Payment CTA Button on the Right, directly under Order Summary */}
-              {!confirmedOrder && (
+              {/* Primary Payment CTA Button OR Inline QR directly under Tóm tắt đơn hàng */}
+              {!confirmedOrder ? (
                 <button
                   type="submit"
                   form="checkout-form"
                   disabled={submitting || !isCheckoutValid}
-                  className="w-full rounded-none shadow-none bg-[#0E0E0E] text-[#F4F3EF] border border-[#111111] py-4 text-xs font-mono font-bold uppercase tracking-[0.1em] hover:bg-[#9E3E24] hover:border-[#9E3E24] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[#0E0E0E] disabled:hover:border-[#111111] cursor-pointer transition-colors"
+                  className="w-full rounded-none shadow-none bg-black text-white border border-black py-4 text-xs font-bold uppercase tracking-[0.1em] hover:bg-[#222222] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
                 >
                   {submitting
                     ? 'ĐANG TẠO MÃ QR THANH TOÁN...'
-                    : `TẠO THANH TOÁN — ${formatVND(grandTotal)}`}
+                    : `HOÀN TẤT ĐƠN HÀNG — ${formatVND(grandTotal)}`}
                 </button>
+              ) : (
+                <div ref={paymentSectionRef} className="space-y-4">
+                  {(confirmedOrder.status || '').toUpperCase() === 'CANCELLED' ? (
+                    <div className="bg-white p-4 space-y-3 border-0 rounded-none">
+                      <p className="text-xs font-bold uppercase text-[#9E3E24]">
+                        ĐƠN HÀNG #{confirmedOrder.orderCode} ĐÃ ĐƯỢC HỦY
+                      </p>
+                      <p className="text-xs text-[#555555]">
+                        Đơn hàng chưa thanh toán này đã được hủy và sẽ không hiển thị trong lịch sử đơn hàng của bạn.
+                      </p>
+                      <Link
+                        to="/shop"
+                        className="block w-full text-center bg-black text-white border border-black rounded-none py-3 text-[11px] font-bold uppercase tracking-[0.08em] hover:bg-[#222222] transition-colors"
+                      >
+                        QUAY LẠI CỬA HÀNG
+                      </Link>
+                    </div>
+                  ) : (
+                    <>
+                      <div
+                        className={`p-4 space-y-1.5 border-0 rounded-none ${
+                          isOrderPaid ? 'bg-emerald-50' : 'bg-white'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.06em] ${
+                              isOrderPaid ? 'text-emerald-800' : 'text-[#9E3E24]'
+                            }`}
+                          >
+                            {isOrderPaid && <CheckCircle2 size={14} aria-hidden="true" />}
+                            {isOrderPaid ? 'ĐÃ THANH TOÁN' : 'CHỜ THANH TOÁN'}
+                          </span>
+                          <span className="text-[10px] uppercase text-[#555555]">
+                            #{confirmedOrder.orderCode}
+                          </span>
+                        </div>
+                        <p className="text-xs leading-relaxed text-[#333333]">
+                          {isOrderPaid
+                            ? 'Thanh toán thành công! Đơn hàng đã được xác nhận và email xác nhận đã được gửi tới bạn.'
+                            : 'Quét mã QR bên dưới bằng ứng dụng ngân hàng để hoàn tất thanh toán.'}
+                        </p>
+                      </div>
+
+                      <PaymentQrCard
+                        order={confirmedOrder}
+                        mode="customer"
+                        hideAmount
+                        onOrderUpdated={setConfirmedOrder}
+                      />
+
+                      <div className="flex flex-col gap-2">
+                        {confirmedOrder.publicAccessToken && (
+                          <Link
+                            to={`/order/${confirmedOrder.orderCode}?token=${confirmedOrder.publicAccessToken}`}
+                            className="w-full text-center border-0 rounded-none bg-white text-[#111111] hover:bg-[#111111] hover:text-white py-3 text-[11px] font-bold uppercase tracking-[0.08em] transition-colors"
+                          >
+                            XEM CHI TIẾT ĐƠN HÀNG →
+                          </Link>
+                        )}
+                        <Link
+                          to="/shop"
+                          className="w-full text-center border-0 rounded-none bg-[#EFEFEF] text-[#111111] hover:bg-[#E0E0E0] py-3 text-[11px] font-bold uppercase tracking-[0.08em] transition-colors"
+                        >
+                          TIẾP TỤC MUA SẮM
+                        </Link>
+                      </div>
+                    </>
+                  )}
+                </div>
               )}
             </aside>
           </div>

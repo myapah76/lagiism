@@ -1,8 +1,9 @@
 import axios from 'axios';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Truck } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { adminService } from '../../../../services/admin.service';
-import { AccountDto, OrderDto, ProductDto } from '../../../../types/api';
+import { cmsService } from '../../../../services/cms.service';
+import { AccountDto, HomepageAggregateDto, OrderDto, ProductDto } from '../../../../types/api';
 import {
   getOrderStatusActionButtonClass,
   getOrderStatusBadgeClass,
@@ -18,9 +19,11 @@ interface AdminOrdersPanelProps {
   accounts: AccountDto[];
   products: ProductDto[];
   platforms?: string[];
+  homepage?: HomepageAggregateDto | null;
   preselectedUser?: AccountDto | null;
   onClearPreselectedUser: () => void;
   onRefresh: () => Promise<void>;
+  onRefreshHomepage?: () => Promise<void>;
 }
 
 const ORDER_STATUSES = ['PENDING', 'CONFIRMED', 'SHIPPING', 'DELIVERED', 'CANCELLED'];
@@ -31,10 +34,38 @@ export function AdminOrdersPanel({
   accounts,
   products,
   platforms = DEFAULT_ORDER_SOURCES,
+  homepage,
   preselectedUser,
   onClearPreselectedUser,
   onRefresh,
+  onRefreshHomepage,
 }: AdminOrdersPanelProps) {
+  const [togglingFreeShipping, setTogglingFreeShipping] = useState(false);
+  const freeShippingEnabled = homepage?.settings?.free_shipping_enabled === 'true';
+
+  const handleToggleFreeShipping = async () => {
+    setTogglingFreeShipping(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const next = !freeShippingEnabled;
+      await cmsService.updateSettings({ free_shipping_enabled: String(next) });
+      await onRefreshHomepage?.();
+      setNotice(
+        next
+          ? 'FREE SHIPPING is now ENABLED (0₫ delivery fee on checkout).'
+          : 'FREE SHIPPING disabled (standard delivery fees restored).'
+      );
+    } catch (err) {
+      setError(
+        axios.isAxiosError(err)
+          ? err.response?.data?.message || 'Failed to update free shipping setting.'
+          : 'Failed to update free shipping setting.'
+      );
+    } finally {
+      setTogglingFreeShipping(false);
+    }
+  };
   const [searchQuery, setSearchQuery] = useState('');
   const [sourceFilter, setSourceFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -138,13 +169,35 @@ export function AdminOrdersPanel({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleOpenNewOrder}
-          className="bg-black text-white px-4 py-2.5 font-mono text-xs font-bold uppercase cursor-pointer self-start lg:self-auto"
-        >
-          + CREATE ORDER (USER / IG GUEST)
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+          <button
+            type="button"
+            disabled={togglingFreeShipping}
+            onClick={handleToggleFreeShipping}
+            className={`inline-flex items-center gap-1.5 border border-black px-3.5 py-2.5 font-mono text-xs font-bold uppercase cursor-pointer transition-colors disabled:opacity-50 ${
+              freeShippingEnabled
+                ? 'bg-emerald-700 text-white border-emerald-700 hover:bg-emerald-800'
+                : 'bg-white text-black hover:bg-[#F4F4F4]'
+            }`}
+          >
+            <Truck size={14} aria-hidden="true" />
+            <span>
+              {togglingFreeShipping
+                ? 'SAVING...'
+                : freeShippingEnabled
+                  ? 'FREE SHIPPING: ON (0₫)'
+                  : 'FREE SHIPPING: OFF'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOpenNewOrder}
+            className="bg-black text-white px-4 py-2.5 font-mono text-xs font-bold uppercase cursor-pointer"
+          >
+            + CREATE ORDER (USER / IG GUEST)
+          </button>
+        </div>
       </div>
 
       {notice && (

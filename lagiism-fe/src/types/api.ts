@@ -48,6 +48,10 @@ export interface OrderDto {
   payosOrderCode?: number | null;
   payosCheckoutUrl?: string | null;
   payosQrCode?: string | null;
+  payosAccountName?: string | null;
+  payosAccountNumber?: string | null;
+  payosBankBin?: string | null;
+  payosExpiredAt?: string | null;
   paidAt?: string | null;
   totalVnd: number;
   recipientName: string;

@@ -297,9 +297,11 @@ export function AdminDashboardPage() {
             accounts={accounts}
             products={products}
             platforms={platforms}
+            homepage={homepage}
             preselectedUser={orderForUser}
             onClearPreselectedUser={() => setOrderForUser(null)}
             onRefresh={loadOrders}
+            onRefreshHomepage={loadHomepage}
           />
         )}
 

@@ -294,7 +294,7 @@ export const AddressAutocomplete: React.FC<AddressAutocompleteProps> = ({
                 setProvinceOpen(false);
               }
             }}
-            className="w-full rounded-none shadow-none border border-[#D4D2CA] focus:border-[#111111] bg-[#F4F3EF] px-3.5 py-2.5 pr-9 text-sm text-[#111111] placeholder:text-[#6E6D68] focus:outline-none disabled:opacity-70 transition-colors"
+            className="w-full rounded-none shadow-none border-0 bg-[#F5F5F5] focus:bg-[#EFEFEF] px-3.5 py-2.5 pr-9 text-sm text-[#111111] placeholder:text-[#6E6D68] focus:outline-none disabled:opacity-70 transition-colors"
           />
           {provinceQuery && !disabled ? (
             <button
@@ -323,7 +323,7 @@ export const AddressAutocomplete: React.FC<AddressAutocompleteProps> = ({
         {provinceOpen && !disabled && (
           <ul
             role="listbox"
-            className="absolute left-0 right-0 top-full z-40 mt-[-1px] rounded-none shadow-none border border-[#111111] bg-[#F4F3EF] max-h-60 overflow-y-auto divide-y divide-[#D4D2CA]"
+            className="absolute left-0 right-0 top-full z-40 mt-0.5 rounded-none shadow-md border-0 bg-[#F8F8F8] max-h-60 overflow-y-auto"
           >
             {filteredProvinces.length === 0 ? (
               <li className="px-3.5 py-2.5 font-mono text-xs text-[#6E6D68]">
@@ -408,7 +408,7 @@ export const AddressAutocomplete: React.FC<AddressAutocompleteProps> = ({
                 setWardOpen(false);
               }
             }}
-            className="w-full rounded-none shadow-none border border-[#D4D2CA] focus:border-[#111111] bg-[#F4F3EF] px-3.5 py-2.5 pr-9 text-sm text-[#111111] placeholder:text-[#6E6D68] focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+            className="w-full rounded-none shadow-none border-0 bg-[#F5F5F5] focus:bg-[#EFEFEF] px-3.5 py-2.5 pr-9 text-sm text-[#111111] placeholder:text-[#6E6D68] focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
           />
           {wardQuery && !disabled && selectedProvince ? (
             <button
@@ -435,7 +435,7 @@ export const AddressAutocomplete: React.FC<AddressAutocompleteProps> = ({
         {wardOpen && !disabled && selectedProvince && (
           <ul
             role="listbox"
-            className="absolute left-0 right-0 top-full z-40 mt-[-1px] rounded-none shadow-none border border-[#111111] bg-[#F4F3EF] max-h-60 overflow-y-auto divide-y divide-[#D4D2CA]"
+            className="absolute left-0 right-0 top-full z-40 mt-0.5 rounded-none shadow-md border-0 bg-[#F8F8F8] max-h-60 overflow-y-auto"
           >
             {loadingWards ? (
               <li className="px-3.5 py-2.5 font-mono text-xs text-[#6E6D68]">

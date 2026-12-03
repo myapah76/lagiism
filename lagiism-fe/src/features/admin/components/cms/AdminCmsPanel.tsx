@@ -210,9 +210,14 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
   const showShopTheSet = homepage?.settings?.show_shop_the_set !== 'false';
   const showEditorialFilm = homepage?.settings?.show_editorial_film !== 'false';
   const showCategoryArchive = homepage?.settings?.show_category_archive !== 'false';
+  const freeShippingEnabled = homepage?.settings?.free_shipping_enabled === 'true';
 
   const handleToggleSectionVisibility = async (
-    key: 'show_shop_the_set' | 'show_editorial_film' | 'show_category_archive',
+    key:
+      | 'show_shop_the_set'
+      | 'show_editorial_film'
+      | 'show_category_archive'
+      | 'free_shipping_enabled',
     label: string,
     currentValue: boolean
   ) => {
@@ -224,12 +229,16 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
       await cmsService.updateSettings({ [key]: String(next) });
       await onRefresh();
       setNotice(
-        next
-          ? `"${label}" is now VISIBLE on the homepage.`
-          : `"${label}" is now HIDDEN from the homepage.`
+        key === 'free_shipping_enabled'
+          ? next
+            ? 'FREE SHIPPING is now ENABLED (0₫ delivery fee on checkout).'
+            : 'FREE SHIPPING disabled (standard delivery fees restored).'
+          : next
+            ? `"${label}" is now VISIBLE on the homepage.`
+            : `"${label}" is now HIDDEN from the homepage.`
       );
     } catch (err) {
-      setError(extractErr(err, `Failed to update visibility for ${label}.`));
+      setError(extractErr(err, `Failed to update ${label}.`));
     } finally {
       setTogglingSectionKey(null);
     }
@@ -256,7 +265,7 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
             ENABLE / DISABLE HOMEPAGE SECTIONS
           </h3>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
           {(
             [
               {
@@ -264,18 +273,32 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
                 label: 'SHOP THE LOOK / SET',
                 desc: 'Interactive 2D & 3D outfit builder on homepage',
                 enabled: showShopTheSet,
+                onLabel: 'SHOWN ON HOMEPAGE',
+                offLabel: 'HIDDEN ON HOMEPAGE',
               },
               {
                 key: 'show_editorial_film' as const,
                 label: 'ORIGIN STORY / EDITORIAL',
                 desc: 'Full-bleed La Gi harbor story section',
                 enabled: showEditorialFilm,
+                onLabel: 'SHOWN ON HOMEPAGE',
+                offLabel: 'HIDDEN ON HOMEPAGE',
               },
               {
                 key: 'show_category_archive' as const,
                 label: 'ARCHIVE BY CATEGORY',
                 desc: '4-column category grid on homepage',
                 enabled: showCategoryArchive,
+                onLabel: 'SHOWN ON HOMEPAGE',
+                offLabel: 'HIDDEN ON HOMEPAGE',
+              },
+              {
+                key: 'free_shipping_enabled' as const,
+                label: 'FREE DELIVERY FEE',
+                desc: 'Set 0₫ shipping fee across all checkout orders',
+                enabled: freeShippingEnabled,
+                onLabel: 'FREE SHIPPING: ON',
+                offLabel: 'FREE SHIPPING: OFF',
               },
             ] as const
           ).map((item) => (
@@ -303,8 +326,8 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
                 {togglingSectionKey === item.key
                   ? 'SAVING...'
                   : item.enabled
-                    ? 'SHOWN ON HOMEPAGE'
-                    : 'HIDDEN ON HOMEPAGE'}
+                    ? item.onLabel
+                    : item.offLabel}
               </button>
             </div>
           ))}

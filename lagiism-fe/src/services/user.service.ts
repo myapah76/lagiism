@@ -38,4 +38,16 @@ export const userService = {
   syncOrderPayment(orderCode: string): Promise<OrderDto> {
     return apiPost<OrderDto>(`${API_ENDPOINTS.PUBLIC.PAYOS_SYNC}/${encodeURIComponent(orderCode)}/sync`);
   },
+
+  recreateOrderPaymentQr(orderCode: string): Promise<OrderDto> {
+    return apiPost<OrderDto>(`${API_ENDPOINTS.PUBLIC.PAYOS_SYNC}/${encodeURIComponent(orderCode)}/recreate`);
+  },
+
+  cancelPublicOrder(orderCode: string, token: string): Promise<OrderDto> {
+    return apiPost<OrderDto>(
+      `${API_ENDPOINTS.PUBLIC.ORDERS}/${encodeURIComponent(orderCode)}/cancel`,
+      undefined,
+      { params: { token } }
+    );
+  },
 };
