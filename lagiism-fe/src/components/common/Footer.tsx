@@ -74,10 +74,17 @@ export const Footer: React.FC<FooterProps> = () => {
       {/* Minimal 1px Top-Bordered Sub-Footer Bar */}
       <div className="w-full border-t border-[#D4D2CA]">
         <div className="w-full px-6 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 font-mono text-[11px] uppercase tracking-[0.08em] text-[#6E6D68]">
-          <span>© 2026 LAGIISM — LA GI, BÌNH THUẬN</span>
-          <div className="flex items-center gap-5">
+          <div className="space-y-1">
+            <div className="text-[#111111]">
+              © 2026 LAGIISM. ALL RIGHTS RESERVED. PROUDLY CRAFTED RAW STREETWEAR FROM LA GI, VIETNAM TO THE WORLD.
+            </div>
+            <div className="text-[10px] tracking-[0.04em] text-[#6E6D68]">
+              LAGIISM® IS A REGISTERED STREETWEAR TRADEMARK. ALL VISUAL ASSETS, ORIGINAL DESIGNS, AND CONTENT ARE INTELLECTUAL PROPERTY OF LAGIISM TEAM.
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-5 shrink-0">
             <a
-              href="https://www.instagram.com/lagiism"
+              href="https://www.instagram.com/lagiism.official"
               target="_blank"
               rel="noopener noreferrer"
               className="text-[#111111] hover:text-[#9E3E24] hover:underline underline-offset-4 transition-colors"
@@ -85,12 +92,28 @@ export const Footer: React.FC<FooterProps> = () => {
               INSTAGRAM
             </a>
             <a
-              href="https://www.tiktok.com/@lagiism"
+              href="https://www.tiktok.com/@lagiism.streetwear"
               target="_blank"
               rel="noopener noreferrer"
               className="text-[#111111] hover:text-[#9E3E24] hover:underline underline-offset-4 transition-colors"
             >
               TIKTOK
+            </a>
+            <a
+              href="https://www.facebook.com/lagiism.official"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#111111] hover:text-[#9E3E24] hover:underline underline-offset-4 transition-colors"
+            >
+              FACEBOOK
+            </a>
+            <a
+              href="https://shopee.vn/lagiism"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#111111] hover:text-[#9E3E24] hover:underline underline-offset-4 transition-colors"
+            >
+              SHOPEE MALL
             </a>
           </div>
         </div>
