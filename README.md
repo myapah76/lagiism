@@ -7,7 +7,7 @@ Full-stack e-commerce storefront and Admin Portal for **LAGIISM** (monorepo cont
 ## Tech Stack
 
 - **Frontend (`lagiism-fe/`):** React 19, TypeScript, Vite, Tailwind CSS v4, Zustand, Axios, GSAP, Lucide Icons
-- **Backend (`lagiism-be/`):** Java 21, Spring Boot 4.1, Maven, Spring Security (JWT + Redis blacklist + Hybrid CSRF), Spring Data JPA, Flyway, Spring Mail + Thymeleaf, SpringDoc OpenAPI
+- **Backend (`lagiism-be/`):** Java 21, Spring Boot 4.1, Maven, Spring Security (JWT + Redis blacklist + Hybrid CSRF), Spring Data JPA, Spring Cache (Redis), Flyway, Spring Mail + Thymeleaf, SpringDoc OpenAPI
 - **Data & Infrastructure:** PostgreSQL 16, Redis 7, Cloudinary CDN, Docker Compose, Cloudflare Workers Static Assets (`wrangler.toml` + `worker.js`), GitHub Actions
 
 ---
@@ -68,7 +68,7 @@ lagiism/
 ## Key Features
 
 ### Public Storefront
-- **Editorial Homepage & Catalog:** Full-bleed edge-to-edge zero-gap architectural layout, custom `Terminatest` brand font & tightly cropped brand icon favicons, hover category & dynamic `NEW ARRIVALS` mega-menu header, dynamic homepage collection grid filtered by Admin-featured `NEW ARRIVALS` collections, uniform 4-column Archive By Category grid, borderless scroll-direction sticky filter bar on `/shop`, instant product navigation (viewport `<Link>` prefetching, 0ms in-memory product cache handoff, `fetchPriority="high"` hero preload, and 60s `stale-while-revalidate` catalog caching), live **Shop The Set** modular kit builder (toggleable on/off in CMS), `OUT OF STOCK` badges & checkout guards, 2D Product Detail view with free-scrolling stacked editorial gallery, sticky details panel, and **Buy Now** checkout shortcut, and 2-column architectural footer with `/policies/:slug` pages.
+- **Editorial Homepage & Catalog:** Full-bleed edge-to-edge zero-gap architectural layout, custom `Terminatest` brand font & tightly cropped brand icon favicons, hover category & dynamic `NEW ARRIVALS` mega-menu header, dynamic homepage collection grid filtered by Admin-featured `NEW ARRIVALS` collections, uniform 4-column Archive By Category grid, borderless scroll-direction sticky filter bar on `/shop`, instant product navigation (lightweight `ProductCardResponse` grids, Redis-cached `ProductDetailResponse` on `GET /api/public/products/{slug}`, hover/touch detail & gallery image prefetching via in-memory `detailCache`/`prefetchedSlugs`, `fetchPriority="high"` hero preload, and 60s `stale-while-revalidate` caching), live **Shop The Set** modular kit builder (toggleable on/off in CMS), `OUT OF STOCK` badges & checkout guards, 2D Product Detail view with free-scrolling stacked editorial gallery, sticky details panel, and **Buy Now** checkout shortcut, and 2-column architectural footer with `/policies/:slug` pages.
 - **Customer Accounts & Profile (`/profile`):** Email/password registration & login, Google OAuth, OTP password recovery, brand icon Profile tab, dedicated profile & password management, and order history (filtering out cancelled unpaid orders) with payment QR codes, shipping codes, and clickable tracking links.
 - **Dedicated Checkout (`/checkout`) & Vietnam/Global Address Autocomplete:** Borderless `JetBrains Mono` two-column checkout page with global country selector, cascading Vietnam 2-level administrative picker (34 provinces / 3,321 wards) + debounced street autocomplete backed by `/api/v1/locations/autocomplete` and self-growing `verified_addresses`, server-validated shipping fees (respecting Admin Free Shipping toggle), right-column inline Bank Transfer (VietQR) with real PayOS beneficiary account details, live 10-minute (`MM:SS`) QR expiration countdown, QR recreation & unpaid order cancellation, bilingual (VN + EN) order confirmation & cancellation emails, and private guest order lookup (`/order/:orderCode?token=...`).
 
@@ -79,11 +79,8 @@ lagiism/
   - Order Detail modal with editable customer & shipping info (with optional linked user-profile sync toggle and confirmation warning), shipping code & tracking URL editor, status progression rules, and cancel confirmation.
   - Manual order creation for registered users (auto-syncing missing profile defaults) or social/guest orders (defaulting to `BANK` payment).
   - Full CRUD for sales channels/platforms (`WEBSITE` and `INSTAGRAM` seeded as locked defaults) with brand logo color themes and order counts.
-- **Catalog (`/admin/catalog/products`, `/admin/catalog/categories`):** Paginated product CRUD with drag-and-drop Front, Back, and Extra Detail Gallery multi-image uploaders (auto-compressed client-side for large images), prominent **Storefront Visibility (`ACTIVE` / `INACTIVE`)** and **Stock Status (`IN STOCK` / `OUT OF STOCK`)** toggles with confirmation warning popups, colorway switcher + `+ ADD COLOR`, inline HEX color picker, live dot-formatted VND pricing, and category management.
 - **Catalog (`/admin/catalog/products`, `/admin/catalog/categories`, `/admin/catalog/collections`):** Paginated product CRUD with drag-and-drop Front, Back, and Extra Detail Gallery multi-image uploaders (auto-compressed client-side for large images), prominent **Storefront Visibility (`ACTIVE` / `INACTIVE`)** and **Stock Status (`IN STOCK` / `OUT OF STOCK`)** toggles with confirmation warning popups, colorway switcher + `+ ADD COLOR`, inline HEX color picker, live dot-formatted VND pricing, category management, and **Collections** management with `NEW ARRIVALS` / `ARCHIVE` status toggles and direct product assignment.
 - **CMS (`/admin/cms`, `/admin/cms/shop-the-set`):**
-  - **Homepage CMS (`/admin/cms`):** Hero, sections, reviews, and site settings with an interactive HTML5 canvas image cropper (`ImageCropModal`) and live Hero / Origin Story previews.
-  - **Shop The Set (`/admin/cms/shop-the-set`):** Dedicated management page to assign, swap, and remove catalog products across the `TOP` and `BOTTOM` layers of the homepage Shop The Set builder.
   - **Homepage CMS (`/admin/cms`):** Hero, sections, reviews, site settings, interactive HTML5 canvas image cropper (`ImageCropModal`), and 1-click **Homepage Section Visibility** toggles (`Shop The Look / Set`, `Origin Story`, `Archive By Category`).
   - **Shop The Set (`/admin/cms/shop-the-set`):** Dedicated management page to assign, swap, and remove catalog products across the `TOP` and `BOTTOM` layers of the homepage Shop The Set builder, plus a direct homepage visibility toggle.
 - **Integrations (`/admin/integrations/smtp`, `/admin/integrations/cloudinary`):** Dynamic SMTP and Cloudinary credentials stored encrypted in PostgreSQL using AES-256-GCM.
@@ -119,7 +116,6 @@ Key variables in `.env.example`:
 docker compose up -d --build
 ```
 
-Flyway automatically applies migrations `V1`–`V15` on startup. Swagger UI is available at `http://localhost:8080/swagger-ui.html` (dev profile; disabled in production).
 Flyway automatically applies migrations `V1`–`V21` on startup. Swagger UI is available at `http://localhost:8080/swagger-ui.html` (dev profile; disabled in production).
 
 ### 3. Run Frontend Dev Server
@@ -147,7 +143,7 @@ All REST endpoints return the unified `ApiResponse<T>` envelope (`{ success, mes
 | Area | Endpoints |
 | :--- | :--- |
 | **Auth** | `GET /api/auth/csrf`, `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/google`, `POST /api/auth/refresh`, `GET /api/auth/me`, `POST /api/auth/logout`, `POST /api/auth/change-password`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` |
-| **Public** | `GET /api/public/health`, `GET /api/public/homepage`, `GET /api/public/catalog/products`, `GET /api/public/catalog/categories`, `POST /api/public/orders`, `GET /api/public/orders/{orderCode}?token=...`, `POST /api/public/payments/payos/webhook`, `POST /api/public/payments/payos/{orderCode}/sync` |
+| **Public** | `GET /api/public/health`, `GET /api/public/homepage`, `GET /api/public/products` (lightweight `ProductCardResponse`), `GET /api/public/products/new-arrivals`, `GET /api/public/products/{slug}` (Redis-cached `ProductDetailResponse`), `GET /api/public/catalog/products`, `GET /api/public/catalog/categories`, `POST /api/public/orders`, `GET /api/public/orders/{orderCode}?token=...`, `POST /api/public/payments/payos/webhook`, `POST /api/public/payments/payos/{orderCode}/sync` |
 | **Public** | `GET /api/public/health`, `GET /api/public/homepage`, `GET /api/public/catalog/products`, `GET /api/public/catalog/categories`, `GET /api/public/catalog/drops`, `GET /api/public/catalog/new-arrivals`, `GET /api/v1/locations/autocomplete`, `POST /api/public/orders`, `GET /api/public/orders/{orderCode}?token=...`, `POST /api/public/orders/{orderCode}/cancel?token=...`, `POST /api/public/payments/payos/webhook`, `POST /api/public/payments/payos/{orderCode}/sync`, `POST /api/public/payments/payos/{orderCode}/recreate` |
 | **User** | `GET/PUT /api/user/profile`, `GET/POST /api/user/orders` |
 | **Admin** | `/api/admin/cms/*`, `/api/admin/catalog/products`, `/api/admin/catalog/categories`, `/api/admin/accounts`, `/api/admin/orders` (+ `/{id}/status`, `/{id}/tracking`, `/{id}/customer-info`, `/{id}/payment/sync`), `/api/admin/platforms`, `/api/admin/audit-logs`, `/api/admin/smtp`, `/api/admin/cloudinary`, `/api/admin/media/upload`, `/api/admin/database/*` |

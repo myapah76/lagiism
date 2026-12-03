@@ -1,40 +1,16 @@
 import { catalogService } from '../services/catalog.service';
-import { ProductDto } from '../types/api';
 import { Product } from '../types/store';
+import { mapProductCardToProduct } from './productMapper';
 
-const STALE_TTL_MS = 60_000; // 60s stale-while-revalidate window
-
-const productBySlugCache = new Map<string, Product>();
-const lastRefreshedAt = new Map<string, number>();
-const inFlightRequests = new Map<string, Promise<ProductDto | null>>();
+// Module-level caches for lightweight cards vs. full Product Detail payloads
+const cardCache = new Map<string, Product>();
+const detailCache = new Map<string, Product>();
+const prefetchedSlugs = new Set<string>();
+const inFlightDetailRequests = new Map<string, Promise<Product | null>>();
 const preloadedImageUrls = new Set<string>();
 
 function normalizeSlug(slug: string): string {
   return slug.trim().toLowerCase();
-}
-
-export function seedProductCache(products: Product[]): void {
-  const now = Date.now();
-  for (const product of products) {
-    if (!product?.id) continue;
-    const key = normalizeSlug(product.id);
-    productBySlugCache.set(key, product);
-    if (!lastRefreshedAt.has(key)) {
-      lastRefreshedAt.set(key, now);
-    }
-  }
-}
-
-export function cacheSingleProduct(product: Product): void {
-  if (!product?.id) return;
-  const key = normalizeSlug(product.id);
-  productBySlugCache.set(key, product);
-  lastRefreshedAt.set(key, Date.now());
-}
-
-export function getCachedProduct(slug: string): Product | undefined {
-  if (!slug) return undefined;
-  return productBySlugCache.get(normalizeSlug(slug));
 }
 
 export function preloadImageOnce(url?: string | null): void {
@@ -48,44 +24,132 @@ export function preloadImageOnce(url?: string | null): void {
   img.src = trimmed;
 }
 
-export function prefetchProductForNavigation(product: Product): void {
-  if (!product?.id) return;
-  const key = normalizeSlug(product.id);
-  if (!productBySlugCache.has(key)) {
-    productBySlugCache.set(key, product);
-  }
+function preloadProductMedia(product: Product): void {
   preloadImageOnce(product.image);
   if (product.secondaryImage && product.secondaryImage !== product.image) {
     preloadImageOnce(product.secondaryImage);
   }
+  if (Array.isArray(product.galleryImages)) {
+    for (const url of product.galleryImages) {
+      preloadImageOnce(url);
+    }
+  }
 }
 
-export function refreshProductInBackground(
-  slug: string,
-  force = false
-): Promise<ProductDto | null> {
+export function seedProductCache(products: Product[]): void {
+  for (const product of products) {
+    if (!product?.id) continue;
+    const key = normalizeSlug(product.id);
+    cardCache.set(key, product);
+  }
+}
+
+export function cacheSingleProduct(product: Product): void {
+  if (!product?.id) return;
+  const key = normalizeSlug(product.id);
+  cardCache.set(key, product);
+}
+
+export function getCachedProductDetail(slug: string): Product | undefined {
+  if (!slug) return undefined;
+  return detailCache.get(normalizeSlug(slug));
+}
+
+export function getCachedProduct(slug: string): Product | undefined {
+  if (!slug) return undefined;
+  const key = normalizeSlug(slug);
+  return detailCache.get(key) || cardCache.get(key);
+}
+
+/**
+ * Triggered on ProductCard hover (onMouseEnter) and mobile touch (onTouchStart).
+ * Fetches full ProductDetailResponse once per slug, stores it in detailCache,
+ * and preloads every URL in galleryImages + secondaryImageUrl.
+ */
+export function prefetchProductForNavigation(product: Product): Promise<Product | null> {
+  if (!product?.id) return Promise.resolve(null);
+  const key = normalizeSlug(product.id);
+
+  if (!cardCache.has(key)) {
+    cardCache.set(key, product);
+  }
+
+  // Immediately warm card images while detail JSON is in flight
+  preloadImageOnce(product.image);
+  if (product.secondaryImage && product.secondaryImage !== product.image) {
+    preloadImageOnce(product.secondaryImage);
+  }
+
+  if (detailCache.has(key)) {
+    return Promise.resolve(detailCache.get(key)!);
+  }
+
+  if (prefetchedSlugs.has(key)) {
+    return inFlightDetailRequests.get(key) ?? Promise.resolve(detailCache.get(key) ?? null);
+  }
+
+  prefetchedSlugs.add(key);
+
+  const req = catalogService
+    .getPublicProductBySlug(product.id)
+    .then((dto) => {
+      const fullProduct = mapProductCardToProduct(dto);
+      detailCache.set(key, fullProduct);
+      cardCache.set(key, fullProduct);
+      preloadProductMedia(fullProduct);
+      return fullProduct;
+    })
+    .catch(() => {
+      // Allow a future hover or PDP entry to retry if the prefetch failed
+      prefetchedSlugs.delete(key);
+      return null;
+    })
+    .finally(() => {
+      inFlightDetailRequests.delete(key);
+    });
+
+  inFlightDetailRequests.set(key, req);
+  return req;
+}
+
+/**
+ * Used by the Product Detail Page (/product/:slug).
+ * Returns immediately from detailCache with zero duplicate API call when prefetched;
+ * joins an in-flight hover prefetch if click occurred mid-flight;
+ * otherwise fetches from the API on direct URL entry.
+ */
+export function fetchProductDetail(slug: string): Promise<Product | null> {
   const key = normalizeSlug(slug);
   if (!key) return Promise.resolve(null);
 
-  const last = lastRefreshedAt.get(key) ?? 0;
-  if (!force && Date.now() - last < STALE_TTL_MS) {
-    return Promise.resolve(null);
+  const cached = detailCache.get(key);
+  if (cached) {
+    return Promise.resolve(cached);
   }
 
-  const existing = inFlightRequests.get(key);
-  if (existing) return existing;
+  const existing = inFlightDetailRequests.get(key);
+  if (existing) {
+    return existing;
+  }
 
+  prefetchedSlugs.add(key);
   const req = catalogService
     .getPublicProductBySlug(slug)
     .then((dto) => {
-      lastRefreshedAt.set(key, Date.now());
-      return dto;
+      const fullProduct = mapProductCardToProduct(dto);
+      detailCache.set(key, fullProduct);
+      cardCache.set(key, fullProduct);
+      preloadProductMedia(fullProduct);
+      return fullProduct;
     })
-    .catch(() => null)
+    .catch(() => {
+      prefetchedSlugs.delete(key);
+      return null;
+    })
     .finally(() => {
-      inFlightRequests.delete(key);
+      inFlightDetailRequests.delete(key);
     });
 
-  inFlightRequests.set(key, req);
+  inFlightDetailRequests.set(key, req);
   return req;
 }

@@ -1,19 +1,29 @@
 import { API_ENDPOINTS } from '../constants/api';
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from '../lib/api-client';
-import { CategoryDto, DropCollectionDto, ProductDto } from '../types/api';
+import {
+  CategoryDto,
+  DropCollectionDto,
+  ProductCardResponse,
+  ProductDetailResponse,
+  ProductDto,
+} from '../types/api';
 
 export const catalogService = {
-  listPublicProducts(category?: string, drop?: string): Promise<ProductDto[]> {
+  listPublicProducts(category?: string, drop?: string): Promise<ProductCardResponse[]> {
     const params: Record<string, string> = {};
     if (category && category !== 'ALL') params.category = category;
     if (drop && drop !== 'ALL') params.drop = drop;
-    return apiGet<ProductDto[]>(API_ENDPOINTS.PUBLIC.PRODUCTS, {
+    return apiGet<ProductCardResponse[]>(API_ENDPOINTS.PUBLIC.PRODUCTS, {
       params: Object.keys(params).length > 0 ? params : undefined,
     });
   },
 
-  getPublicProductBySlug(slug: string): Promise<ProductDto> {
-    return apiGet<ProductDto>(
+  listPublicNewArrivalProducts(): Promise<ProductCardResponse[]> {
+    return apiGet<ProductCardResponse[]>(`${API_ENDPOINTS.PUBLIC.PRODUCTS}/new-arrivals`);
+  },
+
+  getPublicProductBySlug(slug: string): Promise<ProductDetailResponse> {
+    return apiGet<ProductDetailResponse>(
       `${API_ENDPOINTS.PUBLIC.PRODUCTS}/${encodeURIComponent(slug)}`
     );
   },

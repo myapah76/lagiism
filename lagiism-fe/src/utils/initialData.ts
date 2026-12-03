@@ -1,8 +1,8 @@
-import { HomepageAggregateDto, ProductDto } from '../types/api';
+import { HomepageAggregateDto, ProductCardResponse, ProductDto } from '../types/api';
 
 export interface InitialStorefrontData {
   homepage?: HomepageAggregateDto;
-  products?: ProductDto[];
+  products?: (ProductCardResponse | ProductDto)[];
 }
 
 let cachedInitialData: InitialStorefrontData | null | undefined;

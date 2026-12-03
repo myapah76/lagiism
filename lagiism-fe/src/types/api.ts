@@ -172,6 +172,38 @@ export interface DropCollectionDto {
   sortOrder: number;
 }
 
+export interface ProductCardResponse {
+  id: number;
+  slug: string;
+  sku: string;
+  name: string;
+  nameVi?: string;
+  priceVnd: number;
+  categoryCode: string;
+  setSlot: 'TOP' | 'BOTTOM' | 'NONE' | string;
+  colorName: string;
+  colorHex: string;
+  sizes: string[];
+  imageUrl: string;
+  secondaryImageUrl?: string;
+  badgeText?: string;
+  outOfStock: boolean;
+  sortOrder: number;
+  dropCode?: string | null;
+}
+
+export interface ProductDetailResponse extends ProductCardResponse {
+  galleryImages?: string[];
+  glbModelSlot?: string;
+  description?: string;
+  gsm?: string;
+  fabric?: string;
+  fit?: string;
+  origin?: string;
+  coordinates?: string;
+  active: boolean;
+}
+
 export interface ProductDto {
   id: number;
   slug: string;

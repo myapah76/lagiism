@@ -21,7 +21,7 @@ import { cmsService } from '../../../services/cms.service';
 import { getAccessToken } from '../../../lib/axios';
 import { useAuthStore } from '../../../stores/auth.store';
 import { useUiStore } from '../../../stores/ui.store';
-import { DropCollectionDto, HomepageAggregateDto, ProductDto } from '../../../types/api';
+import { DropCollectionDto, HomepageAggregateDto } from '../../../types/api';
 import {
   ActiveView,
   BagItem,
@@ -35,10 +35,12 @@ import {
 import { loadPersistedBag, savePersistedBag } from '../../../utils/bagStorage';
 import {
   cacheSingleProduct,
+  fetchProductDetail,
   getCachedProduct,
-  refreshProductInBackground,
+  getCachedProductDetail,
   seedProductCache,
 } from '../../../utils/productCache';
+import { mapProductCardToProduct } from '../../../utils/productMapper';
 import { readInitialStorefrontData } from '../../../utils/initialData';
 import {
   addItemToBag,
@@ -102,47 +104,6 @@ function toSortParam(sort: SortOrder): string | null {
   return null;
 }
 
-function mapProductDto(dto: ProductDto): Product {
-  const validCategory = (
-    ['TEES', 'DENIM', 'OUTERWEAR', 'ACCESSORIES'].includes(dto.categoryCode)
-      ? dto.categoryCode
-      : 'TEES'
-  ) as ProductCategory;
-  const validSlot = (
-    ['TOP', 'BOTTOM', 'NONE'].includes(dto.setSlot) ? dto.setSlot : 'NONE'
-  ) as 'TOP' | 'BOTTOM' | 'NONE';
-  const validSizes = (dto.sizes || ['S', 'M', 'L', 'XL']).filter((s): s is SizeOption =>
-    ['S', 'M', 'L', 'XL'].includes(s)
-  );
-
-  return {
-    id: dto.slug,
-    name: dto.name,
-    nameVi: dto.nameVi || dto.name,
-    priceVnd: dto.priceVnd,
-    category: validCategory,
-    setSlot: validSlot,
-    colorName: dto.colorName,
-    colorHex: dto.colorHex,
-    sizes: validSizes.length > 0 ? validSizes : ['S', 'M', 'L', 'XL'],
-    image: dto.imageUrl,
-    secondaryImage: dto.secondaryImageUrl || dto.imageUrl,
-    galleryImages: dto.galleryImages || [],
-    glbModelSlot: dto.glbModelSlot || '',
-    description: dto.description || '',
-    outOfStock: Boolean(dto.outOfStock),
-    dropCode: dto.dropCode ?? null,
-    specs: {
-      sku: dto.sku,
-      gsm: dto.gsm || '',
-      fabric: dto.fabric || '',
-      fit: dto.fit || '',
-      origin: dto.origin || '',
-      coordinates: dto.coordinates || BRAND_INFO.coordinates,
-    },
-  };
-}
-
 export function StorefrontApp() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -155,9 +116,10 @@ export function StorefrontApp() {
   const initialData = useMemo(() => readInitialStorefrontData(), []);
   const [products, setProducts] = useState<Product[]>(() =>
     initialData?.products && initialData.products.length > 0
-      ? initialData.products.map(mapProductDto)
+      ? initialData.products.map(mapProductCardToProduct)
       : PRODUCTS
   );
+  const [detailBySlug, setDetailBySlug] = useState<Record<string, Product>>({});
   const [homepage, setHomepage] = useState<HomepageAggregateDto | null>(
     () => initialData?.homepage ?? null
   );
@@ -212,7 +174,7 @@ export function StorefrontApp() {
         setHomepage(cmsRes.value);
       }
       if (needsProducts && prodRes.status === 'fulfilled' && prodRes.value && prodRes.value.length > 0) {
-        setProducts(prodRes.value.map(mapProductDto));
+        setProducts(prodRes.value.map(mapProductCardToProduct));
       }
     });
     return () => {
@@ -264,30 +226,35 @@ export function StorefrontApp() {
 
   const selectedProduct = useMemo(() => {
     if (productSlug) {
+      const normalized = productSlug.trim().toLowerCase();
       return (
+        detailBySlug[normalized] ||
+        getCachedProductDetail(productSlug) ||
         getCachedProduct(productSlug) ||
-        products.find((p) => p.id.toLowerCase() === productSlug.toLowerCase()) ||
+        products.find((p) => p.id.toLowerCase() === normalized) ||
         products[0]
       );
     }
     return products[0];
-  }, [productSlug, products]);
+  }, [productSlug, products, detailBySlug]);
 
-  // Silently refresh live inventory for the viewed product in the background (60s stale-while-revalidate)
+  // Hydrate full ProductDetailResponse from detailCache (zero API call if hover-prefetched),
+  // falling back to GET /api/public/catalog/products/:slug only on direct URL entry.
   useEffect(() => {
     if (activeView !== 'PRODUCT_DETAIL' || !productSlug) return;
+    const normalized = productSlug.trim().toLowerCase();
+    const cachedDetail = getCachedProductDetail(productSlug);
+    if (cachedDetail) {
+      setDetailBySlug((prev) =>
+        prev[normalized] === cachedDetail ? prev : { ...prev, [normalized]: cachedDetail }
+      );
+      return;
+    }
+
     let active = true;
-    refreshProductInBackground(productSlug).then((freshDto) => {
-      if (!active || !freshDto) return;
-      const mapped = mapProductDto(freshDto);
-      cacheSingleProduct(mapped);
-      setProducts((prev) => {
-        const idx = prev.findIndex((p) => p.id.toLowerCase() === mapped.id.toLowerCase());
-        if (idx === -1) return [...prev, mapped];
-        const next = [...prev];
-        next[idx] = mapped;
-        return next;
-      });
+    fetchProductDetail(productSlug).then((fullProduct) => {
+      if (!active || !fullProduct) return;
+      setDetailBySlug((prev) => ({ ...prev, [normalized]: fullProduct }));
     });
     return () => {
       active = false;
