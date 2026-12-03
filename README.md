@@ -33,7 +33,7 @@ lagiism/
 │       │   ├── shared/           # ApiResponse<T>, GlobalExceptionHandler, OpenAPI, health
 │       │   └── user/             # Customer profile, storefront checkout, admin order & tracking
 │       └── resources/db/migration/  # Flyway SQL migrations (V1–V15)
-│       └── resources/db/migration/  # Flyway SQL migrations (V1–V19; PostgreSQL V18 in db/vendor/postgresql/)
+│       └── resources/db/migration/  # Flyway SQL migrations (V1–V21; PostgreSQL V18 in db/vendor/postgresql/)
 ├── lagiism-fe/                   # React 19 + Vite storefront & Admin Portal
 │   └── src/
 │       ├── app/routes/           # Centralized lazy-loaded router (AppRoutes.tsx)
@@ -55,6 +55,7 @@ lagiism/
 │       ├── services/             # Typed API service adapters
 │       ├── stores/               # Zustand stores (auth, ui)
 │       └── utils/                # Bag storage, store formatting, order status & platform colors
+├── load-tests/                   # Grafana k6 stress & breakpoint load-testing suite
 ├── docker-compose.yml            # Local full-stack dev (Postgres 16, Redis 7, Backend)
 ├── docker-compose.prod.yml       # Production VPS stack (memory-constrained)
 ├── wrangler.toml / worker.js     # Cloudflare Workers Static Assets + /api/* edge proxy
@@ -67,16 +68,14 @@ lagiism/
 ## Key Features
 
 ### Public Storefront
-- **Editorial Homepage & Catalog:** Hero banner, Lookbook / Origin Story sections, Shop All grid with front/back hover image cross-fade, live **Shop The Set** modular kit builder (driven by CMS `TOP`/`BOTTOM` slot assignments), `OUT OF STOCK` badges & checkout guards, and 2D Product Detail view with multi-image vertical snap gallery, hover preview strip, and sibling colorway switching.
-- **Editorial Homepage & Catalog:** Full-bleed edge-to-edge zero-gap architectural layout, hover category & dynamic `NEW ARRIVALS` mega-menu header, dynamic homepage collection grid filtered by Admin-featured `NEW ARRIVALS` collections, uniform 4-column Archive By Category grid, scroll-direction sticky filter bar on `/shop`, live **Shop The Set** modular kit builder (toggleable on/off in CMS), `OUT OF STOCK` badges & checkout guards, 2D Product Detail view with free-scrolling stacked editorial gallery, sticky details panel, and **Buy Now** checkout shortcut, and 2-column architectural footer with `/policies/:slug` pages.
-- **Customer Accounts & Profile (`/profile`):** Email/password registration & login, Google OAuth, OTP password recovery, dedicated profile & password management, and order history with payment QR codes, shipping codes, and clickable tracking links.
-- **Guest & Member Checkout:** Persistent shopping bag (`localStorage` + 30-day cookie), Bank Transfer (VietQR) checkout with inline QR code directly under shipping details and automatic payment polling, redesigned bilingual (VN + EN) order confirmation & cancellation emails (sent on `CONFIRMED` and `CANCELLED` transitions with embedded LAGIISM logo), and private guest order lookup (`/order/:orderCode?token=...`).
-- **Dedicated Checkout (`/checkout`) & Vietnam/Global Address Autocomplete:** Two-column checkout page with global country selector, cascading Vietnam 2-level administrative picker (34 provinces / 3,321 wards) + debounced street autocomplete backed by `/api/v1/locations/autocomplete` and self-growing `verified_addresses`, server-validated shipping fees, Bank Transfer (VietQR) inline QR with automatic payment polling, bilingual (VN + EN) order confirmation & cancellation emails, and private guest order lookup (`/order/:orderCode?token=...`).
+- **Editorial Homepage & Catalog:** Full-bleed edge-to-edge zero-gap architectural layout, custom `Terminatest` brand font & tightly cropped brand icon favicons, hover category & dynamic `NEW ARRIVALS` mega-menu header, dynamic homepage collection grid filtered by Admin-featured `NEW ARRIVALS` collections, uniform 4-column Archive By Category grid, borderless scroll-direction sticky filter bar on `/shop`, instant product navigation (viewport `<Link>` prefetching, 0ms in-memory product cache handoff, `fetchPriority="high"` hero preload, and 60s `stale-while-revalidate` catalog caching), live **Shop The Set** modular kit builder (toggleable on/off in CMS), `OUT OF STOCK` badges & checkout guards, 2D Product Detail view with free-scrolling stacked editorial gallery, sticky details panel, and **Buy Now** checkout shortcut, and 2-column architectural footer with `/policies/:slug` pages.
+- **Customer Accounts & Profile (`/profile`):** Email/password registration & login, Google OAuth, OTP password recovery, brand icon Profile tab, dedicated profile & password management, and order history (filtering out cancelled unpaid orders) with payment QR codes, shipping codes, and clickable tracking links.
+- **Dedicated Checkout (`/checkout`) & Vietnam/Global Address Autocomplete:** Borderless `JetBrains Mono` two-column checkout page with global country selector, cascading Vietnam 2-level administrative picker (34 provinces / 3,321 wards) + debounced street autocomplete backed by `/api/v1/locations/autocomplete` and self-growing `verified_addresses`, server-validated shipping fees (respecting Admin Free Shipping toggle), right-column inline Bank Transfer (VietQR) with real PayOS beneficiary account details, live 10-minute (`MM:SS`) QR expiration countdown, QR recreation & unpaid order cancellation, bilingual (VN + EN) order confirmation & cancellation emails, and private guest order lookup (`/order/:orderCode?token=...`).
 
 ### Admin Portal (`/admin`)
 - **Overview (`/admin/overview`):** Realized revenue (`DELIVERED` only) vs. `ON HOLD` (`PENDING`, `CONFIRMED`, `SHIPPING`) KPIs, `WEEK` / `MONTH` / `YEAR` / `ALL` range filters, and stacked channel timelines (`ORDERS` / `REVENUE` toggle).
 - **Orders & Platforms (`/admin/orders`, `/admin/orders/platforms`):**
-  - Paginated & searchable orders list (`10 / 20 / 50` per page) with custom colored status & platform channel filter dropdowns, color-coded status badges, and one-click colored next-status buttons (`PENDING → CONFIRMED → SHIPPING → DELIVERED`).
+  - Paginated & searchable orders list (`10 / 20 / 50` per page) with custom colored status & platform channel filter dropdowns, color-coded status badges, one-click colored next-status buttons (`PENDING → CONFIRMED → SHIPPING → DELIVERED`), and a 1-click **FREE SHIPPING (`0₫`)** toggle synced to checkout and backend order calculation.
   - Order Detail modal with editable customer & shipping info (with optional linked user-profile sync toggle and confirmation warning), shipping code & tracking URL editor, status progression rules, and cancel confirmation.
   - Manual order creation for registered users (auto-syncing missing profile defaults) or social/guest orders (defaulting to `BANK` payment).
   - Full CRUD for sales channels/platforms (`WEBSITE` and `INSTAGRAM` seeded as locked defaults) with brand logo color themes and order counts.
@@ -121,7 +120,7 @@ docker compose up -d --build
 ```
 
 Flyway automatically applies migrations `V1`–`V15` on startup. Swagger UI is available at `http://localhost:8080/swagger-ui.html` (dev profile; disabled in production).
-Flyway automatically applies migrations `V1`–`V19` on startup. Swagger UI is available at `http://localhost:8080/swagger-ui.html` (dev profile; disabled in production).
+Flyway automatically applies migrations `V1`–`V21` on startup. Swagger UI is available at `http://localhost:8080/swagger-ui.html` (dev profile; disabled in production).
 
 ### 3. Run Frontend Dev Server
 
@@ -149,7 +148,7 @@ All REST endpoints return the unified `ApiResponse<T>` envelope (`{ success, mes
 | :--- | :--- |
 | **Auth** | `GET /api/auth/csrf`, `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/google`, `POST /api/auth/refresh`, `GET /api/auth/me`, `POST /api/auth/logout`, `POST /api/auth/change-password`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` |
 | **Public** | `GET /api/public/health`, `GET /api/public/homepage`, `GET /api/public/catalog/products`, `GET /api/public/catalog/categories`, `POST /api/public/orders`, `GET /api/public/orders/{orderCode}?token=...`, `POST /api/public/payments/payos/webhook`, `POST /api/public/payments/payos/{orderCode}/sync` |
-| **Public** | `GET /api/public/health`, `GET /api/public/homepage`, `GET /api/public/catalog/products`, `GET /api/public/catalog/categories`, `GET /api/public/catalog/drops`, `GET /api/public/catalog/new-arrivals`, `GET /api/v1/locations/autocomplete`, `POST /api/public/orders`, `GET /api/public/orders/{orderCode}?token=...`, `POST /api/public/payments/payos/webhook`, `POST /api/public/payments/payos/{orderCode}/sync` |
+| **Public** | `GET /api/public/health`, `GET /api/public/homepage`, `GET /api/public/catalog/products`, `GET /api/public/catalog/categories`, `GET /api/public/catalog/drops`, `GET /api/public/catalog/new-arrivals`, `GET /api/v1/locations/autocomplete`, `POST /api/public/orders`, `GET /api/public/orders/{orderCode}?token=...`, `POST /api/public/orders/{orderCode}/cancel?token=...`, `POST /api/public/payments/payos/webhook`, `POST /api/public/payments/payos/{orderCode}/sync`, `POST /api/public/payments/payos/{orderCode}/recreate` |
 | **User** | `GET/PUT /api/user/profile`, `GET/POST /api/user/orders` |
 | **Admin** | `/api/admin/cms/*`, `/api/admin/catalog/products`, `/api/admin/catalog/categories`, `/api/admin/accounts`, `/api/admin/orders` (+ `/{id}/status`, `/{id}/tracking`, `/{id}/customer-info`, `/{id}/payment/sync`), `/api/admin/platforms`, `/api/admin/audit-logs`, `/api/admin/smtp`, `/api/admin/cloudinary`, `/api/admin/media/upload`, `/api/admin/database/*` |
 | **Admin** | `/api/admin/cms/*`, `/api/admin/catalog/products`, `/api/admin/catalog/categories`, `/api/admin/catalog/drops` (+ `/{id}/new-arrival`), `/api/admin/accounts`, `/api/admin/orders` (+ `/{id}/status`, `/{id}/tracking`, `/{id}/customer-info`, `/{id}/payment/sync`), `/api/admin/platforms`, `/api/admin/audit-logs`, `/api/admin/smtp`, `/api/admin/cloudinary`, `/api/admin/media/upload`, `/api/admin/database/*` |
@@ -159,7 +158,7 @@ All REST endpoints return the unified `ApiResponse<T>` envelope (`{ success, mes
 ## Database Migrations (Flyway)
 
 Migrations live in `lagiism-be/src/main/resources/db/migration/` (`V1` through `V15`):
-Migrations live in `lagiism-be/src/main/resources/db/migration/` (`V1` through `V19`, plus PostgreSQL-specific `db/vendor/postgresql/V18`):
+Migrations live in `lagiism-be/src/main/resources/db/migration/` (`V1` through `V21`, plus PostgreSQL-specific `db/vendor/postgresql/V18`):
 - `V1`–`V2`: Initial schema & seed data
 - `V3`–`V4`: User auth, Google OAuth, role refactoring
 - `V5`–`V6`: User profiles, member & guest/admin orders
@@ -175,6 +174,8 @@ Migrations live in `lagiism-be/src/main/resources/db/migration/` (`V1` through `
 - `V16`–`V17`: Vietnam administrative tables (`provinces`, `wards`, `verified_addresses`) & official dataset seed (34 provinces, 3,321 wards)
 - `db/vendor/postgresql/V18`: PostgreSQL `pg_trgm` extension & GIN trigram indexes on `verified_addresses`
 - `V19`: Drops/Collections table (`drops` with `is_new_arrival`) & `products.drop_code`
+- `V20`: PayOS beneficiary account fields (`payos_account_name`, `payos_account_number`, `payos_bank_bin`) on `orders`
+- `V21`: PayOS 10-minute QR expiration timestamp (`payos_expired_at`) on `orders`
 
 ---
 
