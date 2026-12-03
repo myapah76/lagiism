@@ -2,6 +2,8 @@ package com.lagiism.catalog.mapper;
 
 import com.lagiism.catalog.dto.CategoryDto;
 import com.lagiism.catalog.dto.DropCollectionDto;
+import com.lagiism.catalog.dto.ProductCardResponse;
+import com.lagiism.catalog.dto.ProductDetailResponse;
 import com.lagiism.catalog.dto.ProductDto;
 import com.lagiism.catalog.dto.SaveCategoryRequest;
 import com.lagiism.catalog.dto.SaveDropCollectionRequest;
@@ -24,11 +26,60 @@ public class CatalogMapper {
 
     private final ObjectMapper objectMapper;
 
+    public ProductCardResponse toProductCardResponse(Product p) {
+        return new ProductCardResponse(
+                p.getId(),
+                p.getSlug(),
+                p.getSku(),
+                p.getName(),
+                p.getNameVi(),
+                p.getPriceVnd(),
+                p.getCategoryCode(),
+                p.getSetSlot(),
+                p.getColorName(),
+                p.getColorHex(),
+                parseSizes(p.getSizesCsv()),
+                p.getImageUrl(),
+                p.getSecondaryImageUrl(),
+                p.getBadgeText(),
+                p.isOutOfStock(),
+                p.getSortOrder(),
+                p.getDropCode()
+        );
+    }
+
+    public ProductDetailResponse toProductDetailResponse(Product p) {
+        return new ProductDetailResponse(
+                p.getId(),
+                p.getSlug(),
+                p.getSku(),
+                p.getName(),
+                p.getNameVi(),
+                p.getPriceVnd(),
+                p.getCategoryCode(),
+                p.getSetSlot(),
+                p.getColorName(),
+                p.getColorHex(),
+                parseSizes(p.getSizesCsv()),
+                p.getImageUrl(),
+                p.getSecondaryImageUrl(),
+                parseGalleryImages(p.getGalleryImagesJson()),
+                p.getGlbModelSlot(),
+                p.getDescription(),
+                p.getGsm(),
+                p.getFabric(),
+                p.getFit(),
+                p.getOrigin(),
+                p.getCoordinates(),
+                p.getBadgeText(),
+                p.isActive(),
+                p.isOutOfStock(),
+                p.getSortOrder(),
+                p.getDropCode()
+        );
+    }
+
     public ProductDto toProductDto(Product p) {
-        List<String> sizeList = Arrays.stream((p.getSizesCsv() != null ? p.getSizesCsv() : "S,M,L,XL").split(","))
-                .map(String::trim)
-                .filter(s -> !s.isBlank())
-                .toList();
         return new ProductDto(
                 p.getId(),
                 p.getSlug(),
@@ -40,7 +91,7 @@ public class CatalogMapper {
                 p.getSetSlot(),
                 p.getColorName(),
                 p.getColorHex(),
-                sizeList,
+                parseSizes(p.getSizesCsv()),
                 p.getImageUrl(),
                 p.getImagePublicId(),
                 p.getSecondaryImageUrl(),
@@ -59,6 +110,13 @@ public class CatalogMapper {
                 p.getSortOrder(),
                 p.getDropCode()
         );
+    }
+
+    private List<String> parseSizes(String sizesCsv) {
+        return Arrays.stream((sizesCsv != null ? sizesCsv : "S,M,L,XL").split(","))
+                .map(String::trim)
+                .filter(s -> !s.isBlank())
+                .toList();
     }
 
     public void applyProductRequest(Product product, SaveProductRequest req) {

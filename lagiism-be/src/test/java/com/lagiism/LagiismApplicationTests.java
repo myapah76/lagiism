@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.cache.CacheManager;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
@@ -38,6 +39,9 @@ class LagiismApplicationTests {
         @Autowired
         private OtpStore otpStore;
 
+        @Autowired
+        private CacheManager cacheManager;
+
         @MockitoBean
         private GoogleTokenVerifierService googleTokenVerifierService;
 
@@ -62,7 +66,45 @@ class LagiismApplicationTests {
                 mockMvc.perform(get("/api/public/catalog/products"))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.success").value(true))
-                                .andExpect(jsonPath("$.data.length()").value(8));
+                                .andExpect(jsonPath("$.data.length()").value(8))
+                                .andExpect(jsonPath("$.data[0].slug").value("lg-tee-01"))
+                                .andExpect(jsonPath("$.data[0].description").doesNotExist())
+                                .andExpect(jsonPath("$.data[0].galleryImages").doesNotExist())
+                                .andExpect(jsonPath("$.data[0].glbModelSlot").doesNotExist());
+
+                mockMvc.perform(get("/api/public/products"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.success").value(true))
+                                .andExpect(jsonPath("$.data.length()").value(8))
+                                .andExpect(jsonPath("$.data[0].description").doesNotExist())
+                                .andExpect(jsonPath("$.data[0].gsm").doesNotExist())
+                                .andExpect(jsonPath("$.data[0].fabric").doesNotExist())
+                                .andExpect(jsonPath("$.data[0].fit").doesNotExist())
+                                .andExpect(jsonPath("$.data[0].origin").doesNotExist())
+                                .andExpect(jsonPath("$.data[0].coordinates").doesNotExist())
+                                .andExpect(jsonPath("$.data[0].galleryImages").doesNotExist())
+                                .andExpect(jsonPath("$.data[0].glbModelSlot").doesNotExist())
+                                .andExpect(jsonPath("$.data[0].imagePublicId").doesNotExist())
+                                .andExpect(jsonPath("$.data[0].secondaryImagePublicId").doesNotExist())
+                                .andExpect(jsonPath("$.data[0].active").doesNotExist());
+
+                mockMvc.perform(get("/api/public/products/new-arrivals"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.success").value(true))
+                                .andExpect(jsonPath("$.data[0].description").doesNotExist())
+                                .andExpect(jsonPath("$.data[0].galleryImages").doesNotExist())
+                                .andExpect(jsonPath("$.data[0].active").doesNotExist());
+
+                mockMvc.perform(get("/api/public/products/lg-tee-01"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.success").value(true))
+                                .andExpect(jsonPath("$.data.slug").value("lg-tee-01"))
+                                .andExpect(jsonPath("$.data.description").isNotEmpty())
+                                .andExpect(jsonPath("$.data.gsm").isNotEmpty())
+                                .andExpect(jsonPath("$.data.galleryImages").isArray());
+
+                assertThat(cacheManager.getCache("product-detail")).isNotNull();
+                assertThat(cacheManager.getCache("product-detail").get("lg-tee-01")).isNotNull();
 
                 mockMvc.perform(get("/api/public/catalog/categories"))
                                 .andExpect(status().isOk())

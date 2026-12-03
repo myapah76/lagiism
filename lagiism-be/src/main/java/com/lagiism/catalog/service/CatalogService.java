@@ -11,12 +11,17 @@ import com.lagiism.catalog.repository.DropCollectionRepository;
 import com.lagiism.catalog.repository.ProductRepository;
 import com.lagiism.cloudinary.CloudinaryService;
 import com.lagiism.shared.BadRequestException;
+import com.lagiism.shared.CacheConfig;
 import com.lagiism.shared.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -30,7 +35,11 @@ public class CatalogService {
     private final CatalogMapper catalogMapper;
 
     @Transactional(readOnly = true)
-    public List<ProductDto> listPublicProducts(String categoryCode, String dropCode) {
+    @Cacheable(
+            value = CacheConfig.PRODUCT_LIST_CACHE,
+            key = "'cards:' + (#categoryCode == null ? 'all' : #categoryCode.trim().toLowerCase()) + ':' + (#dropCode == null ? 'all' : #dropCode.trim().toLowerCase())"
+    )
+    public List<ProductCardResponse> listPublicProducts(String categoryCode, String dropCode) {
         boolean hasCategory = categoryCode != null && !categoryCode.isBlank() && !categoryCode.equalsIgnoreCase("ALL");
         boolean hasDrop = dropCode != null && !dropCode.isBlank() && !dropCode.equalsIgnoreCase("ALL");
         List<Product> products;
@@ -44,14 +53,36 @@ public class CatalogService {
         } else {
             products = productRepository.findAllByActiveTrueOrderBySortOrderAsc();
         }
-        return products.stream().map(catalogMapper::toProductDto).toList();
+        return products.stream().map(catalogMapper::toProductCardResponse).toList();
     }
 
     @Transactional(readOnly = true)
-    public ProductDto getPublicProductBySlug(String slug) {
+    @Cacheable(value = CacheConfig.PRODUCT_LIST_CACHE, key = "'new-arrivals'")
+    public List<ProductCardResponse> listPublicNewArrivalProducts() {
+        Set<String> newArrivalDropCodes = dropCollectionRepository
+                .findAllByActiveTrueAndNewArrivalTrueOrderBySortOrderAscIdAsc()
+                .stream()
+                .map(DropCollection::getCode)
+                .filter(code -> code != null && !code.isBlank())
+                .map(String::toLowerCase)
+                .collect(Collectors.toSet());
+
+        List<Product> activeProducts = productRepository.findAllByActiveTrueOrderBySortOrderAsc();
+        if (newArrivalDropCodes.isEmpty()) {
+            return activeProducts.stream().map(catalogMapper::toProductCardResponse).toList();
+        }
+        return activeProducts.stream()
+                .filter(p -> p.getDropCode() != null && newArrivalDropCodes.contains(p.getDropCode().toLowerCase()))
+                .map(catalogMapper::toProductCardResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    @Cacheable(value = CacheConfig.PRODUCT_DETAIL_CACHE, key = "#slug == null ? '' : #slug.trim().toLowerCase()")
+    public ProductDetailResponse getPublicProductBySlug(String slug) {
         return productRepository.findBySlugIgnoreCase(slug)
                 .filter(Product::isActive)
-                .map(catalogMapper::toProductDto)
+                .map(catalogMapper::toProductDetailResponse)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + slug));
     }
 
@@ -77,6 +108,7 @@ public class CatalogService {
     }
 
     @Transactional
+    @CacheEvict(value = {CacheConfig.PRODUCT_DETAIL_CACHE, CacheConfig.PRODUCT_LIST_CACHE}, allEntries = true)
     public ProductDto saveProduct(Long id, SaveProductRequest req, String actorEmail) {
         Product product = (id != null)
                 ? productRepository.findById(id)
@@ -92,6 +124,7 @@ public class CatalogService {
     }
 
     @Transactional
+    @CacheEvict(value = {CacheConfig.PRODUCT_DETAIL_CACHE, CacheConfig.PRODUCT_LIST_CACHE}, allEntries = true)
     public void deleteProduct(Long id, String actorEmail) {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + id));
@@ -154,6 +187,7 @@ public class CatalogService {
     }
 
     @Transactional
+    @CacheEvict(value = CacheConfig.PRODUCT_LIST_CACHE, allEntries = true)
     public DropCollectionDto saveDrop(Long id, SaveDropCollectionRequest req, String actorEmail) {
         String normalizedCode = req.code().trim().toLowerCase();
         dropCollectionRepository.findByCodeIgnoreCase(normalizedCode)
@@ -177,6 +211,7 @@ public class CatalogService {
     }
 
     @Transactional
+    @CacheEvict(value = CacheConfig.PRODUCT_LIST_CACHE, allEntries = true)
     public DropCollectionDto setDropNewArrival(Long id, boolean newArrival, String actorEmail) {
         DropCollection drop = dropCollectionRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Drop not found: " + id));
@@ -189,6 +224,7 @@ public class CatalogService {
     }
 
     @Transactional
+    @CacheEvict(value = CacheConfig.PRODUCT_LIST_CACHE, allEntries = true)
     public void deleteDrop(Long id, String actorEmail) {
         DropCollection drop = dropCollectionRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Drop not found: " + id));
