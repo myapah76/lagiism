@@ -53,6 +53,18 @@ public class Order {
     @Column(name = "payos_qr_code", columnDefinition = "TEXT")
     private String payosQrCode;
 
+    @Column(name = "payos_account_name", length = 160)
+    private String payosAccountName;
+
+    @Column(name = "payos_account_number", length = 60)
+    private String payosAccountNumber;
+
+    @Column(name = "payos_bank_bin", length = 20)
+    private String payosBankBin;
+
+    @Column(name = "payos_expired_at")
+    private Instant payosExpiredAt;
+
     @Column(name = "paid_at")
     private Instant paidAt;
 

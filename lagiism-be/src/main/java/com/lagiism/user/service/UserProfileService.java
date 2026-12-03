@@ -5,6 +5,7 @@ import com.lagiism.account.repository.UserRepository;
 import com.lagiism.account.service.AuditLogService;
 import com.lagiism.catalog.entity.Product;
 import com.lagiism.catalog.repository.ProductRepository;
+import com.lagiism.cms.repository.SiteSettingRepository;
 import com.lagiism.email.service.EmailService;
 import com.lagiism.location.service.AddressAutocompleteService;
 import com.lagiism.payment.service.PayOsService;
@@ -41,6 +42,7 @@ public class UserProfileService {
     private final UserRepository userRepository;
     private final OrderRepository orderRepository;
     private final ProductRepository productRepository;
+    private final SiteSettingRepository siteSettingRepository;
     private final UserModuleMapper mapper;
     private final AuditLogService auditLogService;
     private final PayOsService payOsService;
@@ -69,6 +71,7 @@ public class UserProfileService {
         User user = getUserByEmail(email);
         return orderRepository.findAllByUserIdOrderByCreatedAtDesc(user.getId())
                 .stream()
+                .filter(order -> !"CANCELLED".equalsIgnoreCase(order.getStatus()))
                 .map(mapper::toOrderDto)
                 .toList();
     }
@@ -142,6 +145,12 @@ public class UserProfileService {
     }
 
     private long resolveShippingFeeVnd(String countryId, String provinceCode, String shippingMethod, Long requestedFee) {
+        boolean freeShipping = siteSettingRepository.findBySettingKey("free_shipping_enabled")
+                .map(s -> "true".equalsIgnoreCase(s.getSettingValue()))
+                .orElse(false);
+        if (freeShipping) {
+            return 0L;
+        }
         String country = (countryId == null || countryId.isBlank()) ? "VN" : countryId.trim().toUpperCase();
         if (!"VN".equals(country)) {
             return 250_000L;
@@ -298,6 +307,58 @@ public class UserProfileService {
     }
 
     @Transactional
+    public OrderDto recreatePaymentQr(String orderCode) {
+        Order order = orderRepository.findByOrderCode(orderCode.trim())
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + orderCode));
+        if ("PAID".equalsIgnoreCase(order.getPaymentStatus())) {
+            return mapper.toOrderDto(order);
+        }
+        if ("CANCELLED".equalsIgnoreCase(order.getStatus())) {
+            throw new BadRequestException("Cannot recreate QR for a cancelled order");
+        }
+        if (!isTransferPayment(order.getPaymentMethod())) {
+            throw new BadRequestException("Order does not use bank transfer payment");
+        }
+        payOsService.createPaymentLink(order).ifPresentOrElse(link -> {
+            order.setPayosOrderCode(link.payosOrderCode());
+            order.setPayosCheckoutUrl(link.checkoutUrl());
+            order.setPayosQrCode(link.qrCode());
+            order.setPayosAccountName(link.accountName());
+            order.setPayosAccountNumber(link.accountNumber());
+            order.setPayosBankBin(link.bankBin());
+            order.setPayosExpiredAt(link.expiredAt());
+            order.setPaymentStatus("PENDING");
+        }, () -> {
+            throw new BadRequestException("Unable to recreate payment QR right now. Please try again.");
+        });
+        return mapper.toOrderDto(orderRepository.save(order));
+    }
+
+    @Transactional
+    public OrderDto cancelUnpaidOrder(String orderCode, String token) {
+        if (token == null || token.isBlank()) {
+            throw new ResourceNotFoundException("Order not found");
+        }
+        Order order = orderRepository.findByOrderCode(orderCode.trim())
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+        String expected = order.getPublicAccessToken();
+        if (expected == null || expected.isBlank() || !MessageDigest.isEqual(
+                expected.getBytes(StandardCharsets.UTF_8),
+                token.trim().getBytes(StandardCharsets.UTF_8))) {
+            throw new ResourceNotFoundException("Order not found");
+        }
+        if ("PAID".equalsIgnoreCase(order.getPaymentStatus())) {
+            throw new BadRequestException("Cannot cancel an order that has already been paid");
+        }
+        order.setStatus("CANCELLED");
+        order.setPaymentStatus("CANCELLED");
+        Order saved = orderRepository.save(order);
+        auditLogService.record("customer", "ORDER_CANCELLED", "ORDER", saved.getOrderCode(),
+                "Unpaid order cancelled by customer during checkout");
+        return mapper.toOrderDto(saved);
+    }
+
+    @Transactional
     public OrderDto syncOrGeneratePayosAdmin(Long orderId, String actorEmail) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + orderId));
@@ -320,6 +381,10 @@ public class UserProfileService {
                     order.setPayosOrderCode(link.payosOrderCode());
                     order.setPayosCheckoutUrl(link.checkoutUrl());
                     order.setPayosQrCode(link.qrCode());
+                    order.setPayosAccountName(link.accountName());
+                    order.setPayosAccountNumber(link.accountNumber());
+                    order.setPayosBankBin(link.bankBin());
+                    order.setPayosExpiredAt(link.expiredAt());
                 });
                 return orderRepository.save(order);
             }
@@ -472,6 +537,10 @@ public class UserProfileService {
                 order.setPayosOrderCode(link.payosOrderCode());
                 order.setPayosCheckoutUrl(link.checkoutUrl());
                 order.setPayosQrCode(link.qrCode());
+                order.setPayosAccountName(link.accountName());
+                order.setPayosAccountNumber(link.accountNumber());
+                order.setPayosBankBin(link.bankBin());
+                order.setPayosExpiredAt(link.expiredAt());
             });
         }
 

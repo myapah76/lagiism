@@ -53,6 +53,7 @@ public class PayOsService {
 
         long payosOrderCode = generatePayOsOrderCode();
         long amount = order.getTotalVnd();
+        Instant expiresAt = Instant.now().plusSeconds(600);
         // PayOS limits description to 25 chars for non-linked bank accounts
         String description = sanitizeDescription(order.getOrderCode());
         String returnUrl = properties.getReturnUrl();
@@ -87,6 +88,7 @@ public class PayOsService {
         body.put("items", items);
         body.put("cancelUrl", cancelUrl);
         body.put("returnUrl", returnUrl);
+        body.put("expiredAt", expiresAt.getEpochSecond());
         body.put("signature", signature);
 
         try {
@@ -109,7 +111,11 @@ public class PayOsService {
                 String checkoutUrl = data.path("checkoutUrl").asString(null);
                 String qrCode = data.path("qrCode").asString(null);
                 String status = data.path("status").asString("PENDING");
-                return Optional.of(new PayOsPaymentLinkResult(payosOrderCode, checkoutUrl, qrCode, status));
+                String accountName = data.path("accountName").asString(null);
+                String accountNumber = data.path("accountNumber").asString(null);
+                String bankBin = data.path("bin").asString(null);
+                return Optional.of(new PayOsPaymentLinkResult(
+                        payosOrderCode, checkoutUrl, qrCode, status, accountName, accountNumber, bankBin, expiresAt));
             }
 
             log.error("PayOS createPaymentLink failed for order {}: HTTP {}, code={}, desc={}",

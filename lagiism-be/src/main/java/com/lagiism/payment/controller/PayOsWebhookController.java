@@ -44,4 +44,9 @@ public class PayOsWebhookController {
     public ApiResponse<OrderDto> syncOrderPayment(@PathVariable String orderCode) {
         return ApiResponse.ok("Payment status synced", userProfileService.syncPaymentByOrderCode(orderCode));
     }
+
+    @PostMapping("/{orderCode}/recreate")
+    public ApiResponse<OrderDto> recreatePaymentQr(@PathVariable String orderCode) {
+        return ApiResponse.ok("Payment QR recreated", userProfileService.recreatePaymentQr(orderCode));
+    }
 }

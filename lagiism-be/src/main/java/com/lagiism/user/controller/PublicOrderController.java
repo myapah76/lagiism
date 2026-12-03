@@ -25,4 +25,10 @@ public class PublicOrderController {
                                                 @RequestParam("token") String token) {
         return ApiResponse.ok(userProfileService.getPublicOrderByCodeAndToken(orderCode, token));
     }
+
+    @PostMapping("/{orderCode}/cancel")
+    public ApiResponse<OrderDto> cancelPublicOrder(@PathVariable String orderCode,
+                                                   @RequestParam("token") String token) {
+        return ApiResponse.ok("Order cancelled", userProfileService.cancelUnpaidOrder(orderCode, token));
+    }
 }
