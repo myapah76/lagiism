@@ -13,9 +13,9 @@ export function mapProductCardToProduct(
   const validSlot = (
     ['TOP', 'BOTTOM', 'NONE'].includes(dto.setSlot) ? dto.setSlot : 'NONE'
   ) as 'TOP' | 'BOTTOM' | 'NONE';
-  const validSizes = (dto.sizes || ['S', 'M', 'L', 'XL']).filter((s): s is SizeOption =>
-    ['S', 'M', 'L', 'XL'].includes(s)
-  );
+  const validSizes = (dto.sizes && dto.sizes.length > 0 ? dto.sizes : ['1', '2', '3', '4'])
+    .map((s) => s.trim())
+    .filter((s): s is SizeOption => Boolean(s));
   const detail = dto as Partial<ProductDetailResponse>;
 
   return {
@@ -27,7 +27,7 @@ export function mapProductCardToProduct(
     setSlot: validSlot,
     colorName: dto.colorName,
     colorHex: dto.colorHex,
-    sizes: validSizes.length > 0 ? validSizes : ['S', 'M', 'L', 'XL'],
+    sizes: validSizes.length > 0 ? validSizes : ['1', '2', '3', '4'],
     image: dto.imageUrl,
     secondaryImage: dto.secondaryImageUrl || dto.imageUrl,
     galleryImages: detail.galleryImages || [],

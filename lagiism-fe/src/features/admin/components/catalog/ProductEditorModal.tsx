@@ -15,7 +15,7 @@ const EMPTY_PRODUCT: Omit<ProductDto, 'id'> = {
   setSlot: 'NONE',
   colorName: '#2C2C2E',
   colorHex: '#2C2C2E',
-  sizes: ['S', 'M', 'L', 'XL'],
+  sizes: ['1', '2', '3', '4'],
   imageUrl: '',
   imagePublicId: '',
   secondaryImageUrl: '',
@@ -35,7 +35,7 @@ const EMPTY_PRODUCT: Omit<ProductDto, 'id'> = {
   dropCode: 'drop-01',
 };
 
-const AVAILABLE_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'OS'] as const;
+const AVAILABLE_SIZES = ['0', '1', '2', '3', '4', 'OS'] as const;
 
 interface ProductEditorModalProps {
   isOpen: boolean;

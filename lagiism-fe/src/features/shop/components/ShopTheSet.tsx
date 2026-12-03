@@ -31,7 +31,7 @@ interface ShopTheSetProps {
   onSelectProduct: (product: Product) => void;
 }
 
-const SIZES: SizeOption[] = ['S', 'M', 'L', 'XL'];
+const SIZES: SizeOption[] = ['1', '2', '3', '4'];
 const TILT_PATTERN = [-1.4, 1.1, -0.8, 1.3, 0.9, -1.2, 1.0, -0.9];
 
 function productToArtifact(product: Product, index: number): CustomizeArtifact {
@@ -124,8 +124,8 @@ export const ShopTheSet: React.FC<ShopTheSetProps> = ({
     }
   }, [topProducts, bottomProducts, lastTopId, lastBottomId]);
 
-  const [topSize, setTopSize] = useState<SizeOption>('L');
-  const [bottomSize, setBottomSize] = useState<SizeOption>('L');
+  const [topSize, setTopSize] = useState<SizeOption>('2');
+  const [bottomSize, setBottomSize] = useState<SizeOption>('2');
 
   const activePreset = PRESET_SETS[presetIndex];
   const presetPair = presetPairings[presetIndex] ?? presetPairings[0];

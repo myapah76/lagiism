@@ -4,7 +4,7 @@ export type DropFilterCategory = 'ALL' | 'TEES' | 'DENIM' | 'OUTERWEAR';
 
 export type ShopAllCategory = 'ALL' | ProductCategory;
 
-export type SizeOption = 'S' | 'M' | 'L' | 'XL';
+export type SizeOption = string;
 
 export type ActiveView = 'HOME' | 'SHOP_ALL' | 'PRODUCT_DETAIL' | 'ABOUT' | 'PROFILE';
 
