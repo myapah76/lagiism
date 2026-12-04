@@ -43,7 +43,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
       <aside className="relative z-10 w-full max-w-md bg-white border-l border-black h-full flex flex-col justify-between">
         {/* Drawer Header */}
         <div className="px-5 py-4 border-b border-black flex items-center justify-between bg-white">
-          <h2 className="font-mono text-xs font-bold uppercase tracking-[0.06em] text-black">
+          <h2 className="font-mono text-xs font-normal uppercase tracking-[0.06em] text-black">
             SHOPPING BAG ({items.reduce((s, i) => s + i.quantity, 0)})
           </h2>
           <button
@@ -66,7 +66,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="mt-4 bg-black text-white px-5 py-2.5 font-mono text-[11px] font-bold uppercase cursor-pointer"
+                className="mt-4 bg-black text-white px-5 py-2.5 font-mono text-[11px] font-normal uppercase cursor-pointer"
               >
                 EXPLORE DROP 01
               </button>
@@ -84,7 +84,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                   <div className="flex-1 min-w-0 flex flex-col justify-between">
                     <div>
                       <div className="flex items-start justify-between gap-2">
-                        <span className="text-xs font-bold uppercase tracking-[-0.02em] text-black leading-tight">
+                        <span className="font-mono text-xs font-normal uppercase tracking-[0.02em] text-black leading-tight">
                           {item.name}
                         </span>
                         <button
@@ -112,7 +112,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                         >
                           <Minus size={12} />
                         </button>
-                        <span className="font-mono-tabular text-xs font-bold px-2.5">
+                        <span className="font-mono-tabular text-xs font-normal px-2.5">
                           {item.quantity}
                         </span>
                         <button
@@ -125,7 +125,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                         </button>
                       </div>
 
-                      <span className="font-mono-tabular text-xs font-bold text-black">
+                      <span className="font-mono-tabular text-xs font-normal text-black">
                         {formatVND(item.priceVnd * item.quantity)}
                       </span>
                     </div>
@@ -145,7 +145,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
               </span>
               <span
                 data-testid="bag-subtotal"
-                className="font-mono-tabular text-lg font-bold text-black"
+                className="font-mono-tabular text-lg font-normal text-black"
               >
                 {formatVND(subtotal)}
               </span>
@@ -156,7 +156,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
             <button
               type="button"
               onClick={onProceedToCheckout}
-              className="w-full bg-black text-white border border-black py-3.5 text-xs font-bold uppercase tracking-[0.08em] hover:bg-white hover:text-black transition-colors cursor-pointer"
+              className="w-full bg-black text-white border border-black py-3.5 font-mono text-xs font-normal uppercase tracking-[0.08em] hover:bg-white hover:text-black transition-colors cursor-pointer"
             >
               PROCEED TO CHECKOUT
             </button>

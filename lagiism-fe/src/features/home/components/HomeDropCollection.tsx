@@ -56,7 +56,7 @@ export const HomeDropCollection: React.FC<HomeDropCollectionProps> = ({
                 role="tab"
                 aria-selected={activeCategory === tab.id}
                 onClick={() => onCategoryChange(tab.id)}
-                className={`min-h-[40px] font-mono text-[11px] font-bold uppercase tracking-[0.06em] px-4 py-2 border border-[#111111] cursor-pointer transition-colors whitespace-nowrap ${
+                className={`min-h-[40px] font-mono text-[11px] font-bold uppercase tracking-[0.06em] px-4 py-2 border-0 rounded-none cursor-pointer transition-colors whitespace-nowrap ${
                   activeCategory === tab.id
                     ? 'bg-[#0E0E0E] text-[#F4F3EF]'
                     : 'bg-[#F4F3EF] text-[#111111] hover:bg-[#EAE8E1]'
@@ -78,7 +78,7 @@ export const HomeDropCollection: React.FC<HomeDropCollectionProps> = ({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-0 border-0 rounded-none">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 px-3 py-3 border-0 rounded-none">
             {visibleProducts.map((product) => (
               <div key={product.id} data-reveal-card className="min-w-0">
                 <ProductCard

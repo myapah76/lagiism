@@ -28,8 +28,6 @@ const CATEGORIES: { id: ShopAllCategory; label: string }[] = [
   { id: 'ALL', label: 'ALL' },
   { id: 'TEES', label: 'TEES' },
   { id: 'DENIM', label: 'DENIM' },
-  { id: 'OUTERWEAR', label: 'OUTERWEAR' },
-  { id: 'ACCESSORIES', label: 'ACCESSORIES' },
 ];
 
 export const ShopAllView: React.FC<ShopAllViewProps> = ({
@@ -312,7 +310,7 @@ export const ShopAllView: React.FC<ShopAllViewProps> = ({
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-0 border-0 rounded-none">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 px-3 py-3 border-0 rounded-none">
               {visibleProducts.map((product) => (
                 <div key={product.id} data-reveal-card className="min-w-0">
                   <ProductCard
@@ -332,7 +330,7 @@ export const ShopAllView: React.FC<ShopAllViewProps> = ({
                 </div>
               ) : (
                 <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#767676] py-4 w-full text-center">
-                  SHOWING ALL {filtered.length}
+                  ALL
                 </div>
               )}
             </div>

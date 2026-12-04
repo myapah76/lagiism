@@ -52,19 +52,10 @@ const CATEGORIES: CategoryNavItem[] = [
     to: '/shop?category=jeans',
     subcategories: [
       { label: 'All Denim', to: '/shop?category=jeans' },
-      { label: 'Hand-Distressed Raw Denim', to: '/shop?category=jeans&q=raw' },
-      { label: 'Wide-Leg Carpenter Denim', to: '/shop?category=jeans&q=carpenter' },
+      { label: 'Raw Denim (13oz)', to: '/shop?category=jeans&q=raw' },
+      { label: 'Glossy Coated Denim', to: '/shop?category=jeans&q=coated' },
+      { label: 'Washed Blue Denim', to: '/shop?category=jeans&q=washed' },
     ],
-  },
-  {
-    slug: 'outerwears',
-    label: 'Outerwears',
-    to: '/shop?category=outerwears',
-  },
-  {
-    slug: 'accessories',
-    label: 'Accessories',
-    to: '/shop?category=accessories',
   },
 ];
 
@@ -87,18 +78,6 @@ const NAV_TABS: NavTabConfig[] = [
     label: 'SHOP ALL',
     href: '/shop',
     megaMenuCategorySlug: 'all',
-  },
-  {
-    key: 'T_SHIRTS',
-    label: 'T-SHIRTS',
-    href: '/shop?category=t-shirts',
-    megaMenuCategorySlug: 't-shirts',
-  },
-  {
-    key: 'DENIM',
-    label: 'DENIM',
-    href: '/shop?category=jeans',
-    megaMenuCategorySlug: 'jeans',
   },
   {
     key: 'ABOUT',
@@ -192,6 +171,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   const handleNavMouseEnter = (tab: NavTabConfig) => {
     clearHoverTimer();
+    setProfileMenuOpen(false);
     if (!tab.megaMenuCategorySlug) {
       setActiveMegaMenu(null);
       return;
@@ -303,6 +283,7 @@ export const Header: React.FC<HeaderProps> = ({
                   type="button"
                   onMouseEnter={() => handleNavMouseEnter(tab)}
                   onFocus={() => {
+                    setProfileMenuOpen(false);
                     if (hasMegaMenu) {
                       setActiveMegaMenu(tab.key as MegaMenuKey);
                     } else {
@@ -311,7 +292,7 @@ export const Header: React.FC<HeaderProps> = ({
                   }}
                   onClick={() => handleRouteGo(tab.href)}
                   aria-expanded={hasMegaMenu ? isHovered : undefined}
-                  className={`rounded-none font-mono text-[11px] font-medium tracking-widest uppercase text-[#111111] whitespace-nowrap cursor-pointer transition-colors px-2.5 py-1 border ${isHovered
+                  className={`rounded-none font-mono text-[11px] font-normal tracking-widest uppercase text-[#111111] whitespace-nowrap cursor-pointer transition-colors px-2.5 py-1 border ${isHovered
                     ? 'border-[#111111] bg-[#F4F3EF]'
                     : 'border-transparent hover:border-[#111111]'
                     }`}
@@ -343,22 +324,25 @@ export const Header: React.FC<HeaderProps> = ({
               setMobileMenuOpen(false);
               onNavigate('HOME');
             }}
-            className="absolute left-1/2 -translate-x-1/2 min-h-[44px] inline-flex items-center text-base md:text-lg font-black tracking-[-0.04em] uppercase text-[#0E0E0E] whitespace-nowrap cursor-pointer"
+            className="absolute left-1/2 -translate-x-1/2 min-h-[44px] inline-flex items-center text-base md:text-lg font-normal tracking-[-0.04em] uppercase text-[#0E0E0E] whitespace-nowrap cursor-pointer"
           >
             {BRAND_INFO.name}
           </button>
 
-          {/* Right Utility Actions: TÀI KHOẢN & GIỎ HÀNG (N) */}
+          {/* Right Utility Actions: ACCOUNT & BAG (N) */}
           <div className="flex items-center gap-4 md:gap-5 shrink-0">
             {user ? (
               <div ref={profileMenuRef} className="relative hidden sm:block">
                 <button
                   type="button"
-                  onClick={() => setProfileMenuOpen((v) => !v)}
+                  onClick={() => {
+                    closeMegaMenu();
+                    setProfileMenuOpen((v) => !v);
+                  }}
                   aria-expanded={profileMenuOpen}
-                  className="inline-flex items-center gap-1 font-mono text-[11px] font-medium tracking-widest uppercase text-[#111111] hover:text-[#9E3E24] whitespace-nowrap cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1 font-mono text-[11px] font-normal tracking-widest uppercase text-[#111111] hover:text-[#9E3E24] whitespace-nowrap cursor-pointer transition-colors"
                 >
-                  <span>TÀI KHOẢN</span>
+                  <span>ACCOUNT</span>
                   <ChevronDown
                     size={12}
                     aria-hidden="true"
@@ -372,10 +356,10 @@ export const Header: React.FC<HeaderProps> = ({
                     className="absolute right-0 top-full mt-2 w-56 bg-[#F4F3EF] border border-[#111111] z-50"
                   >
                     <div className="px-3.5 py-2.5 border-b border-[#D4D2CA] bg-[#EAE8E1]/60">
-                      <p className="font-mono text-[10px] font-bold uppercase text-[#111111] truncate">
+                      <p className="font-mono text-[10px] font-normal uppercase text-[#111111] truncate">
                         {user.fullName || 'LAGIISM MEMBER'}
                       </p>
-                      <p className="font-mono text-[10px] text-[#6E6D68] truncate">
+                      <p className="font-mono text-[10px] font-normal text-[#6E6D68] truncate">
                         {user.email}
                       </p>
                     </div>
@@ -387,10 +371,10 @@ export const Header: React.FC<HeaderProps> = ({
                         closeMegaMenu();
                         onNavigate('PROFILE');
                       }}
-                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 font-mono text-[11px] font-bold uppercase text-[#111111] hover:bg-[#111111] hover:text-[#F4F3EF] cursor-pointer transition-colors"
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 font-mono text-[11px] font-normal uppercase text-[#111111] hover:bg-[#111111] hover:text-[#F4F3EF] cursor-pointer transition-colors"
                     >
                       <UserIcon size={13} aria-hidden="true" />
-                      <span>HỒ SƠ CÁ NHÂN</span>
+                      <span>PROFILE</span>
                     </button>
                     <button
                       type="button"
@@ -400,19 +384,19 @@ export const Header: React.FC<HeaderProps> = ({
                         closeMegaMenu();
                         navigate('/profile?tab=HISTORY');
                       }}
-                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 border-t border-[#D4D2CA] font-mono text-[11px] font-bold uppercase text-[#111111] hover:bg-[#111111] hover:text-[#F4F3EF] cursor-pointer transition-colors"
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 border-t border-[#D4D2CA] font-mono text-[11px] font-normal uppercase text-[#111111] hover:bg-[#111111] hover:text-[#F4F3EF] cursor-pointer transition-colors"
                     >
                       <Package size={13} aria-hidden="true" />
-                      <span>ĐƠN HÀNG CỦA TÔI</span>
+                      <span>ORDERS</span>
                     </button>
                     <button
                       type="button"
                       role="menuitem"
                       onClick={handleProfileSignOut}
-                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 border-t border-[#111111] font-mono text-[11px] font-bold uppercase text-[#9E3E24] hover:bg-[#9E3E24] hover:text-[#F4F3EF] cursor-pointer transition-colors"
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 border-t border-[#111111] font-mono text-[11px] font-normal uppercase text-[#9E3E24] hover:bg-[#9E3E24] hover:text-[#F4F3EF] cursor-pointer transition-colors"
                     >
                       <LogOut size={13} aria-hidden="true" />
-                      <span>ĐĂNG XUẤT</span>
+                      <span>LOG OUT</span>
                     </button>
                   </div>
                 )}
@@ -421,12 +405,13 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => {
+                  setProfileMenuOpen(false);
                   closeMegaMenu();
                   openAuthModal('LOGIN');
                 }}
-                className="hidden sm:inline-flex items-center font-mono text-[11px] font-medium tracking-widest uppercase text-[#111111] hover:text-[#9E3E24] whitespace-nowrap cursor-pointer transition-colors"
+                className="hidden sm:inline-flex items-center font-mono text-[11px] font-normal tracking-widest uppercase text-[#111111] hover:text-[#9E3E24] whitespace-nowrap cursor-pointer transition-colors"
               >
-                TÀI KHOẢN
+                ACCOUNT
               </button>
             )}
 
@@ -434,12 +419,13 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               data-testid="header-bag-button"
               onClick={() => {
+                setProfileMenuOpen(false);
                 closeMegaMenu();
                 onOpenBag();
               }}
-              className="inline-flex items-center font-mono text-[11px] font-bold tracking-widest uppercase text-[#111111] hover:text-[#9E3E24] whitespace-nowrap cursor-pointer transition-colors"
+              className="inline-flex items-center font-mono text-[11px] font-normal tracking-widest uppercase text-[#111111] hover:text-[#9E3E24] whitespace-nowrap cursor-pointer transition-colors"
             >
-              GIỎ HÀNG ({bagCount})
+              BAG ({bagCount})
             </button>
           </div>
         </div>
@@ -521,15 +507,15 @@ export const Header: React.FC<HeaderProps> = ({
                               className="w-10 h-12 object-cover bg-[#EAE8E1] border border-[#D4D2CA] shrink-0"
                             />
                             <div className="min-w-0">
-                              <p className="text-xs font-bold uppercase text-[#111111] truncate">
+                              <p className="font-mono text-xs font-normal uppercase text-[#111111] truncate">
                                 {p.name}
                               </p>
-                              <p className="font-mono text-[10px] uppercase text-[#6E6D68]">
+                              <p className="font-mono text-[10px] font-normal uppercase text-[#6E6D68]">
                                 {p.category}
                               </p>
                             </div>
                           </div>
-                          <span className="font-mono-tabular text-xs font-bold text-[#111111] shrink-0">
+                          <span className="font-mono-tabular text-xs font-normal text-[#111111] shrink-0">
                             {formatVND(p.priceVnd)}
                           </span>
                         </button>
@@ -540,13 +526,13 @@ export const Header: React.FC<HeaderProps> = ({
               ) : (
                 /* Clean Category-Only Vertical List */
                 <div className="px-6 pt-8 pb-8 pr-14">
-                  <ul className="space-y-3 text-sm font-medium text-[#111111]">
+                  <ul className="space-y-3 font-mono text-xs font-normal uppercase tracking-widest text-[#111111]">
                     {activeCategoryLinks.map((item) => (
                       <li key={item.label}>
                         <button
                           type="button"
                           onClick={() => handleRouteGo(item.to)}
-                          className="text-left text-sm font-medium text-[#111111] hover:text-[#9E3E24] hover:underline underline-offset-4 cursor-pointer transition-colors"
+                          className="text-left font-mono text-xs font-normal uppercase tracking-widest text-[#111111] hover:text-[#9E3E24] hover:underline underline-offset-4 cursor-pointer transition-colors"
                         >
                           {item.label}
                         </button>
@@ -577,8 +563,8 @@ export const Header: React.FC<HeaderProps> = ({
                     navigate(`/shop?q=${encodeURIComponent(searchQuery.trim())}`);
                   }
                 }}
-                placeholder="TÌM KIẾM SẢN PHẨM..."
-                className="w-full bg-transparent font-mono text-xs uppercase text-[#111111] placeholder:text-[#6E6D68] focus:outline-none"
+                placeholder="SEARCH PRODUCTS..."
+                className="w-full bg-transparent font-mono text-xs font-normal uppercase text-[#111111] placeholder:text-[#6E6D68] focus:outline-none"
               />
             </div>
 
@@ -588,7 +574,7 @@ export const Header: React.FC<HeaderProps> = ({
                   key={tab.key}
                   type="button"
                   onClick={() => handleRouteGo(tab.href)}
-                  className="w-full py-3 text-left font-mono text-xs font-bold tracking-widest uppercase text-[#111111] hover:text-[#9E3E24] cursor-pointer"
+                  className="w-full py-3 text-left font-mono text-xs font-normal tracking-widest uppercase text-[#111111] hover:text-[#9E3E24] cursor-pointer"
                 >
                   {tab.label}
                 </button>
@@ -604,16 +590,26 @@ export const Header: React.FC<HeaderProps> = ({
                       setMobileMenuOpen(false);
                       onNavigate('PROFILE');
                     }}
-                    className="w-full bg-[#111111] text-[#F4F3EF] py-3 font-mono text-xs font-bold tracking-widest uppercase cursor-pointer"
+                    className="w-full bg-[#111111] text-[#F4F3EF] py-3 font-mono text-xs font-normal tracking-widest uppercase cursor-pointer"
                   >
-                    TÀI KHOẢN ({user.fullName || user.email})
+                    PROFILE ({user.fullName || user.email})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      navigate('/profile?tab=HISTORY');
+                    }}
+                    className="w-full border border-[#111111] py-2.5 font-mono text-xs font-normal tracking-widest uppercase text-[#111111] cursor-pointer"
+                  >
+                    ORDERS
                   </button>
                   <button
                     type="button"
                     onClick={handleProfileSignOut}
-                    className="w-full border border-[#111111] py-2.5 font-mono text-xs font-bold tracking-widest uppercase text-[#9E3E24] cursor-pointer"
+                    className="w-full border border-[#111111] py-2.5 font-mono text-xs font-normal tracking-widest uppercase text-[#9E3E24] cursor-pointer"
                   >
-                    ĐĂNG XUẤT
+                    LOG OUT
                   </button>
                 </>
               ) : (
@@ -623,9 +619,9 @@ export const Header: React.FC<HeaderProps> = ({
                     setMobileMenuOpen(false);
                     openAuthModal('LOGIN');
                   }}
-                  className="w-full bg-[#111111] text-[#F4F3EF] py-3 font-mono text-xs font-bold tracking-widest uppercase cursor-pointer"
+                  className="w-full bg-[#111111] text-[#F4F3EF] py-3 font-mono text-xs font-normal tracking-widest uppercase cursor-pointer"
                 >
-                  SIGN IN / TÀI KHOẢN
+                  ACCOUNT / SIGN IN
                 </button>
               )}
             </div>

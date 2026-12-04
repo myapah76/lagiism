@@ -292,7 +292,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
               )}
             </div>
 
-            {/* Primary CTAs — ONLY Elements With Crisp 1px Black Borders */}
+            {/* Primary CTAs — Borderless White -> Black Hover */}
             <div className="mt-7 space-y-2.5">
               <button
                 type="button"
@@ -301,7 +301,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                 onClick={() => {
                   if (!product.outOfStock) onAddToBag(product, selectedSize);
                 }}
-                className="w-full bg-black text-white border border-black rounded-none py-4 text-xs font-bold uppercase tracking-[0.08em] hover:bg-[#222222] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                className="w-full bg-white text-black border-0 rounded-none py-4 text-xs font-bold uppercase tracking-[0.08em] hover:bg-black hover:text-white disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 {product.outOfStock
                   ? 'OUT OF STOCK — UNAVAILABLE'
@@ -313,7 +313,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                   type="button"
                   data-testid="pdp-buy-now"
                   onClick={() => onBuyNow(product, selectedSize)}
-                  className="w-full bg-white text-black border border-black rounded-none py-4 text-xs font-bold uppercase tracking-[0.08em] hover:bg-black hover:text-white transition-colors cursor-pointer"
+                  className="w-full bg-white text-black border-0 rounded-none py-4 text-xs font-bold uppercase tracking-[0.08em] hover:bg-black hover:text-white transition-colors cursor-pointer"
                 >
                   BUY NOW — GO TO CHECKOUT
                 </button>
