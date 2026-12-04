@@ -184,6 +184,10 @@ lagiism/
   - Public storefront MUST contain **zero** admin links, buttons, or hints.
   - Admin Portal lives strictly under `/admin` and `/admin/login`.
   - **NEVER** render or prefill hardcoded default admin credentials in production UI.
+- **Storefront Typography (MANDATORY — Normal Weight Default):**
+  - Keep **all** storefront text at normal font weight (`font-normal` / `400`).
+  - **NEVER** apply `font-bold`, `font-semibold`, `font-extrabold`, or `font-black` to headings, navigation links, buttons, filter tabs, product names, prices, dropdowns, or metadata unless the user explicitly requests bolding a specific element.
+  - Prefer casing (`uppercase`), tracking (`tracking-[...]`), size, and color contrast (`#111111` vs `#555555`) for hierarchy instead of bold font weights.
 - **SEO & Favicons (`lagiism-fe/index.html` & `lagiism-fe/public/`):**
   - Maintain 1:1 square favicons (`favicon.ico` 48x48, `favicon-48x48.png`, `96x96`, `192x192`, `apple-touch-icon.png`), Open Graph tags, and JSON-LD structured data.
 
