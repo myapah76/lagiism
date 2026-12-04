@@ -54,7 +54,7 @@ lagiism/
 │       ├── lib/                  # Axios client (withCredentials, JWT auto-refresh & CSRF interceptors)
 │       ├── services/             # Typed API service adapters
 │       ├── stores/               # Zustand stores (auth, ui)
-│       └── utils/                # Bag storage, store formatting, order status & platform colors
+│       └── utils/                # Bag storage, productCache/Mapper, CMS socialLinks, store formatting & status colors
 ├── load-tests/                   # Grafana k6 stress & breakpoint load-testing suite
 ├── docker-compose.yml            # Local full-stack dev (Postgres 16, Redis 7, Backend)
 ├── docker-compose.prod.yml       # Production VPS stack (memory-constrained)
