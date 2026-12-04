@@ -55,7 +55,6 @@ const DROP_TABS: { id: DropFilterCategory; label: string }[] = [
   { id: 'ALL', label: 'ALL' },
   { id: 'TEES', label: 'TEES' },
   { id: 'DENIM', label: 'DENIM' },
-  { id: 'OUTERWEAR', label: 'OUTERWEAR' },
 ];
 
 const VALID_SHOP_CATEGORIES: ShopAllCategory[] = [
@@ -574,7 +573,7 @@ export function StorefrontApp() {
         {activeView === 'PROFILE' && <ProfilePage />}
       </main>
 
-      <Footer onNavigate={handleNavigate} />
+      <Footer onNavigate={handleNavigate} settings={homepage?.settings} />
 
       <BagDrawer
         isOpen={isBagOpen}

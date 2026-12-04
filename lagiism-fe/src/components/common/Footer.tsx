@@ -1,9 +1,11 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ActiveView } from '../../types/store';
+import { parseSocialLinks } from '../../utils/socialLinks';
 
 interface FooterProps {
   onNavigate?: (view: ActiveView, anchor?: string) => void;
+  settings?: Record<string, string> | null;
 }
 
 const SHOP_LINKS = [
@@ -24,7 +26,8 @@ const POLICY_LINKS = [
   { label: 'Chính sách bảo mật', to: '/policies/privacy' },
 ] as const;
 
-export const Footer: React.FC<FooterProps> = () => {
+export const Footer: React.FC<FooterProps> = ({ settings }) => {
+  const socialLinks = parseSocialLinks(settings);
   return (
     <footer className="w-full bg-[#F4F3EF] text-[#111111] border-t border-[#D4D2CA]">
       {/* Flush 2-Column Architectural Sitemap Grid (50% / 50%) with 1px Vertical Center Divider */}
@@ -82,40 +85,21 @@ export const Footer: React.FC<FooterProps> = () => {
               LAGIISM® IS A REGISTERED STREETWEAR TRADEMARK. ALL VISUAL ASSETS, ORIGINAL DESIGNS, AND CONTENT ARE INTELLECTUAL PROPERTY OF LAGIISM TEAM.
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-5 shrink-0">
-            <a
-              href="https://www.instagram.com/lagiism.official"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[#111111] hover:text-[#9E3E24] hover:underline underline-offset-4 transition-colors"
-            >
-              INSTAGRAM
-            </a>
-            <a
-              href="https://www.tiktok.com/@lagiism.streetwear"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[#111111] hover:text-[#9E3E24] hover:underline underline-offset-4 transition-colors"
-            >
-              TIKTOK
-            </a>
-            <a
-              href="https://www.facebook.com/lagiism.official"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[#111111] hover:text-[#9E3E24] hover:underline underline-offset-4 transition-colors"
-            >
-              FACEBOOK
-            </a>
-            <a
-              href="https://shopee.vn/lagiism"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[#111111] hover:text-[#9E3E24] hover:underline underline-offset-4 transition-colors"
-            >
-              SHOPEE MALL
-            </a>
-          </div>
+          {socialLinks.length > 0 && (
+            <div className="flex flex-wrap items-center gap-5 shrink-0">
+              {socialLinks.map((social) => (
+                <a
+                  key={`${social.label}-${social.url}`}
+                  href={social.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#111111] hover:text-[#9E3E24] hover:underline underline-offset-4 transition-colors"
+                >
+                  {social.label}
+                </a>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </footer>

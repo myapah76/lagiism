@@ -1,10 +1,16 @@
 import axios from 'axios';
-import { Crop, Eye, EyeOff, Upload, X } from 'lucide-react';
+import { Crop, Eye, EyeOff, Plus, Trash2, Upload, X } from 'lucide-react';
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { BRAND_INFO } from '../../../../data/catalog';
 import { adminService } from '../../../../services/admin.service';
 import { cmsService } from '../../../../services/cms.service';
 import { HomepageAggregateDto } from '../../../../types/api';
+import {
+  parseSocialLinks,
+  serializeSocialLinks,
+  SOCIAL_LINKS_SETTING_KEY,
+  SocialLink,
+} from '../../../../utils/socialLinks';
 import { ImageCropModal } from './ImageCropModal';
 
 interface AdminCmsPanelProps {
@@ -75,6 +81,10 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
   const [uploading, setUploading] = useState<'HERO' | 'ORIGIN' | null>(null);
   const [savingHero, setSavingHero] = useState(false);
   const [savingOrigin, setSavingOrigin] = useState(false);
+  const [savingSocials, setSavingSocials] = useState(false);
+  const [socialLinks, setSocialLinks] = useState<SocialLink[]>(() =>
+    parseSocialLinks(homepage?.settings)
+  );
   const [togglingSectionKey, setTogglingSectionKey] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -106,6 +116,7 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
       setOriginImageUrl(origin.imageUrl || DEFAULT_ORIGIN_STORY.imageUrl);
       setOriginImagePublicId(origin.imagePublicId || '');
     }
+    setSocialLinks(parseSocialLinks(homepage.settings));
   }, [homepage]);
 
   const extractErr = (err: unknown, fallback: string) =>
@@ -571,6 +582,122 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
             className="bg-black text-white px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.08em] hover:bg-[#222222] disabled:opacity-50 cursor-pointer"
           >
             {savingOrigin ? 'SAVING...' : 'SAVE ORIGIN STORY'}
+          </button>
+        </div>
+      </form>
+
+      {/* Social Media Links (Storefront Footer) */}
+      <form
+        onSubmit={async (e: FormEvent) => {
+          e.preventDefault();
+          setSavingSocials(true);
+          setError(null);
+          setNotice(null);
+          try {
+            await cmsService.updateSettings({
+              [SOCIAL_LINKS_SETTING_KEY]: serializeSocialLinks(socialLinks),
+            });
+            await onRefresh();
+            setNotice('Social media links saved and published to storefront footer.');
+          } catch (err) {
+            setError(extractErr(err, 'Failed to save social media links'));
+          } finally {
+            setSavingSocials(false);
+          }
+        }}
+        className="border border-black bg-white p-6 space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E5E0] pb-3">
+          <div>
+            <h3 className="font-mono text-xs font-bold uppercase tracking-[0.12em]">
+              SOCIAL MEDIA LINKS (FOOTER)
+            </h3>
+            <p className="text-xs text-[#666666] mt-0.5">
+              Only the channels listed here appear in the storefront footer. Add TikTok, Facebook, or Shopee Mall whenever ready.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              setSocialLinks((prev) => [...prev, { label: '', url: '' }])
+            }
+            className="inline-flex items-center gap-1.5 border border-black px-3 py-1.5 font-mono text-[11px] font-bold uppercase hover:bg-black hover:text-white transition-colors cursor-pointer"
+          >
+            <Plus size={13} aria-hidden="true" />
+            ADD SOCIAL
+          </button>
+        </div>
+
+        {socialLinks.length === 0 ? (
+          <p className="font-mono text-xs text-[#666666] py-2">
+            No social links configured. Click &ldquo;ADD SOCIAL&rdquo; to add Instagram, TikTok, etc.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {socialLinks.map((link, idx) => (
+              <div
+                key={idx}
+                className="grid grid-cols-1 md:grid-cols-[180px_1fr_auto] gap-3 items-end"
+              >
+                <div>
+                  <label className="block font-mono text-[10px] uppercase mb-1">
+                    Label
+                  </label>
+                  <input
+                    required
+                    placeholder="INSTAGRAM"
+                    value={link.label}
+                    onChange={(e) =>
+                      setSocialLinks((prev) =>
+                        prev.map((item, i) =>
+                          i === idx ? { ...item, label: e.target.value } : item
+                        )
+                      )
+                    }
+                    className="w-full border border-black px-3 py-2 text-xs font-mono uppercase"
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[10px] uppercase mb-1">
+                    Profile URL
+                  </label>
+                  <input
+                    required
+                    type="url"
+                    placeholder="https://www.instagram.com/lagiism.official"
+                    value={link.url}
+                    onChange={(e) =>
+                      setSocialLinks((prev) =>
+                        prev.map((item, i) =>
+                          i === idx ? { ...item, url: e.target.value } : item
+                        )
+                      )
+                    }
+                    className="w-full border border-black px-3 py-2 text-xs font-mono"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSocialLinks((prev) => prev.filter((_, i) => i !== idx))
+                  }
+                  aria-label={`Remove ${link.label || 'social link'}`}
+                  className="h-[34px] px-3 border border-black text-[#9E3E24] hover:bg-[#9E3E24] hover:text-white transition-colors cursor-pointer inline-flex items-center justify-center"
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="flex justify-end pt-2">
+          <button
+            type="submit"
+            disabled={savingSocials}
+            className="bg-black text-white px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.08em] hover:bg-[#222222] disabled:opacity-50 cursor-pointer"
+          >
+            {savingSocials ? 'SAVING...' : 'SAVE SOCIAL LINKS'}
           </button>
         </div>
       </form>
