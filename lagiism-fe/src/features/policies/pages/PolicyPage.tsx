@@ -9,6 +9,15 @@ interface PolicyDoc {
   sections: { heading: string; body: string }[];
 }
 
+const POLICY_ORDER = [
+  'terms',
+  'returns',
+  'payment',
+  'shipping',
+  'buying-guide',
+  'privacy',
+] as const;
+
 const POLICIES: Record<string, PolicyDoc> = {
   terms: {
     slug: 'terms',
@@ -21,7 +30,7 @@ const POLICIES: Record<string, PolicyDoc> = {
       },
       {
         heading: '2. Thông tin liên hệ (Contact Information)',
-        body: '• Thương hiệu: LAGIISM | Khu vực hoạt động: La Gi, Bình Thuận & TP. Hồ Chí Minh\n• Hotline / Zalo CSKH: 0356 074 280 (Mai Văn Tiến Đạt - Founder)\n• Email: myapah7605@gmail.com / contact@lagiism.com\n• Mạng xã hội: Instagram @lagiism.official | TikTok @lagiism.streetwear | Facebook LAGIISM Official | Shopee Mall: LAGIISM Store\n• Thời gian làm việc: 09:00 – 21:00 hàng ngày (Thứ 2 – Chủ Nhật, hỗ trợ cả ngày lễ)',
+        body: '• Thương hiệu: LAGIISM\n• Hotline / Zalo CSKH: 0356 074 280 (Mai Văn Tiến Đạt - Founder)\n• Email: myapah7605@gmail.com\n• Instagram: @lagiism.official\n• Thời gian làm việc: 09:00 – 21:00 hàng ngày (Thứ 2 – Chủ Nhật, hỗ trợ cả ngày lễ)',
       },
     ],
   },
@@ -124,7 +133,7 @@ const POLICIES: Record<string, PolicyDoc> = {
       },
       {
         heading: '3. Lưu trữ & Bảo mật dữ liệu',
-        body: '• Dữ liệu giao dịch và thông tin khách hàng được lưu trữ trên hệ thống máy chủ bảo mật với các biện pháp kiểm soát truy cập nghiêm ngặt.\n• Khách hàng có quyền yêu cầu kiểm tra, cập nhật, điều chỉnh hoặc xóa bỏ thông tin cá nhân của mình khỏi hệ thống bất cứ lúc nào qua Hotline 0356 074 280 hoặc Email contact@lagiism.com.',
+        body: '• Dữ liệu giao dịch và thông tin khách hàng được lưu trữ trên hệ thống máy chủ bảo mật với các biện pháp kiểm soát truy cập nghiêm ngặt.\n• Khách hàng có quyền yêu cầu kiểm tra, cập nhật, điều chỉnh hoặc xóa bỏ thông tin cá nhân của mình khỏi hệ thống bất cứ lúc nào qua Hotline 0356 074 280 hoặc Email myapah7605@gmail.com.',
       },
     ],
   },
@@ -132,22 +141,24 @@ const POLICIES: Record<string, PolicyDoc> = {
 
 export function PolicyPage() {
   const { slug } = useParams<{ slug: string }>();
-  const doc = (slug && POLICIES[slug]) || POLICIES.terms;
+  const activeSlug = slug && POLICIES[slug] ? slug : 'terms';
+  const doc = POLICIES[activeSlug];
 
   return (
-    <div className="min-h-screen bg-[#F4F3EF] text-[#111111] flex flex-col justify-between">
+    <div className="min-h-screen bg-[#F4F3EF] text-[#111111] flex flex-col justify-between border-0 rounded-none">
       <div>
-        <header className="border-b border-[#111111] bg-[#F4F3EF]">
-          <div className="max-w-4xl mx-auto px-6 md:px-10 h-16 flex items-center justify-between">
+        {/* Minimal Borderless Top Bar */}
+        <header className="w-full bg-[#F4F3EF] border-0 rounded-none">
+          <div className="w-full px-6 md:px-10 h-16 flex items-center justify-between">
             <Link
               to="/"
-              className="text-xl font-black uppercase tracking-[-0.04em] text-[#0E0E0E]"
+              className="text-lg font-normal uppercase tracking-[-0.04em] text-[#0E0E0E]"
             >
               LAGIISM
             </Link>
             <Link
               to="/"
-              className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#111111] hover:text-[#9E3E24] transition-colors"
+              className="inline-flex items-center gap-2 font-mono text-[11px] font-normal uppercase tracking-[0.08em] text-[#555555] hover:text-[#111111] transition-colors"
             >
               <ArrowLeft size={14} aria-hidden="true" />
               <span>BACK TO STORE</span>
@@ -155,23 +166,65 @@ export function PolicyPage() {
           </div>
         </header>
 
-        <main className="max-w-4xl mx-auto px-6 md:px-10 py-12 md:py-16">
-          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#6E6D68]">
-            LAGIISM // {doc.subtitle}
-          </p>
-          <h1 className="text-2xl md:text-4xl font-black uppercase tracking-[-0.03em] mt-2 pb-6 border-b border-[#111111]">
-            {doc.title}
-          </h1>
+        {/* Full-Width 2-Column Borderless Layout: Left Policy Sidebar + Right Content */}
+        <main className="w-full px-6 md:px-10 py-10 md:py-16">
+          <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+            {/* Left Sidebar: All 6 Policies (Borderless, Normal Weight) */}
+            <aside className="lg:col-span-3 lg:sticky lg:top-10">
+              <p className="font-mono text-[11px] font-normal uppercase tracking-[0.12em] text-[#6E6D68] mb-4 px-3">
+                CHÍNH SÁCH
+              </p>
+              <nav aria-label="Policy sidebar navigation" className="flex flex-col gap-1">
+                {POLICY_ORDER.map((key) => {
+                  const item = POLICIES[key];
+                  const isActive = key === activeSlug;
+                  return (
+                    <Link
+                      key={key}
+                      to={`/policies/${key}`}
+                      onClick={() => window.scrollTo({ top: 0 })}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`px-3 py-2.5 font-mono text-xs font-normal tracking-[0.02em] border-0 rounded-none transition-colors flex items-center gap-2 ${
+                        isActive
+                          ? 'bg-[#EAE8E1] text-[#111111]'
+                          : 'bg-transparent text-[#6E6D68] hover:bg-[#EAE8E1]/50 hover:text-[#111111]'
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={isActive ? 'text-[#111111]' : 'text-transparent'}
+                      >
+                        —
+                      </span>
+                      <span>{item.title}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
+            </aside>
 
-          <div className="divide-y divide-[#D4D2CA] mt-2">
-            {doc.sections.map((sec) => (
-              <section key={sec.heading} className="py-6 space-y-2">
-                <h2 className="text-sm font-bold uppercase tracking-[0.02em] text-[#111111]">
-                  {sec.heading}
-                </h2>
-                <p className="text-sm leading-relaxed text-[#333333] whitespace-pre-line">{sec.body}</p>
-              </section>
-            ))}
+            {/* Right Main Policy Content (Borderless, Normal Weight) */}
+            <article className="lg:col-span-9 max-w-3xl">
+              <p className="font-mono text-[11px] font-normal uppercase tracking-[0.12em] text-[#6E6D68]">
+                LAGIISM // {doc.subtitle}
+              </p>
+              <h1 className="font-mono text-xl md:text-2xl font-normal uppercase tracking-[0.02em] text-[#111111] mt-2 pb-8">
+                {doc.title}
+              </h1>
+
+              <div className="space-y-8">
+                {doc.sections.map((sec) => (
+                  <section key={sec.heading} className="space-y-2.5">
+                    <h2 className="font-mono text-xs font-normal uppercase tracking-[0.06em] text-[#555555]">
+                      {sec.heading}
+                    </h2>
+                    <p className="font-mono text-xs md:text-[13px] font-normal leading-relaxed text-[#111111] whitespace-pre-line">
+                      {sec.body}
+                    </p>
+                  </section>
+                ))}
+              </div>
+            </article>
           </div>
         </main>
       </div>

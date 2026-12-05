@@ -74,6 +74,14 @@ export const Footer: React.FC<FooterProps> = ({ settings }) => {
         </div>
       </div>
 
+      {/* Contact & Operating Info Strip */}
+      <div className="w-full border-t border-[#D4D2CA] px-6 py-4 flex flex-wrap items-center justify-between gap-4 font-mono text-[11px] font-normal uppercase tracking-[0.06em] text-[#555555]">
+        <span>TP. HỒ CHÍ MINH, VIỆT NAM</span>
+        <span>HOTLINE / ZALO: 0356 074 280</span>
+        <span>09:00 – 21:00 DAILY</span>
+        <span>myapah7605@gmail.com</span>
+      </div>
+
       {/* Minimal 1px Top-Bordered Sub-Footer Bar */}
       <div className="w-full border-t border-[#D4D2CA]">
         <div className="w-full px-6 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 font-mono text-[11px] uppercase tracking-[0.08em] text-[#6E6D68]">
