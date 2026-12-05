@@ -568,7 +568,9 @@ export function StorefrontApp() {
           />
         )}
 
-        {activeView === 'ABOUT' && <AboutView onNavigate={handleNavigate} />}
+        {activeView === 'ABOUT' && (
+          <AboutView sections={homepage?.sections} onNavigate={handleNavigate} />
+        )}
 
         {activeView === 'PROFILE' && <ProfilePage />}
       </main>

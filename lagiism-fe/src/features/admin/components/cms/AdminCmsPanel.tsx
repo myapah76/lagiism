@@ -11,6 +11,12 @@ import {
   SOCIAL_LINKS_SETTING_KEY,
   SocialLink,
 } from '../../../../utils/socialLinks';
+import {
+  ABOUT_HERO_SECTION_KEY,
+  ABOUT_STORY_SECTION_KEY,
+  DEFAULT_ABOUT_HERO,
+  DEFAULT_ABOUT_STORY,
+} from '../../../about/components/AboutView';
 import { ImageCropModal } from './ImageCropModal';
 
 interface AdminCmsPanelProps {
@@ -36,6 +42,8 @@ const DEFAULT_ORIGIN_STORY = {
 
 export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
   const existingOrigin = homepage?.sections.find((s) => s.sectionKey === ORIGIN_STORY_KEY);
+  const existingAboutHero = homepage?.sections.find((s) => s.sectionKey === ABOUT_HERO_SECTION_KEY);
+  const existingAboutStory = homepage?.sections.find((s) => s.sectionKey === ABOUT_STORY_SECTION_KEY);
 
   // Hero Banner Form State
   const [heroHeadline, setHeroHeadline] = useState(
@@ -74,13 +82,44 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
     existingOrigin?.imagePublicId || ''
   );
 
+  // About Us Page Form State
+  const [aboutHeroTitle, setAboutHeroTitle] = useState(
+    existingAboutHero?.title || DEFAULT_ABOUT_HERO.title
+  );
+  const [aboutHeroSubtitle, setAboutHeroSubtitle] = useState(
+    existingAboutHero?.subtitle || DEFAULT_ABOUT_HERO.subtitle
+  );
+  const [aboutHeroImageUrl, setAboutHeroImageUrl] = useState(
+    existingAboutHero?.imageUrl || DEFAULT_ABOUT_HERO.imageUrl
+  );
+  const [aboutHeroImagePublicId, setAboutHeroImagePublicId] = useState(
+    existingAboutHero?.imagePublicId || ''
+  );
+  const [aboutStoryEyebrow, setAboutStoryEyebrow] = useState(
+    existingAboutStory?.subtitle || DEFAULT_ABOUT_STORY.eyebrow
+  );
+  const [aboutStorySignature, setAboutStorySignature] = useState(
+    existingAboutStory?.title || DEFAULT_ABOUT_STORY.signature
+  );
+  const [aboutStoryContent, setAboutStoryContent] = useState(
+    existingAboutStory?.content || DEFAULT_ABOUT_STORY.content
+  );
+  const [aboutStoryImageUrl, setAboutStoryImageUrl] = useState(
+    existingAboutStory?.imageUrl || DEFAULT_ABOUT_STORY.imageUrl
+  );
+  const [aboutStoryImagePublicId, setAboutStoryImagePublicId] = useState(
+    existingAboutStory?.imagePublicId || ''
+  );
+
   // Crop Modal State
-  const [cropTarget, setCropTarget] = useState<'HERO' | 'ORIGIN' | null>(null);
+  type CmsUploadTarget = 'HERO' | 'ORIGIN' | 'ABOUT_HERO' | 'ABOUT_STORY';
+  const [cropTarget, setCropTarget] = useState<CmsUploadTarget | null>(null);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
 
-  const [uploading, setUploading] = useState<'HERO' | 'ORIGIN' | null>(null);
+  const [uploading, setUploading] = useState<CmsUploadTarget | null>(null);
   const [savingHero, setSavingHero] = useState(false);
   const [savingOrigin, setSavingOrigin] = useState(false);
+  const [savingAbout, setSavingAbout] = useState(false);
   const [savingSocials, setSavingSocials] = useState(false);
   const [socialLinks, setSocialLinks] = useState<SocialLink[]>(() =>
     parseSocialLinks(homepage?.settings)
@@ -116,13 +155,28 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
       setOriginImageUrl(origin.imageUrl || DEFAULT_ORIGIN_STORY.imageUrl);
       setOriginImagePublicId(origin.imagePublicId || '');
     }
+    const aboutHero = homepage.sections.find((s) => s.sectionKey === ABOUT_HERO_SECTION_KEY);
+    if (aboutHero) {
+      setAboutHeroTitle(aboutHero.title || DEFAULT_ABOUT_HERO.title);
+      setAboutHeroSubtitle(aboutHero.subtitle || DEFAULT_ABOUT_HERO.subtitle);
+      setAboutHeroImageUrl(aboutHero.imageUrl || DEFAULT_ABOUT_HERO.imageUrl);
+      setAboutHeroImagePublicId(aboutHero.imagePublicId || '');
+    }
+    const aboutStory = homepage.sections.find((s) => s.sectionKey === ABOUT_STORY_SECTION_KEY);
+    if (aboutStory) {
+      setAboutStoryEyebrow(aboutStory.subtitle || DEFAULT_ABOUT_STORY.eyebrow);
+      setAboutStorySignature(aboutStory.title || DEFAULT_ABOUT_STORY.signature);
+      setAboutStoryContent(aboutStory.content || DEFAULT_ABOUT_STORY.content);
+      setAboutStoryImageUrl(aboutStory.imageUrl || DEFAULT_ABOUT_STORY.imageUrl);
+      setAboutStoryImagePublicId(aboutStory.imagePublicId || '');
+    }
     setSocialLinks(parseSocialLinks(homepage.settings));
   }, [homepage]);
 
   const extractErr = (err: unknown, fallback: string) =>
     axios.isAxiosError(err) ? err.response?.data?.message || fallback : fallback;
 
-  const handleFileSelect = (target: 'HERO' | 'ORIGIN', e: ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = (target: CmsUploadTarget, e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
@@ -145,16 +199,28 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
       const oldPublicId =
         target === 'HERO'
           ? heroImagePublicId || undefined
-          : originImagePublicId || undefined;
+          : target === 'ORIGIN'
+            ? originImagePublicId || undefined
+            : target === 'ABOUT_HERO'
+              ? aboutHeroImagePublicId || undefined
+              : aboutStoryImagePublicId || undefined;
       const uploaded = await adminService.uploadImage(croppedFile, 'cms', oldPublicId);
       if (target === 'HERO') {
         setHeroImageUrl(uploaded.secureUrl);
         setHeroImagePublicId(uploaded.publicId);
         setNotice('Cropped Hero Banner uploaded. Review the live preview and click SAVE HERO BANNER.');
-      } else {
+      } else if (target === 'ORIGIN') {
         setOriginImageUrl(uploaded.secureUrl);
         setOriginImagePublicId(uploaded.publicId);
         setNotice('Cropped Origin Story photo uploaded. Review the live preview and click SAVE ORIGIN STORY.');
+      } else if (target === 'ABOUT_HERO') {
+        setAboutHeroImageUrl(uploaded.secureUrl);
+        setAboutHeroImagePublicId(uploaded.publicId);
+        setNotice('Cropped About Us Hero Banner uploaded. Click SAVE ABOUT US PAGE to publish.');
+      } else {
+        setAboutStoryImageUrl(uploaded.secureUrl);
+        setAboutStoryImagePublicId(uploaded.publicId);
+        setNotice('Cropped About Us Story photo uploaded. Click SAVE ABOUT US PAGE to publish.');
       }
     } catch (err) {
       setError(extractErr(err, 'Image upload failed (check Cloudinary configuration).'));
@@ -215,6 +281,53 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
       setError(extractErr(err, 'Failed to save Origin Story section.'));
     } finally {
       setSavingOrigin(false);
+    }
+  };
+
+  const handleSaveAbout = async (e: FormEvent) => {
+    e.preventDefault();
+    setSavingAbout(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const heroPayload = {
+        sectionKey: ABOUT_HERO_SECTION_KEY,
+        title: aboutHeroTitle.trim() || DEFAULT_ABOUT_HERO.title,
+        subtitle: aboutHeroSubtitle.trim() || DEFAULT_ABOUT_HERO.subtitle,
+        content: '',
+        imageUrl: aboutHeroImageUrl.trim() || DEFAULT_ABOUT_HERO.imageUrl,
+        imagePublicId: aboutHeroImagePublicId || undefined,
+        sortOrder: existingAboutHero?.sortOrder ?? 10,
+        active: true,
+      };
+      if (existingAboutHero?.id) {
+        await cmsService.updateSection(existingAboutHero.id, heroPayload);
+      } else {
+        await cmsService.createSection(heroPayload);
+      }
+
+      const storyPayload = {
+        sectionKey: ABOUT_STORY_SECTION_KEY,
+        title: aboutStorySignature.trim() || DEFAULT_ABOUT_STORY.signature,
+        subtitle: aboutStoryEyebrow.trim() || DEFAULT_ABOUT_STORY.eyebrow,
+        content: aboutStoryContent.trim() || DEFAULT_ABOUT_STORY.content,
+        imageUrl: aboutStoryImageUrl.trim() || DEFAULT_ABOUT_STORY.imageUrl,
+        imagePublicId: aboutStoryImagePublicId || undefined,
+        sortOrder: existingAboutStory?.sortOrder ?? 11,
+        active: true,
+      };
+      if (existingAboutStory?.id) {
+        await cmsService.updateSection(existingAboutStory.id, storyPayload);
+      } else {
+        await cmsService.createSection(storyPayload);
+      }
+
+      await onRefresh();
+      setNotice('About Us page hero, story image, and copy saved and published.');
+    } catch (err) {
+      setError(extractErr(err, 'Failed to save About Us page content.'));
+    } finally {
+      setSavingAbout(false);
     }
   };
 
@@ -586,6 +699,163 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
         </div>
       </form>
 
+      {/* About Us Page CMS Editor (/about) */}
+      <form onSubmit={handleSaveAbout} className="border border-black bg-white p-6 space-y-5">
+        <div className="border-b border-[#E5E5E0] pb-3">
+          <h3 className="font-mono text-xs font-bold uppercase tracking-[0.12em]">
+            ABOUT US PAGE (/about)
+          </h3>
+          <p className="text-xs text-[#666666] mt-0.5">
+            Edit the About Us hero campaign banner, 50/50 split story photo, and brand story copy. Separate paragraphs with a blank line.
+          </p>
+        </div>
+
+        {/* About Hero Block */}
+        <div className="space-y-3 border-b border-[#E5E5E0] pb-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.08em]">
+              1. ABOUT HERO BANNER (16:9)
+            </span>
+            <label className="inline-flex items-center gap-2 border border-black px-3 py-1.5 font-mono text-[11px] font-bold uppercase hover:bg-black hover:text-white transition-colors cursor-pointer">
+              <Upload size={13} aria-hidden="true" />
+              <span>{uploading === 'ABOUT_HERO' ? 'UPLOADING...' : 'UPLOAD & CROP HERO'}</span>
+              <input
+                type="file"
+                accept="image/*"
+                disabled={uploading !== null}
+                onChange={(e) => handleFileSelect('ABOUT_HERO', e)}
+                className="hidden"
+              />
+            </label>
+          </div>
+
+          <div className="relative w-full aspect-[16/6] bg-[#1C1B1B] overflow-hidden border border-[#E5E5E0]">
+            <img
+              src={aboutHeroImageUrl}
+              alt="About Us hero preview"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center px-4 text-center gap-1">
+              <p className="text-xl uppercase tracking-[0.12em] text-white">{aboutHeroTitle}</p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-white/90">
+                {aboutHeroSubtitle}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block font-mono text-[10px] uppercase mb-1">Hero Title</label>
+              <input
+                required
+                value={aboutHeroTitle}
+                onChange={(e) => setAboutHeroTitle(e.target.value)}
+                className="w-full border border-black px-3 py-2 text-xs font-mono"
+              />
+            </div>
+            <div>
+              <label className="block font-mono text-[10px] uppercase mb-1">Hero Subtitle</label>
+              <input
+                required
+                value={aboutHeroSubtitle}
+                onChange={(e) => setAboutHeroSubtitle(e.target.value)}
+                className="w-full border border-black px-3 py-2 text-xs font-mono"
+              />
+            </div>
+            <div className="md:col-span-2">
+              <label className="block font-mono text-[10px] uppercase mb-1">About Hero Image URL</label>
+              <input
+                required
+                value={aboutHeroImageUrl}
+                onChange={(e) => setAboutHeroImageUrl(e.target.value)}
+                className="w-full border border-black px-3 py-2 text-xs font-mono"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* About Split Story Block */}
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.08em]">
+              2. SPLIT STORY PHOTO &amp; COPY (4:3)
+            </span>
+            <label className="inline-flex items-center gap-2 border border-black px-3 py-1.5 font-mono text-[11px] font-bold uppercase hover:bg-black hover:text-white transition-colors cursor-pointer">
+              <Upload size={13} aria-hidden="true" />
+              <span>{uploading === 'ABOUT_STORY' ? 'UPLOADING...' : 'UPLOAD & CROP PHOTO'}</span>
+              <input
+                type="file"
+                accept="image/*"
+                disabled={uploading !== null}
+                onChange={(e) => handleFileSelect('ABOUT_STORY', e)}
+                className="hidden"
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+            <div className="md:col-span-4 aspect-[4/3] bg-[#EAE8E1] overflow-hidden border border-[#E5E5E0]">
+              <img
+                src={aboutStoryImageUrl}
+                alt="About Us story preview"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div className="md:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-mono text-[10px] uppercase mb-1">Eyebrow Label</label>
+                <input
+                  value={aboutStoryEyebrow}
+                  onChange={(e) => setAboutStoryEyebrow(e.target.value)}
+                  className="w-full border border-black px-3 py-2 text-xs font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-mono text-[10px] uppercase mb-1">Signature</label>
+                <input
+                  value={aboutStorySignature}
+                  onChange={(e) => setAboutStorySignature(e.target.value)}
+                  className="w-full border border-black px-3 py-2 text-xs font-mono"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block font-mono text-[10px] uppercase mb-1">
+                  Story Paragraphs (blank line between paragraphs)
+                </label>
+                <textarea
+                  rows={6}
+                  required
+                  value={aboutStoryContent}
+                  onChange={(e) => setAboutStoryContent(e.target.value)}
+                  className="w-full border border-black px-3 py-2 text-xs font-mono leading-relaxed"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block font-mono text-[10px] uppercase mb-1">Story Image URL</label>
+                <input
+                  required
+                  value={aboutStoryImageUrl}
+                  onChange={(e) => setAboutStoryImageUrl(e.target.value)}
+                  className="w-full border border-black px-3 py-2 text-xs font-mono"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={savingAbout || uploading !== null}
+            className="bg-black text-white px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.08em] hover:bg-[#222222] disabled:opacity-50 cursor-pointer"
+          >
+            {savingAbout ? 'SAVING...' : 'SAVE ABOUT US PAGE'}
+          </button>
+        </div>
+      </form>
+
       {/* Social Media Links (Storefront Footer) */}
       <form
         onSubmit={async (e: FormEvent) => {
@@ -705,9 +975,23 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
       {/* Interactive Crop Modal */}
       <ImageCropModal
         file={pendingFile}
-        aspectRatio={cropTarget === 'HERO' ? 16 / 9 : 16 / 10}
-        aspectLabel={cropTarget === 'HERO' ? 'HERO BANNER (16:9)' : 'ORIGIN STORY (16:10)'}
-        outputWidth={cropTarget === 'HERO' ? 1920 : 1600}
+        aspectRatio={
+          cropTarget === 'HERO' || cropTarget === 'ABOUT_HERO'
+            ? 16 / 9
+            : cropTarget === 'ABOUT_STORY'
+              ? 4 / 3
+              : 16 / 10
+        }
+        aspectLabel={
+          cropTarget === 'HERO'
+            ? 'HERO BANNER (16:9)'
+            : cropTarget === 'ABOUT_HERO'
+              ? 'ABOUT US HERO BANNER (16:9)'
+              : cropTarget === 'ABOUT_STORY'
+                ? 'ABOUT US STORY PHOTO (4:3)'
+                : 'ORIGIN STORY (16:10)'
+        }
+        outputWidth={cropTarget === 'HERO' || cropTarget === 'ABOUT_HERO' ? 1920 : 1600}
         previewOverlay={
           cropTarget === 'HERO'
             ? {
@@ -715,9 +999,14 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
                 headline: heroHeadline,
                 badge: `${BRAND_INFO.established} | ${BRAND_INFO.locations}`,
               }
-            : {
-                badge: 'LA GI, BÌNH THUẬN',
-              }
+            : cropTarget === 'ABOUT_HERO'
+              ? {
+                  eyebrow: aboutHeroSubtitle,
+                  headline: aboutHeroTitle,
+                }
+              : {
+                  badge: 'LA GI, BÌNH THUẬN',
+                }
         }
         onCancel={() => {
           setPendingFile(null);
