@@ -1,4 +1,4 @@
-name = "lagiism-fe"
+name = "lagiism"
 main = "worker.js"
 compatibility_date = "2026-01-01"
 
@@ -12,4 +12,4 @@ not_found_handling = "single-page-application"
 run_worker_first = ["/api/*", "/actuator/*", "/", "/shop", "/shop/*", "/product/*", "/about"]
 
 [vars]
-API_ORIGIN = "https://api.yourdomain.com"
+API_ORIGIN = "https://api.lagiism.com"

@@ -1,7 +1,7 @@
 export const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ||
   (import.meta.env.PROD
-    ? 'https://api.yourdomain.com/api'
+    ? 'https://api.lagiism.com/api'
     : 'http://localhost:8080/api');
 
 export const DEFAULT_TIMEOUT_MS = 30000;
