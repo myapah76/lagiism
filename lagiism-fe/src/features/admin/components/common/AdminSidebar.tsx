@@ -61,7 +61,7 @@ export function AdminSidebar({
   onLogout,
 }: AdminSidebarProps) {
   return (
-    <aside className="w-full md:w-64 border-b md:border-b-0 md:border-r border-black p-6 flex flex-col justify-between">
+    <aside className="w-full md:w-64 md:fixed md:inset-y-0 md:left-0 md:z-30 md:h-screen md:overflow-y-auto bg-white border-b md:border-b-0 md:border-r border-black p-6 flex flex-col justify-between">
       <div>
         <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#555555]">
           LAGIISM // ADMIN
