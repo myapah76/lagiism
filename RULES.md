@@ -217,6 +217,11 @@ lagiism/
 
 ## 8. Git Commit Hygiene & Verification Checklist
 
+### Pull Request Workflow — Never Push Directly to `main` (MANDATORY)
+- **NEVER push commits directly to `main`.**
+- For every new task, feature, bugfix, or config change, create a dedicated scoped branch from `main` (e.g., `feat/...`, `fix/...`, `chore/...`), commit atomically on that branch, push the branch to `origin`, and open a **Pull Request (PR)** targeting `main` so CI (`ci.yml`) runs before merging.
+- Never `push`, `amend`, `squash`, or `force-push` without explicit user permission.
+
 ### Atomic Git Commits (MANDATORY)
 - **Commit only related logic together.** Never combine unrelated features, refactors, backend + frontend + infra changes, or multiple modules into a single giant commit.
 - Split work into focused, atomic commits scoped to one logical concern (e.g., `chore(infra): ...`, `feat(be-auth): ...`, `feat(be-cms): ...`, `feat(be-catalog): ...`, `feat(fe-admin): ...`, `test(be): ...`).
