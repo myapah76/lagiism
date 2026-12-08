@@ -7,6 +7,9 @@ export type AdminTab =
   | 'PLATFORMS'
   | 'CATALOG'
   | 'CMS'
+  | 'CMS_ABOUT'
+  | 'CMS_FOOTER'
+  | 'CMS_SIZE_GUIDES'
   | 'CMS_SHOP_THE_SET'
   | 'ACCOUNTS'
   | 'SMTP'
@@ -214,14 +217,18 @@ export function AdminSidebar({
             USERS
           </button>
 
-          {/* Collapsible CMS Dropdown (Homepage CMS & Shop The Set) */}
+          {/* Collapsible CMS Dropdown */}
           <div>
             <button
               type="button"
               aria-expanded={cmsMenuOpen}
               onClick={() => setCmsMenuOpen((prev) => !prev)}
               className={`w-full flex items-center justify-between px-3 py-2 font-mono text-xs uppercase border cursor-pointer transition-colors ${
-                activeTab === 'CMS' || activeTab === 'CMS_SHOP_THE_SET'
+                activeTab === 'CMS' ||
+                activeTab === 'CMS_ABOUT' ||
+                activeTab === 'CMS_FOOTER' ||
+                activeTab === 'CMS_SIZE_GUIDES' ||
+                activeTab === 'CMS_SHOP_THE_SET'
                   ? 'bg-black text-white border-black'
                   : 'bg-white text-black border-[#E0E0E0] hover:border-black'
               }`}
@@ -248,6 +255,39 @@ export function AdminSidebar({
                   }`}
                 >
                   HOMEPAGE CMS
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onGoToTab('CMS_ABOUT')}
+                  className={`text-left px-3 py-1.5 font-mono text-[11px] uppercase border cursor-pointer transition-colors ${
+                    activeTab === 'CMS_ABOUT'
+                      ? 'bg-black text-white border-black font-bold'
+                      : 'bg-[#F4F4F4] text-black border-[#E0E0E0] hover:border-black'
+                  }`}
+                >
+                  ABOUT US
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onGoToTab('CMS_FOOTER')}
+                  className={`text-left px-3 py-1.5 font-mono text-[11px] uppercase border cursor-pointer transition-colors ${
+                    activeTab === 'CMS_FOOTER'
+                      ? 'bg-black text-white border-black font-bold'
+                      : 'bg-[#F4F4F4] text-black border-[#E0E0E0] hover:border-black'
+                  }`}
+                >
+                  FOOTER &amp; CONTACT
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onGoToTab('CMS_SIZE_GUIDES')}
+                  className={`text-left px-3 py-1.5 font-mono text-[11px] uppercase border cursor-pointer transition-colors ${
+                    activeTab === 'CMS_SIZE_GUIDES'
+                      ? 'bg-black text-white border-black font-bold'
+                      : 'bg-[#F4F4F4] text-black border-[#E0E0E0] hover:border-black'
+                  }`}
+                >
+                  SIZE GUIDES
                 </button>
                 <button
                   type="button"
