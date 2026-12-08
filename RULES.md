@@ -219,7 +219,8 @@ lagiism/
 
 ### Pull Request Workflow — Never Push Directly to `main` (MANDATORY)
 - **NEVER push commits directly to `main`.**
-- For every new task, feature, bugfix, or config change, create a dedicated scoped branch from `main` (e.g., `feat/...`, `fix/...`, `chore/...`), commit atomically on that branch, push the branch to `origin`, and open a **Pull Request (PR)** targeting `main` so CI (`ci.yml`) runs before merging.
+- For every new task, feature, bugfix, or config change, create a dedicated scoped branch from `main` (e.g., `feat/...`, `fix/...`, `chore/...`), commit atomically on that branch, push the branch to `origin`, and open a **Pull Request (PR)** targeting `main` so CI (`ci.yml`) and Cloudflare Workers preview builds run before merging.
+- **Auto-Merge After Green CI/CD:** After opening a PR (with user permission to push/PR), watch all CI/CD checks (`gh pr checks <num> --watch --interval 10`). If **all** checks pass (`Backend Maven Test`, `Frontend Typecheck & Build`, `Workers Builds`), automatically merge the PR into `main` and delete the branch (`gh pr merge <num> --merge --delete-branch`). If any check fails, do **not** merge — diagnose and fix on the PR branch first.
 - Never `push`, `amend`, `squash`, or `force-push` without explicit user permission.
 
 ### Atomic Git Commits (MANDATORY)
