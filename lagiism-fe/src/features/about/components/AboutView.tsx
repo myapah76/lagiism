@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { CmsSectionDto } from '../../../types/api';
 import { ActiveView } from '../../../types/store';
 
 export const ABOUT_HERO_SECTION_KEY = 'about_hero';
 export const ABOUT_STORY_SECTION_KEY = 'about_manifesto';
+export const ABOUT_HERO_VI_SECTION_KEY = 'about_hero_vi';
+export const ABOUT_STORY_VI_SECTION_KEY = 'about_manifesto_vi';
 
 export const APPROVED_ABOUT_PRESETS = {
   en: {
@@ -38,17 +40,25 @@ interface AboutViewProps {
 }
 
 export const AboutView: React.FC<AboutViewProps> = ({ sections = [], onNavigate }) => {
-  const heroSection = sections.find((s) => s.sectionKey === ABOUT_HERO_SECTION_KEY);
-  const storySection = sections.find((s) => s.sectionKey === ABOUT_STORY_SECTION_KEY);
+  const [lang, setLang] = useState<'en' | 'vi'>('en');
 
-  const heroTitle = heroSection?.title?.trim() || APPROVED_ABOUT_PRESETS.en.heroTitle;
-  const heroSubtitle = heroSection?.subtitle?.trim() || APPROVED_ABOUT_PRESETS.en.heroSubtitle;
-  const heroImageUrl = heroSection?.imageUrl?.trim() || '';
+  const heroSectionEn = sections.find((s) => s.sectionKey === ABOUT_HERO_SECTION_KEY);
+  const storySectionEn = sections.find((s) => s.sectionKey === ABOUT_STORY_SECTION_KEY);
+  const heroSectionVi = sections.find((s) => s.sectionKey === ABOUT_HERO_VI_SECTION_KEY);
+  const storySectionVi = sections.find((s) => s.sectionKey === ABOUT_STORY_VI_SECTION_KEY);
 
-  const storyEyebrow = storySection?.subtitle?.trim() || APPROVED_ABOUT_PRESETS.en.eyebrow;
-  const storySignature = storySection?.title?.trim() || APPROVED_ABOUT_PRESETS.en.signature;
-  const storyImageUrl = storySection?.imageUrl?.trim() || '';
-  const rawContent = storySection?.content?.trim() || APPROVED_ABOUT_PRESETS.en.content;
+  const activeHero = lang === 'vi' ? heroSectionVi : heroSectionEn;
+  const activeStory = lang === 'vi' ? storySectionVi : storySectionEn;
+  const preset = APPROVED_ABOUT_PRESETS[lang];
+
+  const heroTitle = activeHero?.title?.trim() || preset.heroTitle;
+  const heroSubtitle = activeHero?.subtitle?.trim() || preset.heroSubtitle;
+  const heroImageUrl = heroSectionEn?.imageUrl?.trim() || '';
+
+  const storyEyebrow = activeStory?.subtitle?.trim() || preset.eyebrow;
+  const storySignature = activeStory?.title?.trim() || preset.signature;
+  const storyImageUrl = storySectionEn?.imageUrl?.trim() || '';
+  const rawContent = activeStory?.content?.trim() || preset.content;
   const paragraphs = rawContent
     .split(/\n\s*\n/)
     .map((p) => p.trim())
@@ -101,10 +111,45 @@ export const AboutView: React.FC<AboutViewProps> = ({ sections = [], onNavigate 
               storyImageUrl ? 'lg:col-span-6' : 'lg:col-span-12 max-w-4xl mx-auto'
             } px-6 py-12 md:px-14 md:py-16 flex flex-col items-start gap-6 bg-[#F4F3EF]`}
           >
-            <div className="flex flex-col gap-4 max-w-prose">
-              <p className="font-mono text-[11px] font-normal uppercase tracking-[0.1em] text-[#555555]">
-                {storyEyebrow}
-              </p>
+            <div className="w-full max-w-prose flex flex-col gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="font-mono text-[11px] font-normal uppercase tracking-[0.1em] text-[#555555]">
+                  {storyEyebrow}
+                </p>
+
+                {/* Visitor-facing EN / VI Switch */}
+                <div
+                  role="group"
+                  aria-label="About page language"
+                  className="inline-flex items-center gap-2 font-mono text-[11px] font-normal uppercase tracking-[0.1em]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setLang('en')}
+                    aria-pressed={lang === 'en'}
+                    className={`border-0 bg-transparent p-0 cursor-pointer transition-colors ${
+                      lang === 'en'
+                        ? 'text-[#111111] underline underline-offset-4'
+                        : 'text-[#777777] hover:text-[#111111]'
+                    }`}
+                  >
+                    EN
+                  </button>
+                  <span className="text-[#999999]">/</span>
+                  <button
+                    type="button"
+                    onClick={() => setLang('vi')}
+                    aria-pressed={lang === 'vi'}
+                    className={`border-0 bg-transparent p-0 cursor-pointer transition-colors ${
+                      lang === 'vi'
+                        ? 'text-[#111111] underline underline-offset-4'
+                        : 'text-[#777777] hover:text-[#111111]'
+                    }`}
+                  >
+                    VI
+                  </button>
+                </div>
+              </div>
 
               {paragraphs.map((paragraph, idx) => (
                 <p
@@ -125,7 +170,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ sections = [], onNavigate 
               onClick={() => onNavigate('SHOP_ALL')}
               className="inline-flex items-center justify-center border-0 rounded-none bg-white px-8 py-3.5 font-mono text-xs font-normal uppercase tracking-[0.1em] text-[#111111] hover:bg-[#111111] hover:text-white transition-colors cursor-pointer"
             >
-              SHOP NOW
+              {lang === 'vi' ? 'MUA NGAY' : 'SHOP NOW'}
             </button>
           </div>
         </div>

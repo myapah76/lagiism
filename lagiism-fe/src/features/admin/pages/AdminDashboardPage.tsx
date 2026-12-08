@@ -36,6 +36,9 @@ const ADMIN_TAB_ROUTES: Record<AdminTab, string> = {
   CATALOG: '/admin/catalog/products',
   ACCOUNTS: '/admin/users',
   CMS: '/admin/cms',
+  CMS_ABOUT: '/admin/cms/about',
+  CMS_FOOTER: '/admin/cms/footer',
+  CMS_SIZE_GUIDES: '/admin/cms/size-guides',
   CMS_SHOP_THE_SET: '/admin/cms/shop-the-set',
   SMTP: '/admin/integrations/smtp',
   CLOUDINARY: '/admin/integrations/cloudinary',
@@ -64,6 +67,15 @@ function parseAdminRoute(pathname: string): {
   }
   if (normalized === '/admin/users') {
     return { tab: 'ACCOUNTS', catalogSection: 'PRODUCTS' };
+  }
+  if (normalized === '/admin/cms/about') {
+    return { tab: 'CMS_ABOUT', catalogSection: 'PRODUCTS' };
+  }
+  if (normalized === '/admin/cms/footer') {
+    return { tab: 'CMS_FOOTER', catalogSection: 'PRODUCTS' };
+  }
+  if (normalized === '/admin/cms/size-guides') {
+    return { tab: 'CMS_SIZE_GUIDES', catalogSection: 'PRODUCTS' };
   }
   if (normalized === '/admin/cms/shop-the-set') {
     return { tab: 'CMS_SHOP_THE_SET', catalogSection: 'PRODUCTS' };
@@ -97,9 +109,13 @@ export function AdminDashboardPage() {
     activeTab === 'ORDERS' || activeTab === 'PLATFORMS'
   );
   const [catalogMenuOpen, setCatalogMenuOpen] = useState(activeTab === 'CATALOG');
-  const [cmsMenuOpen, setCmsMenuOpen] = useState(
-    activeTab === 'CMS' || activeTab === 'CMS_SHOP_THE_SET'
-  );
+  const isCmsTab =
+    activeTab === 'CMS' ||
+    activeTab === 'CMS_ABOUT' ||
+    activeTab === 'CMS_FOOTER' ||
+    activeTab === 'CMS_SIZE_GUIDES' ||
+    activeTab === 'CMS_SHOP_THE_SET';
+  const [cmsMenuOpen, setCmsMenuOpen] = useState(isCmsTab);
   const [integrationsMenuOpen, setIntegrationsMenuOpen] = useState(
     activeTab === 'SMTP' || activeTab === 'CLOUDINARY'
   );
@@ -113,7 +129,7 @@ export function AdminDashboardPage() {
   useEffect(() => {
     if (activeTab === 'ORDERS' || activeTab === 'PLATFORMS') setOrdersMenuOpen(true);
     if (activeTab === 'CATALOG') setCatalogMenuOpen(true);
-    if (activeTab === 'CMS' || activeTab === 'CMS_SHOP_THE_SET') setCmsMenuOpen(true);
+    if (isCmsTab) setCmsMenuOpen(true);
     if (activeTab === 'SMTP' || activeTab === 'CLOUDINARY') setIntegrationsMenuOpen(true);
   }, [activeTab]);
 
@@ -335,7 +351,19 @@ export function AdminDashboardPage() {
         )}
 
         {activeTab === 'CMS' && (
-          <AdminCmsPanel homepage={homepage} onRefresh={loadHomepage} />
+          <AdminCmsPanel homepage={homepage} onRefresh={loadHomepage} section="HOMEPAGE" />
+        )}
+
+        {activeTab === 'CMS_ABOUT' && (
+          <AdminCmsPanel homepage={homepage} onRefresh={loadHomepage} section="ABOUT" />
+        )}
+
+        {activeTab === 'CMS_FOOTER' && (
+          <AdminCmsPanel homepage={homepage} onRefresh={loadHomepage} section="FOOTER" />
+        )}
+
+        {activeTab === 'CMS_SIZE_GUIDES' && (
+          <AdminCmsPanel homepage={homepage} onRefresh={loadHomepage} section="SIZE_GUIDES" />
         )}
 
         {activeTab === 'CMS_SHOP_THE_SET' && (

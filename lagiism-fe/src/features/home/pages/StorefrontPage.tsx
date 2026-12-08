@@ -489,6 +489,7 @@ export function StorefrontApp() {
         bagCount={bagCount}
         searchQuery={searchQuery}
         products={products}
+        categories={publicCategories}
         newArrivalDrops={newArrivalDrops}
         onNavigate={handleNavigate}
         onOpenBag={() => setBagOpen(true)}
@@ -617,7 +618,11 @@ export function StorefrontApp() {
         {activeView === 'PROFILE' && <ProfilePage />}
       </main>
 
-      <Footer onNavigate={handleNavigate} settings={homepage?.settings} />
+      <Footer
+        onNavigate={handleNavigate}
+        settings={homepage?.settings}
+        categories={publicCategories}
+      />
 
       <BagDrawer
         isOpen={isBagOpen}

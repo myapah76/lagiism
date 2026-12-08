@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { BRAND_INFO } from '../../data/catalog';
 import { useAuthStore } from '../../stores/auth.store';
 import { useUiStore } from '../../stores/ui.store';
-import { DropCollectionDto } from '../../types/api';
+import { CategoryDto, DropCollectionDto } from '../../types/api';
 import { ActiveView, Product } from '../../types/store';
 import { formatVND } from '../../utils/storeLogic';
 
@@ -13,6 +13,7 @@ interface HeaderProps {
   bagCount: number;
   searchQuery: string;
   products?: Product[];
+  categories?: CategoryDto[];
   newArrivalDrops?: DropCollectionDto[];
   onNavigate: (view: ActiveView, anchor?: string) => void;
   onOpenBag: () => void;
@@ -22,42 +23,6 @@ interface HeaderProps {
 
 type MegaMenuKey = 'NEW_ARRIVALS' | 'SHOP_ALL' | 'T_SHIRTS' | 'DENIM';
 type NavTabKey = MegaMenuKey | 'ABOUT';
-
-interface CategoryNavItem {
-  slug: string;
-  label: string;
-  to: string;
-  subcategories?: { label: string; to: string }[];
-}
-
-const CATEGORIES: CategoryNavItem[] = [
-  {
-    slug: 'all',
-    label: 'Shop All',
-    to: '/shop',
-  },
-  {
-    slug: 't-shirts',
-    label: 'T-Shirts',
-    to: '/shop?category=t-shirts',
-    subcategories: [
-      { label: 'All T-Shirts', to: '/shop?category=t-shirts' },
-      { label: 'Washed Charcoal', to: '/shop?category=t-shirts&q=charcoal' },
-      { label: 'Sun-Faded Indigo', to: '/shop?category=t-shirts&q=indigo' },
-    ],
-  },
-  {
-    slug: 'jeans',
-    label: 'Jeans / Denim',
-    to: '/shop?category=jeans',
-    subcategories: [
-      { label: 'All Denim', to: '/shop?category=jeans' },
-      { label: 'Raw Denim (13oz)', to: '/shop?category=jeans&q=raw' },
-      { label: 'Glossy Coated Denim', to: '/shop?category=jeans&q=coated' },
-      { label: 'Washed Blue Denim', to: '/shop?category=jeans&q=washed' },
-    ],
-  },
-];
 
 interface NavTabConfig {
   key: NavTabKey;
@@ -88,27 +53,25 @@ const NAV_TABS: NavTabConfig[] = [
 
 function getMegaMenuLinks(
   tab: NavTabConfig | null,
-  newArrivalDrops: DropCollectionDto[]
+  newArrivalDrops: DropCollectionDto[],
+  categories: CategoryDto[]
 ): { label: string; to: string }[] {
   if (!tab?.megaMenuCategorySlug) return [];
   if (tab.megaMenuCategorySlug === 'new-arrivals') {
-    const drops =
-      newArrivalDrops.length > 0
-        ? newArrivalDrops.map((d) => ({
-            label: d.name,
-            to: `/shop?collection=${encodeURIComponent(d.code)}`,
-          }))
-        : [{ label: 'DROP 01', to: '/shop?collection=drop-01' }];
+    const drops = newArrivalDrops.map((d) => ({
+      label: d.name,
+      to: `/shop?collection=${encodeURIComponent(d.code)}`,
+    }));
     return [...drops, { label: 'All New Arrivals', to: '/shop?collection=new-arrivals' }];
   }
-  if (tab.megaMenuCategorySlug === 'all') {
-    return CATEGORIES.map((c) => ({ label: c.label, to: c.to }));
-  }
-  const matched = CATEGORIES.find((c) => c.slug === tab.megaMenuCategorySlug);
-  if (matched?.subcategories && matched.subcategories.length > 0) {
-    return matched.subcategories;
-  }
-  return CATEGORIES.map((c) => ({ label: c.label, to: c.to }));
+  const liveCategoryLinks = categories
+    .filter((c) => c.active !== false && c.code?.trim())
+    .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+    .map((c) => ({
+      label: c.title?.trim() || c.code.trim(),
+      to: `/shop?category=${encodeURIComponent(c.code.trim().toLowerCase())}`,
+    }));
+  return [{ label: 'Shop All', to: '/shop' }, ...liveCategoryLinks];
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -116,6 +79,7 @@ export const Header: React.FC<HeaderProps> = ({
   bagCount,
   searchQuery,
   products = [],
+  categories = [],
   newArrivalDrops = [],
   onNavigate,
   onOpenBag,
@@ -234,8 +198,8 @@ export const Header: React.FC<HeaderProps> = ({
   );
 
   const activeCategoryLinks = useMemo(
-    () => getMegaMenuLinks(activeTabConfig, newArrivalDrops),
-    [activeTabConfig, newArrivalDrops]
+    () => getMegaMenuLinks(activeTabConfig, newArrivalDrops, categories),
+    [activeTabConfig, newArrivalDrops, categories]
   );
 
   const trimmed = searchQuery.trim().toLowerCase();

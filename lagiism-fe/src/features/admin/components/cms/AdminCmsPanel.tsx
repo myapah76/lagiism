@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { Crop, Eye, EyeOff, Plus, Trash2, Upload, X } from 'lucide-react';
 import { ChangeEvent, DragEvent, FormEvent, useEffect, useRef, useState } from 'react';
+import { DEFAULT_FOOTER_CONTACT } from '../../../../components/common/Footer';
 import { BRAND_INFO } from '../../../../data/catalog';
 import { adminService } from '../../../../services/admin.service';
 import { cmsService } from '../../../../services/cms.service';
@@ -19,14 +20,19 @@ import {
 } from '../../../../utils/sizeGuides';
 import {
   ABOUT_HERO_SECTION_KEY,
+  ABOUT_HERO_VI_SECTION_KEY,
   ABOUT_STORY_SECTION_KEY,
+  ABOUT_STORY_VI_SECTION_KEY,
   APPROVED_ABOUT_PRESETS,
 } from '../../../about/components/AboutView';
 import { ImageCropModal } from './ImageCropModal';
 
+export type AdminCmsSectionView = 'HOMEPAGE' | 'ABOUT' | 'FOOTER' | 'SIZE_GUIDES';
+
 interface AdminCmsPanelProps {
   homepage: HomepageAggregateDto | null;
   onRefresh: () => Promise<void>;
+  section?: AdminCmsSectionView;
 }
 
 const ORIGIN_STORY_KEY = 'origin-story';
@@ -37,10 +43,20 @@ function resolveHeroImage(url?: string): string {
   return url;
 }
 
-export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
+export function AdminCmsPanel({
+  homepage,
+  onRefresh,
+  section = 'HOMEPAGE',
+}: AdminCmsPanelProps) {
   const existingOrigin = homepage?.sections.find((s) => s.sectionKey === ORIGIN_STORY_KEY);
   const existingAboutHero = homepage?.sections.find((s) => s.sectionKey === ABOUT_HERO_SECTION_KEY);
   const existingAboutStory = homepage?.sections.find((s) => s.sectionKey === ABOUT_STORY_SECTION_KEY);
+  const existingAboutHeroVi = homepage?.sections.find(
+    (s) => s.sectionKey === ABOUT_HERO_VI_SECTION_KEY
+  );
+  const existingAboutStoryVi = homepage?.sections.find(
+    (s) => s.sectionKey === ABOUT_STORY_VI_SECTION_KEY
+  );
 
   // Hero Banner Form State
   const [heroHeadline, setHeroHeadline] = useState(homepage?.hero?.headline || '');
@@ -65,7 +81,8 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
     existingOrigin?.imagePublicId || ''
   );
 
-  // About Us Page Form State
+  // About Us Page Form State (Bilingual EN + VI sharing Hero & Story images)
+  const [aboutLangTab, setAboutLangTab] = useState<'en' | 'vi'>('en');
   const [aboutHeroTitle, setAboutHeroTitle] = useState(
     existingAboutHero?.title || APPROVED_ABOUT_PRESETS.en.heroTitle
   );
@@ -89,6 +106,21 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
   const [aboutStoryImagePublicId, setAboutStoryImagePublicId] = useState(
     existingAboutStory?.imagePublicId || ''
   );
+  const [aboutHeroTitleVi, setAboutHeroTitleVi] = useState(
+    existingAboutHeroVi?.title || APPROVED_ABOUT_PRESETS.vi.heroTitle
+  );
+  const [aboutHeroSubtitleVi, setAboutHeroSubtitleVi] = useState(
+    existingAboutHeroVi?.subtitle || APPROVED_ABOUT_PRESETS.vi.heroSubtitle
+  );
+  const [aboutStoryEyebrowVi, setAboutStoryEyebrowVi] = useState(
+    existingAboutStoryVi?.subtitle || APPROVED_ABOUT_PRESETS.vi.eyebrow
+  );
+  const [aboutStorySignatureVi, setAboutStorySignatureVi] = useState(
+    existingAboutStoryVi?.title || APPROVED_ABOUT_PRESETS.vi.signature
+  );
+  const [aboutStoryContentVi, setAboutStoryContentVi] = useState(
+    existingAboutStoryVi?.content || APPROVED_ABOUT_PRESETS.vi.content
+  );
 
   // Crop Modal State
   type CmsUploadTarget = 'HERO' | 'ORIGIN' | 'ABOUT_HERO' | 'ABOUT_STORY';
@@ -104,6 +136,19 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
   const [socialLinks, setSocialLinks] = useState<SocialLink[]>(() =>
     parseSocialLinks(homepage?.settings)
   );
+  const [savingContact, setSavingContact] = useState(false);
+  const [contactLocation, setContactLocation] = useState(
+    homepage?.settings?.brand_locations ?? DEFAULT_FOOTER_CONTACT.location
+  );
+  const [contactHotline, setContactHotline] = useState(
+    homepage?.settings?.contact_hotline ?? DEFAULT_FOOTER_CONTACT.hotline
+  );
+  const [contactHours, setContactHours] = useState(
+    homepage?.settings?.operating_hours ?? DEFAULT_FOOTER_CONTACT.hours
+  );
+  const [contactEmail, setContactEmail] = useState(
+    homepage?.settings?.contact_email ?? DEFAULT_FOOTER_CONTACT.email
+  );
   const [savingSizeGuides, setSavingSizeGuides] = useState(false);
   const [sizeGuides, setSizeGuides] = useState<SizeGuideChart[]>(() =>
     parseSizeGuides(homepage?.settings)
@@ -113,6 +158,7 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
     | 'HERO'
     | 'ORIGIN'
     | 'ABOUT'
+    | 'CONTACT'
     | 'SOCIALS'
     | 'SIZE_GUIDES';
 
@@ -188,7 +234,38 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
       setAboutStoryImageUrl(aboutStory.imageUrl || '');
       setAboutStoryImagePublicId(aboutStory.imagePublicId || '');
     }
+    const aboutHeroVi = homepage.sections.find((s) => s.sectionKey === ABOUT_HERO_VI_SECTION_KEY);
+    if (aboutHeroVi) {
+      setAboutHeroTitleVi(aboutHeroVi.title || '');
+      setAboutHeroSubtitleVi(aboutHeroVi.subtitle || '');
+    }
+    const aboutStoryVi = homepage.sections.find((s) => s.sectionKey === ABOUT_STORY_VI_SECTION_KEY);
+    if (aboutStoryVi) {
+      setAboutStoryEyebrowVi(aboutStoryVi.subtitle || '');
+      setAboutStorySignatureVi(aboutStoryVi.title || '');
+      setAboutStoryContentVi(aboutStoryVi.content || '');
+    }
     setSocialLinks(parseSocialLinks(homepage.settings));
+    setContactLocation(
+      homepage.settings && 'brand_locations' in homepage.settings
+        ? homepage.settings.brand_locations
+        : DEFAULT_FOOTER_CONTACT.location
+    );
+    setContactHotline(
+      homepage.settings && 'contact_hotline' in homepage.settings
+        ? homepage.settings.contact_hotline
+        : DEFAULT_FOOTER_CONTACT.hotline
+    );
+    setContactHours(
+      homepage.settings && 'operating_hours' in homepage.settings
+        ? homepage.settings.operating_hours
+        : DEFAULT_FOOTER_CONTACT.hours
+    );
+    setContactEmail(
+      homepage.settings && 'contact_email' in homepage.settings
+        ? homepage.settings.contact_email
+        : DEFAULT_FOOTER_CONTACT.email
+    );
     setSizeGuides(parseSizeGuides(homepage.settings));
   }, [homepage]);
 
@@ -350,11 +427,20 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
 
   const applyAboutPreset = (lang: 'en' | 'vi') => {
     const preset = APPROVED_ABOUT_PRESETS[lang];
-    setAboutHeroTitle(preset.heroTitle);
-    setAboutHeroSubtitle(preset.heroSubtitle);
-    setAboutStoryEyebrow(preset.eyebrow);
-    setAboutStorySignature(preset.signature);
-    setAboutStoryContent(preset.content);
+    setAboutLangTab(lang);
+    if (lang === 'en') {
+      setAboutHeroTitle(preset.heroTitle);
+      setAboutHeroSubtitle(preset.heroSubtitle);
+      setAboutStoryEyebrow(preset.eyebrow);
+      setAboutStorySignature(preset.signature);
+      setAboutStoryContent(preset.content);
+    } else {
+      setAboutHeroTitleVi(preset.heroTitle);
+      setAboutHeroSubtitleVi(preset.heroSubtitle);
+      setAboutStoryEyebrowVi(preset.eyebrow);
+      setAboutStorySignatureVi(preset.signature);
+      setAboutStoryContentVi(preset.content);
+    }
     showNotice(
       'ABOUT',
       `Loaded approved ${lang.toUpperCase()} About Us copy. Click SAVE ABOUT US PAGE to publish.`
@@ -366,23 +452,38 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
     setSavingAbout(true);
     clearFeedback();
     try {
-      const heroPayload = {
+      const upsertSection = async (
+        existing: typeof existingAboutHero,
+        payload: {
+          sectionKey: string;
+          title: string;
+          subtitle: string;
+          content: string;
+          imageUrl: string;
+          imagePublicId?: string;
+          sortOrder: number;
+          active: boolean;
+        }
+      ) => {
+        if (existing?.id) {
+          await cmsService.updateSection(existing.id, payload);
+        } else {
+          await cmsService.createSection(payload);
+        }
+      };
+
+      await upsertSection(existingAboutHero, {
         sectionKey: ABOUT_HERO_SECTION_KEY,
-        title: aboutHeroTitle.trim(),
+        title: aboutHeroTitle.trim() || 'LAGIISM',
         subtitle: aboutHeroSubtitle.trim(),
         content: '',
         imageUrl: aboutHeroImageUrl.trim(),
         imagePublicId: aboutHeroImagePublicId || undefined,
         sortOrder: existingAboutHero?.sortOrder ?? 10,
         active: true,
-      };
-      if (existingAboutHero?.id) {
-        await cmsService.updateSection(existingAboutHero.id, heroPayload);
-      } else {
-        await cmsService.createSection(heroPayload);
-      }
+      });
 
-      const storyPayload = {
+      await upsertSection(existingAboutStory, {
         sectionKey: ABOUT_STORY_SECTION_KEY,
         title: aboutStorySignature.trim() || 'LAGIISM',
         subtitle: aboutStoryEyebrow.trim(),
@@ -391,15 +492,30 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
         imagePublicId: aboutStoryImagePublicId || undefined,
         sortOrder: existingAboutStory?.sortOrder ?? 11,
         active: true,
-      };
-      if (existingAboutStory?.id) {
-        await cmsService.updateSection(existingAboutStory.id, storyPayload);
-      } else {
-        await cmsService.createSection(storyPayload);
-      }
+      });
+
+      await upsertSection(existingAboutHeroVi, {
+        sectionKey: ABOUT_HERO_VI_SECTION_KEY,
+        title: aboutHeroTitleVi.trim() || 'LAGIISM',
+        subtitle: aboutHeroSubtitleVi.trim(),
+        content: '',
+        imageUrl: aboutHeroImageUrl.trim(),
+        sortOrder: existingAboutHeroVi?.sortOrder ?? 12,
+        active: true,
+      });
+
+      await upsertSection(existingAboutStoryVi, {
+        sectionKey: ABOUT_STORY_VI_SECTION_KEY,
+        title: aboutStorySignatureVi.trim() || 'LAGIISM',
+        subtitle: aboutStoryEyebrowVi.trim(),
+        content: aboutStoryContentVi.trim(),
+        imageUrl: aboutStoryImageUrl.trim(),
+        sortOrder: existingAboutStoryVi?.sortOrder ?? 13,
+        active: true,
+      });
 
       await onRefresh();
-      showNotice('ABOUT', 'About Us page hero, story image, and copy saved and published.');
+      showNotice('ABOUT', 'About Us page (EN & VI) hero, story image, and copy saved and published.');
     } catch (err) {
       showError('ABOUT', extractErr(err, 'Failed to save About Us page content.'));
     } finally {
@@ -484,18 +600,43 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
     );
   };
 
+  const headerMeta: Record<AdminCmsSectionView, { title: string; subtitle: string }> = {
+    HOMEPAGE: {
+      title: 'HOMEPAGE PICTURE & STORY CMS',
+      subtitle:
+        'Toggle homepage sections and drag-and-drop or crop hero & origin story visuals before publishing.',
+    },
+    ABOUT: {
+      title: 'ABOUT US PAGE CMS (/about)',
+      subtitle:
+        'Edit English & Vietnamese About Us copy and drag-and-drop hero & story photos.',
+    },
+    FOOTER: {
+      title: 'FOOTER, CONTACT & SOCIALS CMS',
+      subtitle:
+        'Manage the storefront footer contact & operating info strip and active social media channels.',
+    },
+    SIZE_GUIDES: {
+      title: 'SIZE GUIDES CMS (PRODUCT DETAIL)',
+      subtitle:
+        'Create and manage custom measurement charts per category code for product detail pages.',
+    },
+  };
+
   return (
     <div className="space-y-8">
       <div className="border-b border-black pb-3">
         <h2 className="text-2xl font-black uppercase tracking-[-0.03em]">
-          HOMEPAGE PICTURE &amp; STORY CMS
+          {headerMeta[section].title}
         </h2>
         <p className="font-mono text-[11px] text-[#555555] mt-1">
-          Choose an image to crop and preview directly in homepage proportions before uploading and publishing.
+          {headerMeta[section].subtitle}
         </p>
       </div>
 
       {/* Homepage Section Visibility Controls */}
+      {section === 'HOMEPAGE' && (
+      <>
       <div className="border border-black bg-[#F9F9F9] p-5 space-y-3">
         {renderSectionFeedback('VISIBILITY')}
         <div>
@@ -840,6 +981,10 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
       </form>
 
       {/* About Us Page CMS Editor (/about) */}
+      </>
+      )}
+
+      {section === 'ABOUT' && (
       <form onSubmit={handleSaveAbout} className="border border-black bg-white p-6 space-y-5">
         {renderSectionFeedback('ABOUT')}
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E5E5E0] pb-3">
@@ -851,20 +996,37 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
               Edit the About Us hero campaign banner, 50/50 split story photo, and brand story copy. Separate paragraphs with a blank line.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex border border-black">
+              <button
+                type="button"
+                onClick={() => setAboutLangTab('en')}
+                className={`px-3 py-1.5 font-mono text-[10px] font-bold uppercase cursor-pointer transition-colors ${
+                  aboutLangTab === 'en'
+                    ? 'bg-black text-white'
+                    : 'bg-white text-black hover:bg-[#F4F3EF]'
+                }`}
+              >
+                EDIT EN
+              </button>
+              <button
+                type="button"
+                onClick={() => setAboutLangTab('vi')}
+                className={`px-3 py-1.5 font-mono text-[10px] font-bold uppercase cursor-pointer transition-colors ${
+                  aboutLangTab === 'vi'
+                    ? 'bg-black text-white'
+                    : 'bg-white text-black hover:bg-[#F4F3EF]'
+                }`}
+              >
+                EDIT VI
+              </button>
+            </div>
             <button
               type="button"
-              onClick={() => applyAboutPreset('en')}
+              onClick={() => applyAboutPreset(aboutLangTab)}
               className="border border-black px-3 py-1.5 font-mono text-[10px] font-bold uppercase hover:bg-black hover:text-white transition-colors cursor-pointer"
             >
-              LOAD EN COPY
-            </button>
-            <button
-              type="button"
-              onClick={() => applyAboutPreset('vi')}
-              className="border border-black px-3 py-1.5 font-mono text-[10px] font-bold uppercase hover:bg-black hover:text-white transition-colors cursor-pointer"
-            >
-              LOAD VI COPY
+              RESET {aboutLangTab.toUpperCase()} PRESET
             </button>
           </div>
         </div>
@@ -914,9 +1076,11 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
               />
             )}
             <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center px-4 text-center gap-1">
-              <p className="text-xl uppercase tracking-[0.12em] text-white">{aboutHeroTitle}</p>
+              <p className="text-xl uppercase tracking-[0.12em] text-white">
+                {aboutLangTab === 'vi' ? aboutHeroTitleVi : aboutHeroTitle}
+              </p>
               <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-white/90">
-                {aboutHeroSubtitle}
+                {aboutLangTab === 'vi' ? aboutHeroSubtitleVi : aboutHeroSubtitle}
               </p>
               <span className="mt-2 bg-black/75 text-white px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.08em] opacity-80 group-hover:opacity-100 transition-opacity">
                 DRAG &amp; DROP IMAGE OR CLICK TO CHANGE
@@ -933,20 +1097,32 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block font-mono text-[10px] uppercase mb-1">Hero Title</label>
+              <label className="block font-mono text-[10px] uppercase mb-1">
+                Hero Title ({aboutLangTab.toUpperCase()})
+              </label>
               <input
                 required
-                value={aboutHeroTitle}
-                onChange={(e) => setAboutHeroTitle(e.target.value)}
+                value={aboutLangTab === 'vi' ? aboutHeroTitleVi : aboutHeroTitle}
+                onChange={(e) =>
+                  aboutLangTab === 'vi'
+                    ? setAboutHeroTitleVi(e.target.value)
+                    : setAboutHeroTitle(e.target.value)
+                }
                 className="w-full border border-black px-3 py-2 text-xs font-mono"
               />
             </div>
             <div>
-              <label className="block font-mono text-[10px] uppercase mb-1">Hero Subtitle</label>
+              <label className="block font-mono text-[10px] uppercase mb-1">
+                Hero Subtitle ({aboutLangTab.toUpperCase()})
+              </label>
               <input
                 required
-                value={aboutHeroSubtitle}
-                onChange={(e) => setAboutHeroSubtitle(e.target.value)}
+                value={aboutLangTab === 'vi' ? aboutHeroSubtitleVi : aboutHeroSubtitle}
+                onChange={(e) =>
+                  aboutLangTab === 'vi'
+                    ? setAboutHeroSubtitleVi(e.target.value)
+                    : setAboutHeroSubtitle(e.target.value)
+                }
                 className="w-full border border-black px-3 py-2 text-xs font-mono"
               />
             </div>
@@ -1028,30 +1204,46 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
             </label>
             <div className="md:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <label className="block font-mono text-[10px] uppercase mb-1">Eyebrow Label</label>
+                <label className="block font-mono text-[10px] uppercase mb-1">
+                  Eyebrow Label ({aboutLangTab.toUpperCase()})
+                </label>
                 <input
-                  value={aboutStoryEyebrow}
-                  onChange={(e) => setAboutStoryEyebrow(e.target.value)}
+                  value={aboutLangTab === 'vi' ? aboutStoryEyebrowVi : aboutStoryEyebrow}
+                  onChange={(e) =>
+                    aboutLangTab === 'vi'
+                      ? setAboutStoryEyebrowVi(e.target.value)
+                      : setAboutStoryEyebrow(e.target.value)
+                  }
                   className="w-full border border-black px-3 py-2 text-xs font-mono"
                 />
               </div>
               <div>
-                <label className="block font-mono text-[10px] uppercase mb-1">Signature</label>
+                <label className="block font-mono text-[10px] uppercase mb-1">
+                  Signature ({aboutLangTab.toUpperCase()})
+                </label>
                 <input
-                  value={aboutStorySignature}
-                  onChange={(e) => setAboutStorySignature(e.target.value)}
+                  value={aboutLangTab === 'vi' ? aboutStorySignatureVi : aboutStorySignature}
+                  onChange={(e) =>
+                    aboutLangTab === 'vi'
+                      ? setAboutStorySignatureVi(e.target.value)
+                      : setAboutStorySignature(e.target.value)
+                  }
                   className="w-full border border-black px-3 py-2 text-xs font-mono"
                 />
               </div>
               <div className="md:col-span-2">
                 <label className="block font-mono text-[10px] uppercase mb-1">
-                  Story Paragraphs (blank line between paragraphs)
+                  Story Paragraphs ({aboutLangTab.toUpperCase()} — blank line between paragraphs)
                 </label>
                 <textarea
                   rows={6}
                   required
-                  value={aboutStoryContent}
-                  onChange={(e) => setAboutStoryContent(e.target.value)}
+                  value={aboutLangTab === 'vi' ? aboutStoryContentVi : aboutStoryContent}
+                  onChange={(e) =>
+                    aboutLangTab === 'vi'
+                      ? setAboutStoryContentVi(e.target.value)
+                      : setAboutStoryContent(e.target.value)
+                  }
                   className="w-full border border-black px-3 py-2 text-xs font-mono leading-relaxed"
                 />
               </div>
@@ -1077,6 +1269,95 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
             className="bg-black text-white px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.08em] hover:bg-[#222222] disabled:opacity-50 cursor-pointer"
           >
             {savingAbout ? 'SAVING...' : 'SAVE ABOUT US PAGE'}
+          </button>
+        </div>
+      </form>
+      )}
+
+      {/* Contact & Operating Info Strip (Storefront Footer) */}
+      {section === 'FOOTER' && (
+      <>
+      <form
+        onSubmit={async (e: FormEvent) => {
+          e.preventDefault();
+          setSavingContact(true);
+          clearFeedback();
+          try {
+            await cmsService.updateSettings({
+              brand_locations: contactLocation.trim(),
+              contact_hotline: contactHotline.trim(),
+              operating_hours: contactHours.trim(),
+              contact_email: contactEmail.trim(),
+            });
+            await onRefresh();
+            showNotice(
+              'CONTACT',
+              'Contact & operating info saved and published to storefront footer.'
+            );
+          } catch (err) {
+            showError('CONTACT', extractErr(err, 'Failed to save contact & operating info.'));
+          } finally {
+            setSavingContact(false);
+          }
+        }}
+        className="border border-black bg-white p-6 space-y-4"
+      >
+        {renderSectionFeedback('CONTACT')}
+        <div className="border-b border-[#E5E5E0] pb-3">
+          <h3 className="font-mono text-xs font-bold uppercase tracking-[0.12em]">
+            CONTACT &amp; OPERATING INFO (FOOTER)
+          </h3>
+          <p className="text-xs text-[#666666] mt-0.5">
+            Edit the location, hotline/Zalo, operating hours, and email displayed in the storefront footer strip. Leave any field blank to hide it.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="block font-mono text-[10px] uppercase mb-1">Location</label>
+            <input
+              value={contactLocation}
+              onChange={(e) => setContactLocation(e.target.value)}
+              placeholder="TP. HỒ CHÍ MINH, VIỆT NAM"
+              className="w-full border border-black px-3 py-2 text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block font-mono text-[10px] uppercase mb-1">Hotline / Zalo</label>
+            <input
+              value={contactHotline}
+              onChange={(e) => setContactHotline(e.target.value)}
+              placeholder="HOTLINE / ZALO: 0356 074 280"
+              className="w-full border border-black px-3 py-2 text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block font-mono text-[10px] uppercase mb-1">Operating Hours</label>
+            <input
+              value={contactHours}
+              onChange={(e) => setContactHours(e.target.value)}
+              placeholder="09:00 – 21:00 DAILY"
+              className="w-full border border-black px-3 py-2 text-xs font-mono"
+            />
+          </div>
+          <div>
+            <label className="block font-mono text-[10px] uppercase mb-1">Contact Email</label>
+            <input
+              value={contactEmail}
+              onChange={(e) => setContactEmail(e.target.value)}
+              placeholder="myapah7605@gmail.com"
+              className="w-full border border-black px-3 py-2 text-xs font-mono"
+            />
+          </div>
+        </div>
+
+        <div className="flex justify-end pt-2">
+          <button
+            type="submit"
+            disabled={savingContact}
+            className="bg-black text-white px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.08em] hover:bg-[#222222] disabled:opacity-50 cursor-pointer"
+          >
+            {savingContact ? 'SAVING...' : 'SAVE CONTACT INFO'}
           </button>
         </div>
       </form>
@@ -1198,6 +1479,10 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
       </form>
 
       {/* Size Guides CMS Editor (Product Detail Page) */}
+      </>
+      )}
+
+      {section === 'SIZE_GUIDES' && (
       <form
         onSubmit={async (e: FormEvent) => {
           e.preventDefault();
@@ -1467,6 +1752,7 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
           </button>
         </div>
       </form>
+      )}
 
       {/* Interactive Crop Modal */}
       <ImageCropModal
