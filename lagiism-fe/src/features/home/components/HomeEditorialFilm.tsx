@@ -11,12 +11,15 @@ interface HomeEditorialFilmProps {
 }
 
 export const HomeEditorialFilm: React.FC<HomeEditorialFilmProps> = ({
-  imageUrl = '/images/editorial-lagi-harbor.jpg',
-  eyebrow = 'ORIGIN STORY // LAGI, BÌNH THUẬN',
-  title = 'BORN FROM THE FISHING HARBOR OF LAGI',
-  content = 'Drop 01 traces why LAGIISM was created—shaped by the wooden fishing boats, salt-weathered hulls, and coastal harbor of LAGI, Bình Thuận, carrying the grit of a working seaside town into everyday streetwear.',
+  imageUrl = '',
+  eyebrow = '',
+  title = '',
+  content = '',
   onNavigate,
 }) => {
+  if (!imageUrl && !title && !content) {
+    return null;
+  }
   const formattedTitle = title.replace(/\bLA\s+GI\b/gi, 'LAGI');
 
   return (

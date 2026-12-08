@@ -5,11 +5,7 @@ import { Product, ProductCategory, SizeOption } from '../types/store';
 export function mapProductCardToProduct(
   dto: ProductCardResponse | ProductDetailResponse
 ): Product {
-  const validCategory = (
-    ['TEES', 'DENIM', 'OUTERWEAR', 'ACCESSORIES'].includes(dto.categoryCode)
-      ? dto.categoryCode
-      : 'TEES'
-  ) as ProductCategory;
+  const validCategory = (dto.categoryCode || '').trim().toUpperCase() as ProductCategory;
   const validSlot = (
     ['TOP', 'BOTTOM', 'NONE'].includes(dto.setSlot) ? dto.setSlot : 'NONE'
   ) as 'TOP' | 'BOTTOM' | 'NONE';

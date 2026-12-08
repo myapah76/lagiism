@@ -1,6 +1,6 @@
-export type ProductCategory = 'TEES' | 'DENIM' | 'OUTERWEAR' | 'ACCESSORIES';
+export type ProductCategory = string;
 
-export type DropFilterCategory = 'ALL' | 'TEES' | 'DENIM' | 'OUTERWEAR';
+export type DropFilterCategory = 'ALL' | ProductCategory;
 
 export type ShopAllCategory = 'ALL' | ProductCategory;
 
