@@ -227,6 +227,10 @@ lagiism/
 - Split work into focused, atomic commits scoped to one logical concern (e.g., `chore(infra): ...`, `feat(be-auth): ...`, `feat(be-cms): ...`, `feat(be-catalog): ...`, `feat(fe-admin): ...`, `test(be): ...`).
 - Each commit should leave the repository in a coherent, reviewable state.
 
+### Lockfile Hygiene (`lagiism-fe/package-lock.json`)
+- **NEVER commit Windows-modified `lagiism-fe/package-lock.json`** unless dependencies in `lagiism-fe/package.json` were intentionally added, removed, or upgraded. Windows `npm` strips Linux optional dependencies (such as `@emnapi/core` and `@emnapi/runtime`), which breaks Cloudflare Workers' Linux `npm ci` build (`EUSAGE`).
+- When `package.json` actually changes, regenerate or verify `package-lock.json` on Linux (e.g. Docker `node:24` / GitHub Actions) so Linux `npm ci` stays green.
+
 ### README Maintenance on Every Commit (MANDATORY)
 - Whenever the user asks to **commit**, you MUST activate the `commit-with-readme-maintenance` skill before running `git commit`.
 - Audit `README.md` against the actual `git status` / `git diff`, update it only where needed without inventing undocumented features, and include it in the commit when modified.
