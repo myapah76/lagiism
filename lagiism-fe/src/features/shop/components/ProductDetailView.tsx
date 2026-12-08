@@ -7,36 +7,25 @@ import {
   prefetchProductForNavigation,
   seedProductCache,
 } from '../../../utils/productCache';
+import { findSizeGuideForCategory, SizeGuideChart } from '../../../utils/sizeGuides';
 import { formatVND } from '../../../utils/storeLogic';
 
 interface ProductDetailViewProps {
   product: Product;
   colorVariants?: Product[];
   relatedProducts: Product[];
+  sizeGuides?: SizeGuideChart[];
   onBack: () => void;
   onAddToBag: (product: Product, size: SizeOption) => void;
   onBuyNow: (product: Product, size: SizeOption) => void;
   onSelectProduct: (product: Product) => void;
 }
 
-const TEE_SIZE_CHART = [
-  { size: '1', chest: '58', length: '66', shoulder: '53', fit: '1m55–1m65 · 48–58 kg' },
-  { size: '2', chest: '61', length: '69', shoulder: '56', fit: '1m65–1m75 · 58–68 kg' },
-  { size: '3', chest: '64', length: '72', shoulder: '59', fit: '1m75–1m82 · 68–78 kg' },
-  { size: '4', chest: '67', length: '75', shoulder: '62', fit: '1m82+ · 78–90 kg' },
-] as const;
-
-const DENIM_SIZE_CHART = [
-  { size: '1', waist: '74', length: '103', hem: '25', fit: '1m58–1m68 · 50–60 kg' },
-  { size: '2', waist: '78', length: '106', hem: '26', fit: '1m68–1m76 · 60–70 kg' },
-  { size: '3', waist: '82', length: '109', hem: '27', fit: '1m76–1m83 · 70–80 kg' },
-  { size: '4', waist: '86', length: '112', hem: '28', fit: '1m83+ · 80–92 kg' },
-] as const;
-
 export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   product,
   colorVariants = [],
   relatedProducts,
+  sizeGuides = [],
   onBack,
   onAddToBag,
   onBuyNow,
@@ -47,7 +36,10 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   );
   const [showSizeGuide, setShowSizeGuide] = useState(false);
 
-  const isDenim = product.category === 'DENIM';
+  const activeSizeGuide = useMemo(
+    () => findSizeGuideForCategory(sizeGuides, product.category),
+    [sizeGuides, product.category]
+  );
 
   const images = useMemo(
     () =>
@@ -178,24 +170,26 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
             {/* SIZE Selector — Flat Borderless Squares + Collapsible SIZE GUIDE */}
             <div className="mt-6 border-0 rounded-none">
               <div className="flex items-center justify-between mb-2.5">
-                <div className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#555555]">
+                <div className="font-mono text-[10px] font-normal uppercase tracking-[0.08em] text-[#555555]">
                   SIZE
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowSizeGuide((prev) => !prev)}
-                  aria-expanded={showSizeGuide}
-                  className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-black hover:underline cursor-pointer bg-transparent border-0 p-0"
-                >
-                  <span>SIZE GUIDE</span>
-                  <ChevronDown
-                    size={12}
-                    aria-hidden="true"
-                    className={`transition-transform duration-150 ${
-                      showSizeGuide ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
+                {activeSizeGuide && activeSizeGuide.rows.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowSizeGuide((prev) => !prev)}
+                    aria-expanded={showSizeGuide}
+                    className="inline-flex items-center gap-1 font-mono text-[10px] font-normal uppercase tracking-[0.08em] text-black hover:underline cursor-pointer bg-transparent border-0 p-0"
+                  >
+                    <span>SIZE GUIDE</span>
+                    <ChevronDown
+                      size={12}
+                      aria-hidden="true"
+                      className={`transition-transform duration-150 ${
+                        showSizeGuide ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                )}
               </div>
               <div className="grid grid-cols-4 gap-2 border-0 rounded-none">
                 {product.sizes.map((size) => {
@@ -218,76 +212,65 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                 })}
               </div>
 
-              {showSizeGuide && (
+              {showSizeGuide && activeSizeGuide && activeSizeGuide.rows.length > 0 && (
                 <div className="mt-3 bg-[#EAE8E1]/65 p-3.5 border-0 rounded-none">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-black">
-                      {isDenim
-                        ? 'BAGGY DENIM MEASUREMENTS (CM)'
-                        : 'BOXY TEE MEASUREMENTS (CM)'}
-                    </span>
-                    <span className="font-mono text-[10px] uppercase text-[#555555]">
-                      SIZE 1 – 4
-                    </span>
-                  </div>
+                  {activeSizeGuide.title && (
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="font-mono text-[10px] font-normal uppercase tracking-[0.08em] text-black">
+                        {activeSizeGuide.title}
+                      </span>
+                    </div>
+                  )}
                   <div className="overflow-x-auto">
                     <table className="w-full text-left font-mono text-[11px] border-collapse">
                       <thead>
                         <tr className="text-[#555555] uppercase">
-                          <th className="py-1.5 pr-2 font-bold">SIZE</th>
-                          {isDenim ? (
-                            <>
-                              <th className="py-1.5 px-2 font-bold">WAIST</th>
-                              <th className="py-1.5 px-2 font-bold">LENGTH</th>
-                              <th className="py-1.5 px-2 font-bold">HEM</th>
-                            </>
-                          ) : (
-                            <>
-                              <th className="py-1.5 px-2 font-bold">CHEST</th>
-                              <th className="py-1.5 px-2 font-bold">LENGTH</th>
-                              <th className="py-1.5 px-2 font-bold">SHOULDER</th>
-                            </>
-                          )}
-                          <th className="py-1.5 pl-2 text-right font-bold">FIT GUIDE</th>
+                          {activeSizeGuide.columns.map((col, colIdx) => (
+                            <th
+                              key={colIdx}
+                              className={`py-1.5 font-normal ${
+                                colIdx === 0
+                                  ? 'pr-2'
+                                  : colIdx === activeSizeGuide.columns.length - 1
+                                    ? 'pl-2 text-right'
+                                    : 'px-2'
+                              }`}
+                            >
+                              {col}
+                            </th>
+                          ))}
                         </tr>
                       </thead>
                       <tbody>
-                        {isDenim
-                          ? DENIM_SIZE_CHART.map((row, idx) => (
-                              <tr
-                                key={row.size}
-                                className={idx % 2 === 1 ? 'bg-[#F4F3EF]/60' : ''}
+                        {activeSizeGuide.rows.map((row, rowIdx) => (
+                          <tr
+                            key={rowIdx}
+                            className={rowIdx % 2 === 1 ? 'bg-[#F4F3EF]/60' : ''}
+                          >
+                            {activeSizeGuide.columns.map((_, colIdx) => (
+                              <td
+                                key={colIdx}
+                                className={`py-1.5 font-normal ${
+                                  colIdx === 0
+                                    ? 'pr-2 text-black'
+                                    : colIdx === activeSizeGuide.columns.length - 1
+                                      ? 'pl-2 text-right text-[#444444]'
+                                      : 'px-2 text-black'
+                                }`}
                               >
-                                <td className="py-1.5 pr-2 font-bold text-black">{row.size}</td>
-                                <td className="py-1.5 px-2 text-black">{row.waist}</td>
-                                <td className="py-1.5 px-2 text-black">{row.length}</td>
-                                <td className="py-1.5 px-2 text-black">{row.hem}</td>
-                                <td className="py-1.5 pl-2 text-right text-[#444444]">
-                                  {row.fit}
-                                </td>
-                              </tr>
-                            ))
-                          : TEE_SIZE_CHART.map((row, idx) => (
-                              <tr
-                                key={row.size}
-                                className={idx % 2 === 1 ? 'bg-[#F4F3EF]/60' : ''}
-                              >
-                                <td className="py-1.5 pr-2 font-bold text-black">{row.size}</td>
-                                <td className="py-1.5 px-2 text-black">{row.chest}</td>
-                                <td className="py-1.5 px-2 text-black">{row.length}</td>
-                                <td className="py-1.5 px-2 text-black">{row.shoulder}</td>
-                                <td className="py-1.5 pl-2 text-right text-[#444444]">
-                                  {row.fit}
-                                </td>
-                              </tr>
+                                {row[colIdx] || '—'}
+                              </td>
                             ))}
+                          </tr>
+                        ))}
                       </tbody>
                     </table>
                   </div>
-                  <p className="mt-2 font-mono text-[10px] leading-relaxed text-[#555555]">
-                    * Tolerance ±1–2 cm due to artisanal wash &amp; distressing. For a more relaxed
-                    streetwear drape, size up by 1.
-                  </p>
+                  {activeSizeGuide.note && (
+                    <p className="mt-2 font-mono text-[10px] font-normal leading-relaxed text-[#555555]">
+                      {activeSizeGuide.note}
+                    </p>
+                  )}
                 </div>
               )}
             </div>

@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
-import { PRODUCTS } from '../../../data/catalog';
 import { useInfiniteScroll } from '../../../hooks/useInfiniteScroll';
 import { Product, ShopAllCategory, SizeOption } from '../../../types/store';
 import { filterAndSortCatalog } from '../../../utils/storeLogic';
@@ -12,6 +11,7 @@ gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 interface ShopAllViewProps {
   products?: Product[];
+  categories?: { id: ShopAllCategory; label: string }[];
   selectedCategory: ShopAllCategory;
   activeCollectionLabel?: string | null;
   onClearCollection?: () => void;
@@ -24,14 +24,9 @@ interface ShopAllViewProps {
   onQuickAdd: (product: Product, size: SizeOption) => void;
 }
 
-const CATEGORIES: { id: ShopAllCategory; label: string }[] = [
-  { id: 'ALL', label: 'ALL' },
-  { id: 'TEES', label: 'TEES' },
-  { id: 'DENIM', label: 'DENIM' },
-];
-
 export const ShopAllView: React.FC<ShopAllViewProps> = ({
-  products = PRODUCTS,
+  products = [],
+  categories = [{ id: 'ALL', label: 'ALL' }],
   selectedCategory,
   activeCollectionLabel,
   onClearCollection,
@@ -230,7 +225,7 @@ export const ShopAllView: React.FC<ShopAllViewProps> = ({
         <div className="w-full px-4 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Category Filter Tabs (borderless, hover preserved) */}
           <div className="flex flex-wrap items-center gap-1.5">
-            {CATEGORIES.map((cat) => (
+            {categories.map((cat) => (
               <button
                 key={cat.id}
                 type="button"

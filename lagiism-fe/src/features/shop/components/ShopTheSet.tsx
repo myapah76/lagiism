@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { CUSTOMIZE_ARTIFACTS, PRESET_SETS } from '../../../data/catalog';
+import { PRESET_SETS } from '../../../data/catalog';
 import {
   CustomizeArtifact,
   Product,
@@ -9,7 +9,6 @@ import {
   SizeOption,
 } from '../../../types/store';
 import {
-  artifactToProduct,
   calculateSetTotal,
   deriveInclusionMode,
   formatVND,
@@ -63,34 +62,19 @@ export const ShopTheSet: React.FC<ShopTheSetProps> = ({
     const liveTops = products.filter((p) => p.setSlot === 'TOP');
     const liveBottoms = products.filter((p) => p.setSlot === 'BOTTOM');
 
-    const fallbackTops = CUSTOMIZE_ARTIFACTS.filter((a) => a.category === 'top').map(
-      artifactToProduct
-    );
-    const fallbackBottoms = CUSTOMIZE_ARTIFACTS.filter((a) => a.category === 'bottom').map(
-      artifactToProduct
-    );
-
-    const resolvedTops = liveTops.length > 0 ? liveTops : fallbackTops;
-    const resolvedBottoms = liveBottoms.length > 0 ? liveBottoms : fallbackBottoms;
-
-    const resolvedArtifacts: CustomizeArtifact[] =
-      liveTops.length > 0 || liveBottoms.length > 0
-        ? [
-            ...resolvedTops.map((p, idx) => productToArtifact(p, idx)),
-            ...resolvedBottoms.map((p, idx) =>
-              productToArtifact(p, resolvedTops.length + idx)
-            ),
-          ]
-        : CUSTOMIZE_ARTIFACTS;
+    const resolvedArtifacts: CustomizeArtifact[] = [
+      ...liveTops.map((p, idx) => productToArtifact(p, idx)),
+      ...liveBottoms.map((p, idx) => productToArtifact(p, liveTops.length + idx)),
+    ];
 
     const pairings = PRESET_SETS.map((_, idx) => ({
-      topId: resolvedTops[idx % resolvedTops.length]?.id ?? '',
-      bottomId: resolvedBottoms[idx % resolvedBottoms.length]?.id ?? '',
+      topId: liveTops.length > 0 ? (liveTops[idx % liveTops.length]?.id ?? '') : '',
+      bottomId: liveBottoms.length > 0 ? (liveBottoms[idx % liveBottoms.length]?.id ?? '') : '',
     }));
 
     return {
-      topProducts: resolvedTops,
-      bottomProducts: resolvedBottoms,
+      topProducts: liveTops,
+      bottomProducts: liveBottoms,
       artifacts: resolvedArtifacts,
       presetPairings: pairings,
     };
@@ -126,6 +110,10 @@ export const ShopTheSet: React.FC<ShopTheSetProps> = ({
 
   const [topSize, setTopSize] = useState<SizeOption>('2');
   const [bottomSize, setBottomSize] = useState<SizeOption>('2');
+
+  if (topProducts.length === 0 && bottomProducts.length === 0) {
+    return null;
+  }
 
   const activePreset = PRESET_SETS[presetIndex];
   const presetPair = presetPairings[presetIndex] ?? presetPairings[0];

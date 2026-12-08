@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, LogOut, Menu, Package, Search, User as UserIcon, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { BRAND_INFO, PRODUCTS } from '../../data/catalog';
+import { BRAND_INFO } from '../../data/catalog';
 import { useAuthStore } from '../../stores/auth.store';
 import { useUiStore } from '../../stores/ui.store';
 import { DropCollectionDto } from '../../types/api';
@@ -115,7 +115,7 @@ export const Header: React.FC<HeaderProps> = ({
   activeView,
   bagCount,
   searchQuery,
-  products = PRODUCTS,
+  products = [],
   newArrivalDrops = [],
   onNavigate,
   onOpenBag,
