@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { Crop, Eye, EyeOff, Plus, Trash2, Upload, X } from 'lucide-react';
-import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
+import { ChangeEvent, DragEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { BRAND_INFO } from '../../../../data/catalog';
 import { adminService } from '../../../../services/admin.service';
 import { cmsService } from '../../../../services/cms.service';
@@ -12,10 +12,15 @@ import {
   SocialLink,
 } from '../../../../utils/socialLinks';
 import {
+  parseSizeGuides,
+  serializeSizeGuides,
+  SIZE_GUIDES_SETTING_KEY,
+  SizeGuideChart,
+} from '../../../../utils/sizeGuides';
+import {
   ABOUT_HERO_SECTION_KEY,
   ABOUT_STORY_SECTION_KEY,
-  DEFAULT_ABOUT_HERO,
-  DEFAULT_ABOUT_STORY,
+  APPROVED_ABOUT_PRESETS,
 } from '../../../about/components/AboutView';
 import { ImageCropModal } from './ImageCropModal';
 
@@ -28,17 +33,9 @@ const ORIGIN_STORY_KEY = 'origin-story';
 const LEGACY_HERO_IMAGE = '/src/assets/images/hero_campaign_lagi_1795607741441.jpg';
 
 function resolveHeroImage(url?: string): string {
-  if (!url || url === LEGACY_HERO_IMAGE) return BRAND_INFO.heroImage;
+  if (!url || url === LEGACY_HERO_IMAGE) return '';
   return url;
 }
-
-const DEFAULT_ORIGIN_STORY = {
-  subtitle: 'ORIGIN STORY // LAGI, BÌNH THUẬN',
-  title: 'BORN FROM THE FISHING HARBOR OF LAGI',
-  content:
-    'Drop 01 traces why LAGIISM was created—shaped by the wooden fishing boats, salt-weathered hulls, and coastal harbor of LAGI, Bình Thuận, carrying the grit of a working seaside town into everyday streetwear.',
-  imageUrl: '/images/editorial-lagi-harbor.jpg',
-};
 
 export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
   const existingOrigin = homepage?.sections.find((s) => s.sectionKey === ORIGIN_STORY_KEY);
@@ -46,67 +43,49 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
   const existingAboutStory = homepage?.sections.find((s) => s.sectionKey === ABOUT_STORY_SECTION_KEY);
 
   // Hero Banner Form State
-  const [heroHeadline, setHeroHeadline] = useState(
-    homepage?.hero?.headline || 'LAGIISM // DROP 01'
-  );
-  const [heroSubheadline, setHeroSubheadline] = useState(
-    homepage?.hero?.subheadline || `${BRAND_INFO.established} | ${BRAND_INFO.locations}`
-  );
+  const [heroHeadline, setHeroHeadline] = useState(homepage?.hero?.headline || '');
+  const [heroSubheadline, setHeroSubheadline] = useState(homepage?.hero?.subheadline || '');
   const [heroPrimaryCta, setHeroPrimaryCta] = useState(
     homepage?.hero?.primaryCtaLabel || 'EXPLORE DROP 01'
   );
   const [heroSecondaryCta, setHeroSecondaryCta] = useState(
     homepage?.hero?.secondaryCtaLabel || 'EXPLORE STORY'
   );
-  const [heroImageUrl, setHeroImageUrl] = useState(
-    resolveHeroImage(homepage?.hero?.imageUrl)
-  );
+  const [heroImageUrl, setHeroImageUrl] = useState(resolveHeroImage(homepage?.hero?.imageUrl));
   const [heroImagePublicId, setHeroImagePublicId] = useState(
     homepage?.hero?.imagePublicId || ''
   );
 
   // Origin Story Form State
-  const [originSubtitle, setOriginSubtitle] = useState(
-    existingOrigin?.subtitle || DEFAULT_ORIGIN_STORY.subtitle
-  );
-  const [originTitle, setOriginTitle] = useState(
-    existingOrigin?.title || DEFAULT_ORIGIN_STORY.title
-  );
-  const [originContent, setOriginContent] = useState(
-    existingOrigin?.content || DEFAULT_ORIGIN_STORY.content
-  );
-  const [originImageUrl, setOriginImageUrl] = useState(
-    existingOrigin?.imageUrl || DEFAULT_ORIGIN_STORY.imageUrl
-  );
+  const [originSubtitle, setOriginSubtitle] = useState(existingOrigin?.subtitle || '');
+  const [originTitle, setOriginTitle] = useState(existingOrigin?.title || '');
+  const [originContent, setOriginContent] = useState(existingOrigin?.content || '');
+  const [originImageUrl, setOriginImageUrl] = useState(existingOrigin?.imageUrl || '');
   const [originImagePublicId, setOriginImagePublicId] = useState(
     existingOrigin?.imagePublicId || ''
   );
 
   // About Us Page Form State
   const [aboutHeroTitle, setAboutHeroTitle] = useState(
-    existingAboutHero?.title || DEFAULT_ABOUT_HERO.title
+    existingAboutHero?.title || APPROVED_ABOUT_PRESETS.en.heroTitle
   );
   const [aboutHeroSubtitle, setAboutHeroSubtitle] = useState(
-    existingAboutHero?.subtitle || DEFAULT_ABOUT_HERO.subtitle
+    existingAboutHero?.subtitle || APPROVED_ABOUT_PRESETS.en.heroSubtitle
   );
-  const [aboutHeroImageUrl, setAboutHeroImageUrl] = useState(
-    existingAboutHero?.imageUrl || DEFAULT_ABOUT_HERO.imageUrl
-  );
+  const [aboutHeroImageUrl, setAboutHeroImageUrl] = useState(existingAboutHero?.imageUrl || '');
   const [aboutHeroImagePublicId, setAboutHeroImagePublicId] = useState(
     existingAboutHero?.imagePublicId || ''
   );
   const [aboutStoryEyebrow, setAboutStoryEyebrow] = useState(
-    existingAboutStory?.subtitle || DEFAULT_ABOUT_STORY.eyebrow
+    existingAboutStory?.subtitle || APPROVED_ABOUT_PRESETS.en.eyebrow
   );
   const [aboutStorySignature, setAboutStorySignature] = useState(
-    existingAboutStory?.title || DEFAULT_ABOUT_STORY.signature
+    existingAboutStory?.title || APPROVED_ABOUT_PRESETS.en.signature
   );
   const [aboutStoryContent, setAboutStoryContent] = useState(
-    existingAboutStory?.content || DEFAULT_ABOUT_STORY.content
+    existingAboutStory?.content || APPROVED_ABOUT_PRESETS.en.content
   );
-  const [aboutStoryImageUrl, setAboutStoryImageUrl] = useState(
-    existingAboutStory?.imageUrl || DEFAULT_ABOUT_STORY.imageUrl
-  );
+  const [aboutStoryImageUrl, setAboutStoryImageUrl] = useState(existingAboutStory?.imageUrl || '');
   const [aboutStoryImagePublicId, setAboutStoryImagePublicId] = useState(
     existingAboutStory?.imagePublicId || ''
   );
@@ -115,6 +94,7 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
   type CmsUploadTarget = 'HERO' | 'ORIGIN' | 'ABOUT_HERO' | 'ABOUT_STORY';
   const [cropTarget, setCropTarget] = useState<CmsUploadTarget | null>(null);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [dragOverTarget, setDragOverTarget] = useState<CmsUploadTarget | null>(null);
 
   const [uploading, setUploading] = useState<CmsUploadTarget | null>(null);
   const [savingHero, setSavingHero] = useState(false);
@@ -124,16 +104,54 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
   const [socialLinks, setSocialLinks] = useState<SocialLink[]>(() =>
     parseSocialLinks(homepage?.settings)
   );
+  const [savingSizeGuides, setSavingSizeGuides] = useState(false);
+  const [sizeGuides, setSizeGuides] = useState<SizeGuideChart[]>(() =>
+    parseSizeGuides(homepage?.settings)
+  );
+  type CmsFeedbackSection =
+    | 'VISIBILITY'
+    | 'HERO'
+    | 'ORIGIN'
+    | 'ABOUT'
+    | 'SOCIALS'
+    | 'SIZE_GUIDES';
+
   const [togglingSectionKey, setTogglingSectionKey] = useState<string | null>(null);
+  const [feedbackSection, setFeedbackSection] = useState<CmsFeedbackSection | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const feedbackRef = useRef<HTMLDivElement | null>(null);
 
+  const showNotice = (section: CmsFeedbackSection, message: string) => {
+    setFeedbackSection(section);
+    setError(null);
+    setNotice(message);
+  };
+
+  const showError = (section: CmsFeedbackSection, message: string) => {
+    setFeedbackSection(section);
+    setNotice(null);
+    setError(message);
+  };
+
+  const clearFeedback = () => {
+    setNotice(null);
+    setError(null);
+    setFeedbackSection(null);
+  };
+
+  const uploadTargetToSection = (target: CmsUploadTarget): CmsFeedbackSection =>
+    target === 'HERO'
+      ? 'HERO'
+      : target === 'ORIGIN'
+        ? 'ORIGIN'
+        : 'ABOUT';
+
   useEffect(() => {
     if ((notice || error) && feedbackRef.current) {
-      feedbackRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      feedbackRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
-  }, [notice, error]);
+  }, [notice, error, feedbackSection]);
 
   useEffect(() => {
     if (!homepage) return;
@@ -149,41 +167,75 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
     }
     const origin = homepage.sections.find((s) => s.sectionKey === ORIGIN_STORY_KEY);
     if (origin) {
-      setOriginSubtitle(origin.subtitle || DEFAULT_ORIGIN_STORY.subtitle);
-      setOriginTitle(origin.title || DEFAULT_ORIGIN_STORY.title);
-      setOriginContent(origin.content || DEFAULT_ORIGIN_STORY.content);
-      setOriginImageUrl(origin.imageUrl || DEFAULT_ORIGIN_STORY.imageUrl);
+      setOriginSubtitle(origin.subtitle || '');
+      setOriginTitle(origin.title || '');
+      setOriginContent(origin.content || '');
+      setOriginImageUrl(origin.imageUrl || '');
       setOriginImagePublicId(origin.imagePublicId || '');
     }
     const aboutHero = homepage.sections.find((s) => s.sectionKey === ABOUT_HERO_SECTION_KEY);
     if (aboutHero) {
-      setAboutHeroTitle(aboutHero.title || DEFAULT_ABOUT_HERO.title);
-      setAboutHeroSubtitle(aboutHero.subtitle || DEFAULT_ABOUT_HERO.subtitle);
-      setAboutHeroImageUrl(aboutHero.imageUrl || DEFAULT_ABOUT_HERO.imageUrl);
+      setAboutHeroTitle(aboutHero.title || '');
+      setAboutHeroSubtitle(aboutHero.subtitle || '');
+      setAboutHeroImageUrl(aboutHero.imageUrl || '');
       setAboutHeroImagePublicId(aboutHero.imagePublicId || '');
     }
     const aboutStory = homepage.sections.find((s) => s.sectionKey === ABOUT_STORY_SECTION_KEY);
     if (aboutStory) {
-      setAboutStoryEyebrow(aboutStory.subtitle || DEFAULT_ABOUT_STORY.eyebrow);
-      setAboutStorySignature(aboutStory.title || DEFAULT_ABOUT_STORY.signature);
-      setAboutStoryContent(aboutStory.content || DEFAULT_ABOUT_STORY.content);
-      setAboutStoryImageUrl(aboutStory.imageUrl || DEFAULT_ABOUT_STORY.imageUrl);
+      setAboutStoryEyebrow(aboutStory.subtitle || '');
+      setAboutStorySignature(aboutStory.title || '');
+      setAboutStoryContent(aboutStory.content || '');
+      setAboutStoryImageUrl(aboutStory.imageUrl || '');
       setAboutStoryImagePublicId(aboutStory.imagePublicId || '');
     }
     setSocialLinks(parseSocialLinks(homepage.settings));
+    setSizeGuides(parseSizeGuides(homepage.settings));
   }, [homepage]);
 
   const extractErr = (err: unknown, fallback: string) =>
     axios.isAxiosError(err) ? err.response?.data?.message || fallback : fallback;
 
+  const openCropForFile = (target: CmsUploadTarget, file: File) => {
+    if (!file.type.startsWith('image/')) {
+      showError(uploadTargetToSection(target), 'Please drop a valid image file (JPG, PNG, WEBP).');
+      return;
+    }
+    clearFeedback();
+    setCropTarget(target);
+    setPendingFile(file);
+  };
+
   const handleFileSelect = (target: CmsUploadTarget, e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    setError(null);
-    setNotice(null);
-    setCropTarget(target);
-    setPendingFile(file);
+    openCropForFile(target, file);
+  };
+
+  const handleDragOver = (target: CmsUploadTarget, e: DragEvent<HTMLElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (uploading === null && dragOverTarget !== target) {
+      setDragOverTarget(target);
+    }
+  };
+
+  const handleDragLeave = (target: CmsUploadTarget, e: DragEvent<HTMLElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (dragOverTarget === target) {
+      setDragOverTarget(null);
+    }
+  };
+
+  const handleDrop = (target: CmsUploadTarget, e: DragEvent<HTMLElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragOverTarget(null);
+    if (uploading !== null) return;
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    openCropForFile(target, file);
   };
 
   const handleCroppedUpload = async (croppedFile: File) => {
@@ -193,8 +245,7 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
     if (!target) return;
 
     setUploading(target);
-    setError(null);
-    setNotice(null);
+    clearFeedback();
     try {
       const oldPublicId =
         target === 'HERO'
@@ -208,22 +259,37 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
       if (target === 'HERO') {
         setHeroImageUrl(uploaded.secureUrl);
         setHeroImagePublicId(uploaded.publicId);
-        setNotice('Cropped Hero Banner uploaded. Review the live preview and click SAVE HERO BANNER.');
+        showNotice(
+          'HERO',
+          'Cropped Hero Banner uploaded. Review the live preview and click SAVE HERO BANNER.'
+        );
       } else if (target === 'ORIGIN') {
         setOriginImageUrl(uploaded.secureUrl);
         setOriginImagePublicId(uploaded.publicId);
-        setNotice('Cropped Origin Story photo uploaded. Review the live preview and click SAVE ORIGIN STORY.');
+        showNotice(
+          'ORIGIN',
+          'Cropped Origin Story photo uploaded. Review the live preview and click SAVE ORIGIN STORY.'
+        );
       } else if (target === 'ABOUT_HERO') {
         setAboutHeroImageUrl(uploaded.secureUrl);
         setAboutHeroImagePublicId(uploaded.publicId);
-        setNotice('Cropped About Us Hero Banner uploaded. Click SAVE ABOUT US PAGE to publish.');
+        showNotice(
+          'ABOUT',
+          'Cropped About Us Hero Banner uploaded. Click SAVE ABOUT US PAGE to publish.'
+        );
       } else {
         setAboutStoryImageUrl(uploaded.secureUrl);
         setAboutStoryImagePublicId(uploaded.publicId);
-        setNotice('Cropped About Us Story photo uploaded. Click SAVE ABOUT US PAGE to publish.');
+        showNotice(
+          'ABOUT',
+          'Cropped About Us Story photo uploaded. Click SAVE ABOUT US PAGE to publish.'
+        );
       }
     } catch (err) {
-      setError(extractErr(err, 'Image upload failed (check Cloudinary configuration).'));
+      showError(
+        uploadTargetToSection(target),
+        extractErr(err, 'Image upload failed (check Cloudinary configuration).')
+      );
     } finally {
       setUploading(null);
     }
@@ -232,8 +298,7 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
   const handleSaveHero = async (e: FormEvent) => {
     e.preventDefault();
     setSavingHero(true);
-    setError(null);
-    setNotice(null);
+    clearFeedback();
     try {
       await cmsService.updateHero({
         headline: heroHeadline.trim(),
@@ -246,9 +311,9 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
         active: true,
       });
       await onRefresh();
-      setNotice('Hero banner saved and published to the homepage.');
+      showNotice('HERO', 'Hero banner saved and published to the homepage.');
     } catch (err) {
-      setError(extractErr(err, 'Failed to save hero banner.'));
+      showError('HERO', extractErr(err, 'Failed to save hero banner.'));
     } finally {
       setSavingHero(false);
     }
@@ -257,8 +322,7 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
   const handleSaveOrigin = async (e: FormEvent) => {
     e.preventDefault();
     setSavingOrigin(true);
-    setError(null);
-    setNotice(null);
+    clearFeedback();
     try {
       const payload = {
         sectionKey: ORIGIN_STORY_KEY,
@@ -276,26 +340,38 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
         await cmsService.createSection(payload);
       }
       await onRefresh();
-      setNotice('Origin Story section saved and published to the homepage.');
+      showNotice('ORIGIN', 'Origin Story section saved and published to the homepage.');
     } catch (err) {
-      setError(extractErr(err, 'Failed to save Origin Story section.'));
+      showError('ORIGIN', extractErr(err, 'Failed to save Origin Story section.'));
     } finally {
       setSavingOrigin(false);
     }
   };
 
+  const applyAboutPreset = (lang: 'en' | 'vi') => {
+    const preset = APPROVED_ABOUT_PRESETS[lang];
+    setAboutHeroTitle(preset.heroTitle);
+    setAboutHeroSubtitle(preset.heroSubtitle);
+    setAboutStoryEyebrow(preset.eyebrow);
+    setAboutStorySignature(preset.signature);
+    setAboutStoryContent(preset.content);
+    showNotice(
+      'ABOUT',
+      `Loaded approved ${lang.toUpperCase()} About Us copy. Click SAVE ABOUT US PAGE to publish.`
+    );
+  };
+
   const handleSaveAbout = async (e: FormEvent) => {
     e.preventDefault();
     setSavingAbout(true);
-    setError(null);
-    setNotice(null);
+    clearFeedback();
     try {
       const heroPayload = {
         sectionKey: ABOUT_HERO_SECTION_KEY,
-        title: aboutHeroTitle.trim() || DEFAULT_ABOUT_HERO.title,
-        subtitle: aboutHeroSubtitle.trim() || DEFAULT_ABOUT_HERO.subtitle,
+        title: aboutHeroTitle.trim(),
+        subtitle: aboutHeroSubtitle.trim(),
         content: '',
-        imageUrl: aboutHeroImageUrl.trim() || DEFAULT_ABOUT_HERO.imageUrl,
+        imageUrl: aboutHeroImageUrl.trim(),
         imagePublicId: aboutHeroImagePublicId || undefined,
         sortOrder: existingAboutHero?.sortOrder ?? 10,
         active: true,
@@ -308,10 +384,10 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
 
       const storyPayload = {
         sectionKey: ABOUT_STORY_SECTION_KEY,
-        title: aboutStorySignature.trim() || DEFAULT_ABOUT_STORY.signature,
-        subtitle: aboutStoryEyebrow.trim() || DEFAULT_ABOUT_STORY.eyebrow,
-        content: aboutStoryContent.trim() || DEFAULT_ABOUT_STORY.content,
-        imageUrl: aboutStoryImageUrl.trim() || DEFAULT_ABOUT_STORY.imageUrl,
+        title: aboutStorySignature.trim() || 'LAGIISM',
+        subtitle: aboutStoryEyebrow.trim(),
+        content: aboutStoryContent.trim(),
+        imageUrl: aboutStoryImageUrl.trim(),
         imagePublicId: aboutStoryImagePublicId || undefined,
         sortOrder: existingAboutStory?.sortOrder ?? 11,
         active: true,
@@ -323,9 +399,9 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
       }
 
       await onRefresh();
-      setNotice('About Us page hero, story image, and copy saved and published.');
+      showNotice('ABOUT', 'About Us page hero, story image, and copy saved and published.');
     } catch (err) {
-      setError(extractErr(err, 'Failed to save About Us page content.'));
+      showError('ABOUT', extractErr(err, 'Failed to save About Us page content.'));
     } finally {
       setSavingAbout(false);
     }
@@ -346,13 +422,13 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
     currentValue: boolean
   ) => {
     setTogglingSectionKey(key);
-    setError(null);
-    setNotice(null);
+    clearFeedback();
     try {
       const next = !currentValue;
       await cmsService.updateSettings({ [key]: String(next) });
       await onRefresh();
-      setNotice(
+      showNotice(
+        'VISIBILITY',
         key === 'free_shipping_enabled'
           ? next
             ? 'FREE SHIPPING is now ENABLED (0₫ delivery fee on checkout).'
@@ -362,10 +438,50 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
             : `"${label}" is now HIDDEN from the homepage.`
       );
     } catch (err) {
-      setError(extractErr(err, `Failed to update ${label}.`));
+      showError('VISIBILITY', extractErr(err, `Failed to update ${label}.`));
     } finally {
       setTogglingSectionKey(null);
     }
+  };
+
+  const renderSectionFeedback = (section: CmsFeedbackSection) => {
+    if (feedbackSection !== section || (!notice && !error)) return null;
+    return (
+      <div ref={feedbackRef} className="scroll-mt-6">
+        {notice && (
+          <div
+            role="status"
+            className="border border-emerald-700 bg-emerald-50 px-4 py-2.5 font-mono text-xs text-emerald-800 flex items-center justify-between gap-3"
+          >
+            <span>{notice}</span>
+            <button
+              type="button"
+              onClick={clearFeedback}
+              aria-label="Dismiss message"
+              className="p-0.5 hover:opacity-70 cursor-pointer shrink-0"
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+        {error && (
+          <div
+            role="alert"
+            className="border border-red-700 bg-red-50 px-4 py-2.5 font-mono text-xs text-red-700 flex items-center justify-between gap-3"
+          >
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={clearFeedback}
+              aria-label="Dismiss error"
+              className="p-0.5 hover:opacity-70 cursor-pointer shrink-0"
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -381,6 +497,7 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
 
       {/* Homepage Section Visibility Controls */}
       <div className="border border-black bg-[#F9F9F9] p-5 space-y-3">
+        {renderSectionFeedback('VISIBILITY')}
         <div>
           <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#555555]">
             HOMEPAGE LAYOUT // SECTION VISIBILITY
@@ -458,43 +575,9 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
         </div>
       </div>
 
-      <div ref={feedbackRef} className="scroll-mt-6">
-        {notice && (
-          <div
-            role="status"
-            className="border border-black bg-[#F4F4F4] px-4 py-2.5 font-mono text-xs flex items-center justify-between gap-3"
-          >
-            <span>{notice}</span>
-            <button
-              type="button"
-              onClick={() => setNotice(null)}
-              aria-label="Dismiss message"
-              className="p-0.5 hover:opacity-70 cursor-pointer shrink-0"
-            >
-              <X size={14} aria-hidden="true" />
-            </button>
-          </div>
-        )}
-        {error && (
-          <div
-            role="alert"
-            className="border border-red-700 bg-red-50 px-4 py-2.5 font-mono text-xs text-red-700 flex items-center justify-between gap-3"
-          >
-            <span>{error}</span>
-            <button
-              type="button"
-              onClick={() => setError(null)}
-              aria-label="Dismiss error"
-              className="p-0.5 hover:opacity-70 cursor-pointer shrink-0"
-            >
-              <X size={14} aria-hidden="true" />
-            </button>
-          </div>
-        )}
-      </div>
-
       {/* HERO BANNER CMS + LIVE PREVIEW */}
       <form onSubmit={handleSaveHero} className="border border-black bg-white p-6 space-y-5">
+        {renderSectionFeedback('HERO')}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E0E0E0] pb-3">
           <div>
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#555555]">
@@ -517,8 +600,24 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
           </label>
         </div>
 
-        {/* Live Homepage Hero Preview */}
-        <div className="relative aspect-[16/9] w-full overflow-hidden border border-black bg-[#0E0E0E]">
+        {/* Live Homepage Hero Preview (Drag & Drop or Click to Change) */}
+        <label
+          onDragOver={(e) => handleDragOver('HERO', e)}
+          onDragLeave={(e) => handleDragLeave('HERO', e)}
+          onDrop={(e) => handleDrop('HERO', e)}
+          className={`group block relative aspect-[16/9] w-full overflow-hidden border bg-[#0E0E0E] cursor-pointer transition-all ${
+            dragOverTarget === 'HERO'
+              ? 'border-2 border-dashed border-[#9E3E24] ring-4 ring-[#9E3E24]/25'
+              : 'border-black'
+          }`}
+        >
+          <input
+            type="file"
+            accept="image/*"
+            disabled={uploading !== null}
+            onChange={(e) => handleFileSelect('HERO', e)}
+            className="hidden"
+          />
           {heroImageUrl && (
             <img
               src={heroImageUrl}
@@ -527,7 +626,10 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
             />
           )}
           <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/10 to-black/85 flex flex-col justify-between p-5 md:p-8">
-            <div className="flex justify-end">
+            <div className="flex items-center justify-between gap-2">
+              <span className="bg-black/75 text-white px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] opacity-80 group-hover:opacity-100 transition-opacity">
+                DRAG &amp; DROP IMAGE OR CLICK TO CHANGE
+              </span>
               <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#EAE8E1]/90">
                 {BRAND_INFO.established} | {BRAND_INFO.locations}
               </span>
@@ -551,7 +653,14 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
               </div>
             </div>
           </div>
-        </div>
+          {dragOverTarget === 'HERO' && (
+            <div className="absolute inset-0 bg-black/75 flex items-center justify-center z-10">
+              <span className="border border-white px-5 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.12em] text-white">
+                DROP IMAGE TO CROP &amp; REPLACE HERO
+              </span>
+            </div>
+          )}
+        </label>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
@@ -603,6 +712,7 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
 
       {/* ORIGIN STORY SECTION CMS + LIVE PREVIEW */}
       <form onSubmit={handleSaveOrigin} className="border border-black bg-white p-6 space-y-5">
+        {renderSectionFeedback('ORIGIN')}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E0E0E0] pb-3">
           <div>
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#555555]">
@@ -625,20 +735,50 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
           </label>
         </div>
 
-        {/* Live Homepage Origin Story Preview */}
+        {/* Live Homepage Origin Story Preview (Drag & Drop or Click to Change) */}
         <div className="border border-black bg-[#EAE8E1] p-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-          <div className="lg:col-span-7 relative border border-black bg-[#F4F3EF] overflow-hidden">
-            {originImageUrl && (
+          <label
+            onDragOver={(e) => handleDragOver('ORIGIN', e)}
+            onDragLeave={(e) => handleDragLeave('ORIGIN', e)}
+            onDrop={(e) => handleDrop('ORIGIN', e)}
+            className={`group lg:col-span-7 block relative border bg-[#F4F3EF] overflow-hidden cursor-pointer aspect-[16/10] transition-all ${
+              dragOverTarget === 'ORIGIN'
+                ? 'border-2 border-dashed border-[#9E3E24] ring-4 ring-[#9E3E24]/25'
+                : 'border-black'
+            }`}
+          >
+            <input
+              type="file"
+              accept="image/*"
+              disabled={uploading !== null}
+              onChange={(e) => handleFileSelect('ORIGIN', e)}
+              className="hidden"
+            />
+            {originImageUrl ? (
               <img
                 src={originImageUrl}
                 alt="Origin story live preview"
-                className="w-full aspect-[16/10] object-cover object-[50%_26%]"
+                className="w-full h-full object-cover object-[50%_26%]"
               />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center font-mono text-[11px] uppercase text-[#555555]">
+                DRAG &amp; DROP STORY IMAGE HERE
+              </div>
             )}
+            <div className="absolute top-2.5 left-2.5 bg-black/75 text-white px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.08em] opacity-80 group-hover:opacity-100 transition-opacity">
+              DRAG &amp; DROP OR CLICK TO CHANGE
+            </div>
             <div className="absolute bottom-2.5 left-2.5 bg-[#0E0E0E]/85 text-[#F4F3EF] px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em]">
               LA GI, BÌNH THUẬN
             </div>
-          </div>
+            {dragOverTarget === 'ORIGIN' && (
+              <div className="absolute inset-0 bg-black/75 flex items-center justify-center z-10">
+                <span className="border border-white px-4 py-2 font-mono text-xs font-bold uppercase tracking-[0.1em] text-white">
+                  DROP IMAGE TO CROP &amp; REPLACE
+                </span>
+              </div>
+            )}
+          </label>
           <div className="lg:col-span-5 space-y-3">
             <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#9E3E24]">
               {originSubtitle}
@@ -701,13 +841,32 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
 
       {/* About Us Page CMS Editor (/about) */}
       <form onSubmit={handleSaveAbout} className="border border-black bg-white p-6 space-y-5">
-        <div className="border-b border-[#E5E5E0] pb-3">
-          <h3 className="font-mono text-xs font-bold uppercase tracking-[0.12em]">
-            ABOUT US PAGE (/about)
-          </h3>
-          <p className="text-xs text-[#666666] mt-0.5">
-            Edit the About Us hero campaign banner, 50/50 split story photo, and brand story copy. Separate paragraphs with a blank line.
-          </p>
+        {renderSectionFeedback('ABOUT')}
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E5E5E0] pb-3">
+          <div>
+            <h3 className="font-mono text-xs font-bold uppercase tracking-[0.12em]">
+              ABOUT US PAGE (/about)
+            </h3>
+            <p className="text-xs text-[#666666] mt-0.5">
+              Edit the About Us hero campaign banner, 50/50 split story photo, and brand story copy. Separate paragraphs with a blank line.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => applyAboutPreset('en')}
+              className="border border-black px-3 py-1.5 font-mono text-[10px] font-bold uppercase hover:bg-black hover:text-white transition-colors cursor-pointer"
+            >
+              LOAD EN COPY
+            </button>
+            <button
+              type="button"
+              onClick={() => applyAboutPreset('vi')}
+              className="border border-black px-3 py-1.5 font-mono text-[10px] font-bold uppercase hover:bg-black hover:text-white transition-colors cursor-pointer"
+            >
+              LOAD VI COPY
+            </button>
+          </div>
         </div>
 
         {/* About Hero Block */}
@@ -729,20 +888,48 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
             </label>
           </div>
 
-          <div className="relative w-full aspect-[16/6] bg-[#1C1B1B] overflow-hidden border border-[#E5E5E0]">
-            <img
-              src={aboutHeroImageUrl}
-              alt="About Us hero preview"
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover"
+          <label
+            onDragOver={(e) => handleDragOver('ABOUT_HERO', e)}
+            onDragLeave={(e) => handleDragLeave('ABOUT_HERO', e)}
+            onDrop={(e) => handleDrop('ABOUT_HERO', e)}
+            className={`group block relative w-full aspect-[16/6] bg-[#1C1B1B] overflow-hidden border cursor-pointer transition-all ${
+              dragOverTarget === 'ABOUT_HERO'
+                ? 'border-2 border-dashed border-[#9E3E24] ring-4 ring-[#9E3E24]/25'
+                : 'border-[#E5E5E0]'
+            }`}
+          >
+            <input
+              type="file"
+              accept="image/*"
+              disabled={uploading !== null}
+              onChange={(e) => handleFileSelect('ABOUT_HERO', e)}
+              className="hidden"
             />
+            {aboutHeroImageUrl && (
+              <img
+                src={aboutHeroImageUrl}
+                alt="About Us hero preview"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
+            )}
             <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center px-4 text-center gap-1">
               <p className="text-xl uppercase tracking-[0.12em] text-white">{aboutHeroTitle}</p>
               <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-white/90">
                 {aboutHeroSubtitle}
               </p>
+              <span className="mt-2 bg-black/75 text-white px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.08em] opacity-80 group-hover:opacity-100 transition-opacity">
+                DRAG &amp; DROP IMAGE OR CLICK TO CHANGE
+              </span>
             </div>
-          </div>
+            {dragOverTarget === 'ABOUT_HERO' && (
+              <div className="absolute inset-0 bg-black/75 flex items-center justify-center z-10">
+                <span className="border border-white px-4 py-2 font-mono text-xs font-bold uppercase tracking-[0.1em] text-white">
+                  DROP IMAGE TO CROP &amp; REPLACE
+                </span>
+              </div>
+            )}
+          </label>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
@@ -764,11 +951,13 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
               />
             </div>
             <div className="md:col-span-2">
-              <label className="block font-mono text-[10px] uppercase mb-1">About Hero Image URL</label>
+              <label className="block font-mono text-[10px] uppercase mb-1">
+                About Hero Image URL (optional)
+              </label>
               <input
-                required
                 value={aboutHeroImageUrl}
                 onChange={(e) => setAboutHeroImageUrl(e.target.value)}
+                placeholder="Upload via Cloudinary or paste image URL"
                 className="w-full border border-black px-3 py-2 text-xs font-mono"
               />
             </div>
@@ -795,14 +984,48 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-            <div className="md:col-span-4 aspect-[4/3] bg-[#EAE8E1] overflow-hidden border border-[#E5E5E0]">
-              <img
-                src={aboutStoryImageUrl}
-                alt="About Us story preview"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
+            <label
+              onDragOver={(e) => handleDragOver('ABOUT_STORY', e)}
+              onDragLeave={(e) => handleDragLeave('ABOUT_STORY', e)}
+              onDrop={(e) => handleDrop('ABOUT_STORY', e)}
+              className={`group md:col-span-4 relative aspect-[4/3] bg-[#EAE8E1] overflow-hidden border flex items-center justify-center cursor-pointer transition-all ${
+                dragOverTarget === 'ABOUT_STORY'
+                  ? 'border-2 border-dashed border-[#9E3E24] ring-4 ring-[#9E3E24]/25'
+                  : 'border-[#E5E5E0]'
+              }`}
+            >
+              <input
+                type="file"
+                accept="image/*"
+                disabled={uploading !== null}
+                onChange={(e) => handleFileSelect('ABOUT_STORY', e)}
+                className="hidden"
               />
-            </div>
+              {aboutStoryImageUrl ? (
+                <img
+                  src={aboutStoryImageUrl}
+                  alt="About Us story preview"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span className="font-mono text-[10px] uppercase text-[#666666] px-3 text-center">
+                  DRAG &amp; DROP OR CLICK TO UPLOAD
+                </span>
+              )}
+              {aboutStoryImageUrl && (
+                <span className="absolute bottom-2 left-2 right-2 bg-black/75 text-white px-2 py-1 text-center font-mono text-[9px] uppercase tracking-[0.06em] opacity-0 group-hover:opacity-100 transition-opacity">
+                  DRAG &amp; DROP OR CLICK TO CHANGE
+                </span>
+              )}
+              {dragOverTarget === 'ABOUT_STORY' && (
+                <div className="absolute inset-0 bg-black/75 flex items-center justify-center z-10 px-2 text-center">
+                  <span className="border border-white px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-white">
+                    DROP TO CROP &amp; REPLACE
+                  </span>
+                </div>
+              )}
+            </label>
             <div className="md:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <label className="block font-mono text-[10px] uppercase mb-1">Eyebrow Label</label>
@@ -833,11 +1056,13 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
                 />
               </div>
               <div className="md:col-span-2">
-                <label className="block font-mono text-[10px] uppercase mb-1">Story Image URL</label>
+                <label className="block font-mono text-[10px] uppercase mb-1">
+                  Story Image URL (optional)
+                </label>
                 <input
-                  required
                   value={aboutStoryImageUrl}
                   onChange={(e) => setAboutStoryImageUrl(e.target.value)}
+                  placeholder="Upload via Cloudinary or paste image URL"
                   className="w-full border border-black px-3 py-2 text-xs font-mono"
                 />
               </div>
@@ -861,22 +1086,22 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
         onSubmit={async (e: FormEvent) => {
           e.preventDefault();
           setSavingSocials(true);
-          setError(null);
-          setNotice(null);
+          clearFeedback();
           try {
             await cmsService.updateSettings({
               [SOCIAL_LINKS_SETTING_KEY]: serializeSocialLinks(socialLinks),
             });
             await onRefresh();
-            setNotice('Social media links saved and published to storefront footer.');
+            showNotice('SOCIALS', 'Social media links saved and published to storefront footer.');
           } catch (err) {
-            setError(extractErr(err, 'Failed to save social media links'));
+            showError('SOCIALS', extractErr(err, 'Failed to save social media links'));
           } finally {
             setSavingSocials(false);
           }
         }}
         className="border border-black bg-white p-6 space-y-4"
       >
+        {renderSectionFeedback('SOCIALS')}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E5E0] pb-3">
           <div>
             <h3 className="font-mono text-xs font-bold uppercase tracking-[0.12em]">
@@ -968,6 +1193,277 @@ export function AdminCmsPanel({ homepage, onRefresh }: AdminCmsPanelProps) {
             className="bg-black text-white px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.08em] hover:bg-[#222222] disabled:opacity-50 cursor-pointer"
           >
             {savingSocials ? 'SAVING...' : 'SAVE SOCIAL LINKS'}
+          </button>
+        </div>
+      </form>
+
+      {/* Size Guides CMS Editor (Product Detail Page) */}
+      <form
+        onSubmit={async (e: FormEvent) => {
+          e.preventDefault();
+          setSavingSizeGuides(true);
+          clearFeedback();
+          try {
+            await cmsService.updateSettings({
+              [SIZE_GUIDES_SETTING_KEY]: serializeSizeGuides(sizeGuides),
+            });
+            await onRefresh();
+            showNotice('SIZE_GUIDES', 'Size guides saved and published to Product Detail pages.');
+          } catch (err) {
+            showError('SIZE_GUIDES', extractErr(err, 'Failed to save size guides.'));
+          } finally {
+            setSavingSizeGuides(false);
+          }
+        }}
+        className="border border-black bg-white p-6 space-y-5"
+      >
+        {renderSectionFeedback('SIZE_GUIDES')}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E5E0] pb-3">
+          <div>
+            <h3 className="font-mono text-xs font-bold uppercase tracking-[0.12em]">
+              SIZE GUIDES (PRODUCT DETAIL)
+            </h3>
+            <p className="text-xs text-[#666666] mt-0.5">
+              Create custom size charts per category code (e.g. TEES, DENIM). Categories without a guide will not show a Size Guide button on the storefront.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              setSizeGuides((prev) => [
+                ...prev,
+                {
+                  categoryCode: '',
+                  title: '',
+                  columns: ['SIZE', 'CHEST', 'LENGTH', 'FIT GUIDE'],
+                  rows: [['1', '', '', '']],
+                  note: '',
+                },
+              ])
+            }
+            className="inline-flex items-center gap-1.5 border border-black px-3 py-1.5 font-mono text-[11px] font-bold uppercase hover:bg-black hover:text-white transition-colors cursor-pointer"
+          >
+            <Plus size={13} aria-hidden="true" />
+            ADD SIZE GUIDE
+          </button>
+        </div>
+
+        {sizeGuides.length === 0 ? (
+          <p className="font-mono text-xs text-[#666666] py-2">
+            No size guides created yet. Click &ldquo;ADD SIZE GUIDE&rdquo; to create one for a category.
+          </p>
+        ) : (
+          <div className="space-y-6">
+            {sizeGuides.map((guide, gIdx) => (
+              <div key={gIdx} className="border border-[#D4D2CA] p-4 space-y-4 bg-[#FAF9F6]">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 flex-1 min-w-[260px]">
+                    <div>
+                      <label className="block font-mono text-[10px] uppercase mb-1">
+                        Category Code (matches Catalog Category)
+                      </label>
+                      <input
+                        required
+                        placeholder="TEES"
+                        value={guide.categoryCode}
+                        onChange={(e) =>
+                          setSizeGuides((prev) =>
+                            prev.map((item, idx) =>
+                              idx === gIdx
+                                ? { ...item, categoryCode: e.target.value.toUpperCase() }
+                                : item
+                            )
+                          )
+                        }
+                        className="w-full border border-black bg-white px-3 py-2 text-xs font-mono uppercase"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-mono text-[10px] uppercase mb-1">
+                        Chart Title
+                      </label>
+                      <input
+                        placeholder="BOXY TEE MEASUREMENTS (CM)"
+                        value={guide.title}
+                        onChange={(e) =>
+                          setSizeGuides((prev) =>
+                            prev.map((item, idx) =>
+                              idx === gIdx ? { ...item, title: e.target.value } : item
+                            )
+                          )
+                        }
+                        className="w-full border border-black bg-white px-3 py-2 text-xs font-mono"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSizeGuides((prev) => prev.filter((_, idx) => idx !== gIdx))
+                    }
+                    aria-label="Remove size guide"
+                    className="h-[34px] px-3 border border-black bg-white text-[#9E3E24] hover:bg-[#9E3E24] hover:text-white transition-colors cursor-pointer inline-flex items-center gap-1 font-mono text-[10px] uppercase"
+                  >
+                    <Trash2 size={13} aria-hidden="true" />
+                    REMOVE
+                  </button>
+                </div>
+
+                <div>
+                  <label className="block font-mono text-[10px] uppercase mb-1">
+                    Column Headers (comma-separated)
+                  </label>
+                  <input
+                    required
+                    value={guide.columns.join(', ')}
+                    onChange={(e) => {
+                      const nextCols = e.target.value.split(',').map((c) => c.trimStart());
+                      setSizeGuides((prev) =>
+                        prev.map((item, idx) =>
+                          idx === gIdx
+                            ? {
+                                ...item,
+                                columns: nextCols,
+                                rows: item.rows.map((r) =>
+                                  nextCols.map((_, cIdx) => r[cIdx] ?? '')
+                                ),
+                              }
+                            : item
+                        )
+                      );
+                    }}
+                    placeholder="SIZE, CHEST, LENGTH, SHOULDER, FIT GUIDE"
+                    className="w-full border border-black bg-white px-3 py-2 text-xs font-mono uppercase"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[10px] uppercase text-[#555555]">
+                      Measurement Rows
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSizeGuides((prev) =>
+                          prev.map((item, idx) =>
+                            idx === gIdx
+                              ? {
+                                  ...item,
+                                  rows: [...item.rows, item.columns.map(() => '')],
+                                }
+                              : item
+                          )
+                        )
+                      }
+                      className="inline-flex items-center gap-1 border border-black bg-white px-2.5 py-1 font-mono text-[10px] uppercase hover:bg-black hover:text-white transition-colors cursor-pointer"
+                    >
+                      <Plus size={11} aria-hidden="true" />
+                      ADD ROW
+                    </button>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-xs font-mono">
+                      <thead>
+                        <tr>
+                          {guide.columns.map((col, cIdx) => (
+                            <th
+                              key={cIdx}
+                              className="text-left text-[10px] uppercase text-[#555555] pb-1.5 pr-2 font-normal"
+                            >
+                              {col || `COL ${cIdx + 1}`}
+                            </th>
+                          ))}
+                          <th className="w-8" />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {guide.rows.map((row, rIdx) => (
+                          <tr key={rIdx}>
+                            {guide.columns.map((_, cIdx) => (
+                              <td key={cIdx} className="pr-2 pb-1.5">
+                                <input
+                                  value={row[cIdx] ?? ''}
+                                  onChange={(e) =>
+                                    setSizeGuides((prev) =>
+                                      prev.map((item, idx) =>
+                                        idx === gIdx
+                                          ? {
+                                              ...item,
+                                              rows: item.rows.map((r, ri) =>
+                                                ri === rIdx
+                                                  ? item.columns.map((__, ci) =>
+                                                      ci === cIdx ? e.target.value : (r[ci] ?? '')
+                                                    )
+                                                  : r
+                                              ),
+                                            }
+                                          : item
+                                      )
+                                    )
+                                  }
+                                  className="w-full min-w-[72px] border border-[#CCCCCC] bg-white px-2 py-1.5 text-xs font-mono focus:border-black focus:outline-none"
+                                />
+                              </td>
+                            ))}
+                            <td className="pb-1.5 text-right">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSizeGuides((prev) =>
+                                    prev.map((item, idx) =>
+                                      idx === gIdx
+                                        ? {
+                                            ...item,
+                                            rows: item.rows.filter((_, ri) => ri !== rIdx),
+                                          }
+                                        : item
+                                    )
+                                  )
+                                }
+                                aria-label="Remove row"
+                                className="p-1.5 text-[#9E3E24] hover:bg-[#9E3E24] hover:text-white transition-colors cursor-pointer"
+                              >
+                                <X size={12} aria-hidden="true" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-mono text-[10px] uppercase mb-1">
+                    Footer Note (optional)
+                  </label>
+                  <input
+                    placeholder="* Tolerance ±1–2 cm due to artisanal wash & distressing."
+                    value={guide.note || ''}
+                    onChange={(e) =>
+                      setSizeGuides((prev) =>
+                        prev.map((item, idx) =>
+                          idx === gIdx ? { ...item, note: e.target.value } : item
+                        )
+                      )
+                    }
+                    className="w-full border border-black bg-white px-3 py-2 text-xs font-mono"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="flex justify-end pt-2">
+          <button
+            type="submit"
+            disabled={savingSizeGuides}
+            className="bg-black text-white px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.08em] hover:bg-[#222222] disabled:opacity-50 cursor-pointer"
+          >
+            {savingSizeGuides ? 'SAVING...' : 'SAVE SIZE GUIDES'}
           </button>
         </div>
       </form>

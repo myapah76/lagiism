@@ -1,28 +1,36 @@
 import React from 'react';
-import { BRAND_INFO } from '../../../data/catalog';
 import { CmsSectionDto } from '../../../types/api';
 import { ActiveView } from '../../../types/store';
 
 export const ABOUT_HERO_SECTION_KEY = 'about_hero';
 export const ABOUT_STORY_SECTION_KEY = 'about_manifesto';
 
-export const DEFAULT_ABOUT_HERO = {
-  title: BRAND_INFO.name,
-  subtitle: 'Raw Street Culture From Coastal Town To The World',
-  imageUrl: BRAND_INFO.heroImage,
-};
-
-export const DEFAULT_ABOUT_STORY = {
-  eyebrow: `BORN FROM THE COAST. BUILT FOR THE STREETS. // ${BRAND_INFO.established}`,
-  signature: 'LAGIISM',
-  imageUrl: '/images/editorial-lagi-harbor.jpg',
-  content: [
-    'Founded in 2026, LAGIISM is a streetwear label rooted in the coastal town of La Gi, Bình Thuận, and shaped by the raw energy of Ho Chi Minh City’s street culture.',
-    'We were born to serve a pure passion for the streets—expressing it through visuals, sound, and clothing. Every piece is built from scratch, merging bold silhouettes with hands-on artisanal treatments like sun-faded enzyme washes and raw hand-distressing, so no two items are ever identical.',
-    'LAGIISM isn’t about mass production; it’s about wearable artifacts built with grit, texture, and coastal heritage.',
-    'If you’re on the same wavelength, pull up and rock with LAGIISM—where we keep it real, rep our roots, and celebrate raw street culture.',
-  ].join('\n\n'),
-};
+export const APPROVED_ABOUT_PRESETS = {
+  en: {
+    heroTitle: 'LAGIISM',
+    heroSubtitle: 'BORN FROM THE COAST. BUILT FOR THE STREETS.',
+    eyebrow: 'BORN FROM THE COAST. BUILT FOR THE STREETS. // EST. 2026',
+    signature: 'LAGIISM',
+    content: [
+      'Founded in 2026, LAGIISM is a streetwear label rooted in the coastal town of La Gi, Bình Thuận, and shaped by the raw energy of Ho Chi Minh City’s street culture.',
+      'We were born to serve a pure passion for the streets—expressing it through visuals, sound, and clothing. Every piece is built from scratch, merging bold silhouettes with hands-on artisanal treatments like sun-faded enzyme washes and raw hand-distressing, so no two items are ever identical.',
+      'LAGIISM isn’t about mass production; it’s about wearable artifacts built with grit, texture, and coastal heritage.',
+      'If you’re on the same wavelength, pull up and rock with LAGIISM—where we keep it real, rep our roots, and celebrate raw street culture.',
+    ].join('\n\n'),
+  },
+  vi: {
+    heroTitle: 'LAGIISM',
+    heroSubtitle: 'KHỞI NGUỒN TỪ VÙNG BIỂN. ĐỊNH HÌNH TRÊN ĐƯỜNG PHỐ.',
+    eyebrow: 'KHỞI NGUỒN TỪ VÙNG BIỂN. ĐỊNH HÌNH TRÊN ĐƯỜNG PHỐ. // EST. 2026',
+    signature: 'LAGIISM',
+    content: [
+      'Ra đời vào năm 2026, LAGIISM là thương hiệu thời trang đường phố mang DNA của thị xã biển La Gi (Bình Thuận), giao thoa cùng nhịp sống gai góc của văn hóa đường phố Sài Gòn.',
+      'Chúng tôi sinh ra để phục vụ cho niềm đam mê bất tận với đường phố—thể hiện qua hình ảnh, âm thanh và quần áo. Mỗi thiết kế tại LAGIISM đều được dựng rập độc bản và xử lý thủ công qua các công đoạn wash bạc màu, mài rách bề mặt, tạo nên những sản phẩm mang dấu ấn riêng và không chiếc nào trùng lặp hoàn toàn với chiếc nào.',
+      'Không chạy theo sản xuất đại trà, LAGIISM tập trung vào cấu trúc phom dáng, độ lì của chất liệu và chiều sâu của từng chi tiết thủ công.',
+      'Nếu anh em cùng tần số, cứ bước vào chơi cùng LAGIISM—nơi tụi mình tôn trọng sự thật chất, anh em và cái tôi đường phố.',
+    ].join('\n\n'),
+  },
+} as const;
 
 interface AboutViewProps {
   sections?: CmsSectionDto[];
@@ -33,14 +41,14 @@ export const AboutView: React.FC<AboutViewProps> = ({ sections = [], onNavigate 
   const heroSection = sections.find((s) => s.sectionKey === ABOUT_HERO_SECTION_KEY);
   const storySection = sections.find((s) => s.sectionKey === ABOUT_STORY_SECTION_KEY);
 
-  const heroTitle = heroSection?.title?.trim() || DEFAULT_ABOUT_HERO.title;
-  const heroSubtitle = heroSection?.subtitle?.trim() || DEFAULT_ABOUT_HERO.subtitle;
-  const heroImageUrl = heroSection?.imageUrl?.trim() || DEFAULT_ABOUT_HERO.imageUrl;
+  const heroTitle = heroSection?.title?.trim() || APPROVED_ABOUT_PRESETS.en.heroTitle;
+  const heroSubtitle = heroSection?.subtitle?.trim() || APPROVED_ABOUT_PRESETS.en.heroSubtitle;
+  const heroImageUrl = heroSection?.imageUrl?.trim() || '';
 
-  const storyEyebrow = storySection?.subtitle?.trim() || DEFAULT_ABOUT_STORY.eyebrow;
-  const storySignature = storySection?.title?.trim() || DEFAULT_ABOUT_STORY.signature;
-  const storyImageUrl = storySection?.imageUrl?.trim() || DEFAULT_ABOUT_STORY.imageUrl;
-  const rawContent = storySection?.content?.trim() || DEFAULT_ABOUT_STORY.content;
+  const storyEyebrow = storySection?.subtitle?.trim() || APPROVED_ABOUT_PRESETS.en.eyebrow;
+  const storySignature = storySection?.title?.trim() || APPROVED_ABOUT_PRESETS.en.signature;
+  const storyImageUrl = storySection?.imageUrl?.trim() || '';
+  const rawContent = storySection?.content?.trim() || APPROVED_ABOUT_PRESETS.en.content;
   const paragraphs = rawContent
     .split(/\n\s*\n/)
     .map((p) => p.trim())
@@ -49,14 +57,20 @@ export const AboutView: React.FC<AboutViewProps> = ({ sections = [], onNavigate 
   return (
     <div className="w-full pt-14 bg-[#F4F3EF] text-[#111111] border-0 rounded-none">
       {/* 1. Full-Bleed Hero Campaign Banner */}
-      <section className="relative w-full overflow-hidden bg-[#1C1B1B] border-0 rounded-none">
-        <img
-          src={heroImageUrl}
-          alt={`${heroTitle} coastal streetwear campaign`}
-          referrerPolicy="no-referrer"
-          className="w-full min-h-[460px] lg:min-h-[600px] max-h-[720px] object-cover object-center block"
-        />
-        <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center px-6 text-center gap-3">
+      <section className="relative w-full overflow-hidden bg-[#1C1B1B] border-0 rounded-none min-h-[360px] lg:min-h-[480px]">
+        {heroImageUrl && (
+          <img
+            src={heroImageUrl}
+            alt={`${heroTitle} coastal streetwear campaign`}
+            referrerPolicy="no-referrer"
+            className="w-full min-h-[460px] lg:min-h-[600px] max-h-[720px] object-cover object-center block"
+          />
+        )}
+        <div
+          className={`${
+            heroImageUrl ? 'absolute inset-0 bg-black/55' : 'py-28 lg:py-36'
+          } flex flex-col items-center justify-center px-6 text-center gap-3`}
+        >
           <h1 className="text-3xl md:text-5xl font-normal uppercase tracking-[0.12em] text-white text-balance">
             {heroTitle}
           </h1>
@@ -69,18 +83,24 @@ export const AboutView: React.FC<AboutViewProps> = ({ sections = [], onNavigate 
       {/* 2. Full-Screen Borderless 50/50 Split Story */}
       <section className="w-full my-6 md:my-8 bg-[#F4F3EF] border-0 rounded-none">
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 items-center gap-0">
-          {/* Left Full-Bleed Media Column */}
-          <div className="lg:col-span-6 w-full h-full bg-[#EAE8E1]">
-            <img
-              src={storyImageUrl}
-              alt="LAGIISM story visual"
-              referrerPolicy="no-referrer"
-              className="w-full h-full min-h-[360px] lg:min-h-[540px] object-cover block"
-            />
-          </div>
+          {/* Left Full-Bleed Media Column (renders only when uploaded in Admin CMS) */}
+          {storyImageUrl && (
+            <div className="lg:col-span-6 w-full h-full bg-[#EAE8E1]">
+              <img
+                src={storyImageUrl}
+                alt="LAGIISM story visual"
+                referrerPolicy="no-referrer"
+                className="w-full h-full min-h-[360px] lg:min-h-[540px] object-cover block"
+              />
+            </div>
+          )}
 
           {/* Right Editorial Copy Column */}
-          <div className="lg:col-span-6 px-6 py-12 md:px-14 md:py-16 flex flex-col items-start gap-6 bg-[#F4F3EF]">
+          <div
+            className={`${
+              storyImageUrl ? 'lg:col-span-6' : 'lg:col-span-12 max-w-4xl mx-auto'
+            } px-6 py-12 md:px-14 md:py-16 flex flex-col items-start gap-6 bg-[#F4F3EF]`}
+          >
             <div className="flex flex-col gap-4 max-w-prose">
               <p className="font-mono text-[11px] font-normal uppercase tracking-[0.1em] text-[#555555]">
                 {storyEyebrow}
@@ -89,7 +109,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ sections = [], onNavigate 
               {paragraphs.map((paragraph, idx) => (
                 <p
                   key={idx}
-                  className="font-mono text-xs md:text-[13px] font-normal leading-relaxed text-[#111111] whitespace-pre-line"
+                  className="text-[15px] font-normal leading-relaxed text-[#111111] whitespace-pre-line"
                 >
                   {paragraph}
                 </p>
