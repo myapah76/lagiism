@@ -1,5 +1,5 @@
-const MAX_BYTES_BEFORE_COMPRESS = 10 * 1024 * 1024; // 4 MB (well under Cloudinary's 10 MB cap)
-const MAX_DIMENSION = 2400;
+const MAX_BYTES_BEFORE_COMPRESS = 1.5 * 1024 * 1024; // 1.5 MB — keeps uploads fast (< 2s) and well under Cloudinary's 10 MB cap
+const MAX_DIMENSION = 2000;
 
 export async function compressImageIfNeeded(file: File): Promise<File> {
   if (!file.type.startsWith('image/') || file.size <= MAX_BYTES_BEFORE_COMPRESS) {
@@ -38,7 +38,7 @@ export async function compressImageIfNeeded(file: File): Promise<File> {
           resolve(new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' }));
         },
         'image/jpeg',
-        0.9
+        0.86
       );
     };
     img.onerror = () => {
