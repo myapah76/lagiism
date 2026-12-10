@@ -1,6 +1,7 @@
 import { ArrowLeft } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { Footer } from '../../../components/common/Footer';
+import { useDocumentSeo } from '../../../hooks/useDocumentSeo';
 
 interface PolicyDoc {
   slug: string;
@@ -143,6 +144,12 @@ export function PolicyPage() {
   const { slug } = useParams<{ slug: string }>();
   const activeSlug = slug && POLICIES[slug] ? slug : 'terms';
   const doc = POLICIES[activeSlug];
+
+  useDocumentSeo({
+    title: `${doc.title} | LAGIISM`,
+    description: `${doc.title} (${doc.subtitle}) — Chính sách chính thức của LAGIISM.`,
+    canonicalPath: `/policies/${activeSlug}`,
+  });
 
   return (
     <div className="min-h-screen bg-[#F4F3EF] text-[#111111] flex flex-col justify-between border-0 rounded-none">

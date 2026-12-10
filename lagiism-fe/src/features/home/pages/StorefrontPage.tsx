@@ -16,6 +16,7 @@ import { HomeCategoryArchive } from '../components/HomeCategoryArchive';
 import { useHomeScrollAnimations } from '../hooks/useHomeScrollAnimations';
 import { BRAND_INFO } from '../../../data/catalog';
 import { useInfiniteScroll } from '../../../hooks/useInfiniteScroll';
+import { useDocumentSeo } from '../../../hooks/useDocumentSeo';
 import { catalogService } from '../../../services/catalog.service';
 import { cmsService } from '../../../services/cms.service';
 import { getAccessToken } from '../../../lib/axios';
@@ -473,6 +474,85 @@ export function StorefrontApp() {
   }, [products]);
 
   const homeRootRef = useRef<HTMLDivElement | null>(null);
+
+  const pageSeo = useMemo(() => {
+    if (activeView === 'PRODUCT_DETAIL' && selectedProduct) {
+      const desc =
+        selectedProduct.description?.trim() ||
+        `${selectedProduct.name} (${selectedProduct.colorName}) — LAGIISM handcrafted coastal streetwear.`;
+      const canonicalPath = `/product/${encodeURIComponent(selectedProduct.id)}`;
+      return {
+        title: `${selectedProduct.name} | LAGIISM`,
+        description: desc.slice(0, 160),
+        canonicalPath,
+        imageUrl: selectedProduct.image,
+        ogType: 'product' as const,
+        productSchema: {
+          name: selectedProduct.name,
+          description: desc,
+          sku: selectedProduct.specs.sku || selectedProduct.id,
+          image: selectedProduct.image,
+          priceVnd: selectedProduct.priceVnd,
+          inStock: !selectedProduct.outOfStock,
+          url: `https://lagiism.com${canonicalPath}`,
+        },
+      };
+    }
+
+    if (activeView === 'ABOUT') {
+      return {
+        title: 'About LAGIISM — Born From The Coast, Built For The Streets',
+        description:
+          'Founded in 2026, LAGIISM is an independent Vietnamese streetwear label rooted in La Gi, Bình Thuận and shaped by Ho Chi Minh City street culture.',
+        canonicalPath: '/about',
+        imageUrl: heroImage || undefined,
+        ogType: 'website' as const,
+        productSchema: null,
+      };
+    }
+
+    if (activeView === 'SHOP_ALL') {
+      const titleSuffix = activeCollectionLabel
+        ? `${activeCollectionLabel} — Shop | LAGIISM`
+        : shopAllCategory !== 'ALL'
+          ? `${shopAllCategory} — Shop | LAGIISM`
+          : 'Shop All — LAGIISM Streetwear Archive';
+      return {
+        title: titleSuffix,
+        description:
+          'Explore LAGIISM handcrafted streetwear: sun-faded boxy tees, artisanal washed denim, and limited coastal drops.',
+        canonicalPath:
+          shopAllCategory !== 'ALL'
+            ? `/shop/${encodeURIComponent(shopAllCategory.toLowerCase())}`
+            : '/shop',
+        imageUrl: heroImage || undefined,
+        ogType: 'website' as const,
+        productSchema: null,
+      };
+    }
+
+    if (activeView === 'PROFILE') {
+      return {
+        title: 'Member Profile | LAGIISM',
+        description: 'Manage your LAGIISM account, saved shipping info, and order history.',
+        canonicalPath: '/profile',
+        ogType: 'website' as const,
+        productSchema: null,
+      };
+    }
+
+    return {
+      title: 'LAGIISM — DROP 01 // LA GI — TP.HCM',
+      description:
+        'LAGIISM Est. 2026 | La Gi, Bình Thuận & TP.HCM. Independent Vietnamese streetwear label crafting enzyme-washed tees and artisanal denim.',
+      canonicalPath: '/',
+      imageUrl: heroImage || undefined,
+      ogType: 'website' as const,
+      productSchema: null,
+    };
+  }, [activeView, selectedProduct, activeCollectionLabel, shopAllCategory, heroImage]);
+
+  useDocumentSeo(pageSeo);
 
   useHomeScrollAnimations({
     rootRef: homeRootRef,
