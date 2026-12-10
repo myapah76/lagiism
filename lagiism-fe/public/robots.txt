@@ -1,4 +1,8 @@
 User-agent: *
 Allow: /
+Disallow: /admin
+
+User-agent: Googlebot-Image
+Allow: /
 
 Sitemap: https://lagiism.com/sitemap.xml
