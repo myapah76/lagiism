@@ -87,19 +87,19 @@ export const CollectionView: React.FC<CollectionViewProps> = ({
   if (!activeCollectionCode) {
     return (
       <div className="w-full pt-14 bg-[#F4F3EF] text-[#111111]">
-        <div className="w-full px-6 md:px-10 py-10 md:py-14 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="font-mono text-[11px] font-normal uppercase tracking-[0.14em] text-[#555555]">
-              LAGIISM ARCHIVE // LOOKBOOK
-            </p>
-            <h1 className="text-3xl md:text-5xl font-normal uppercase tracking-[0.08em] text-[#111111] mt-1">
+        <header className="w-full px-6 md:px-10 py-10 md:py-12 flex flex-col md:flex-row md:items-end justify-between gap-6">
+          <div className="max-w-2xl">
+            <div className="flex items-center gap-2 font-mono text-[11px] font-normal uppercase tracking-[0.12em] leading-4 text-[#555555]">
+              <span>LAGIISM ARCHIVE // LOOKBOOK</span>
+            </div>
+            <h1 className="text-2xl md:text-4xl font-normal uppercase tracking-[0.06em] leading-tight text-[#111111] mt-2">
               COLLECTIONS
             </h1>
           </div>
-          <p className="font-mono text-[11px] font-normal uppercase tracking-[0.1em] text-[#555555]">
+          <p className="font-mono text-[11px] font-normal uppercase tracking-[0.12em] leading-4 text-[#555555]">
             {activeDrops.length} {activeDrops.length === 1 ? 'COLLECTION' : 'COLLECTIONS'}
           </p>
-        </div>
+        </header>
 
         {activeDrops.length === 0 ? (
           <div className="px-6 py-24 text-center font-mono text-xs font-normal uppercase tracking-[0.12em] text-[#555555]">
@@ -127,7 +127,7 @@ export const CollectionView: React.FC<CollectionViewProps> = ({
                       src={coverImage}
                       alt={drop.name}
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                      className="w-full h-full object-cover object-center block"
                     />
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent flex flex-col justify-end p-6 md:p-8 text-white">
@@ -177,21 +177,21 @@ export const CollectionView: React.FC<CollectionViewProps> = ({
   // 2. COLLECTION EDITORIAL PAGE (/collections/:collectionCode)
   return (
     <div className="w-full pt-14 bg-[#F4F3EF] text-[#111111]">
-      {/* Minimal Editorial Header Strip */}
-      <header className="w-full px-6 md:px-10 py-10 md:py-14 flex flex-col md:flex-row md:items-end justify-between gap-6">
-        <div className="max-w-2xl space-y-2">
-          <div className="flex items-center gap-3 font-mono text-[11px] font-normal uppercase tracking-[0.12em] text-[#555555]">
+      {/* Minimal Editorial Header Strip — locked to exact same position & type scale as /collections */}
+      <header className="w-full px-6 md:px-10 py-10 md:py-12 flex flex-col md:flex-row md:items-end justify-between gap-6">
+        <div className="max-w-2xl">
+          <div className="flex items-center gap-2 font-mono text-[11px] font-normal uppercase tracking-[0.12em] leading-4 text-[#555555]">
             <Link to="/collections" className="hover:text-[#111111] transition-colors">
               COLLECTIONS
             </Link>
             <span>/</span>
             <span>{selectedDrop.subtitle || 'LOOKBOOK'}</span>
           </div>
-          <h1 className="text-3xl md:text-5xl font-normal uppercase tracking-[0.08em] text-[#111111]">
+          <h1 className="text-2xl md:text-4xl font-normal uppercase tracking-[0.06em] leading-tight text-[#111111] mt-2">
             {selectedDrop.name}
           </h1>
           {selectedDrop.description && (
-            <p className="text-[15px] font-normal leading-relaxed text-[#444444] pt-1 whitespace-pre-line">
+            <p className="text-[15px] font-normal leading-relaxed text-[#444444] mt-3 whitespace-pre-line">
               {selectedDrop.description}
             </p>
           )}
@@ -237,16 +237,11 @@ export const CollectionView: React.FC<CollectionViewProps> = ({
                 >
                   <img
                     src={look.imageUrl}
-                    alt={`${selectedDrop.name} — Look ${String(idx + 1).padStart(2, '0')}`}
+                    alt={`${selectedDrop.name} editorial look ${idx + 1}`}
                     loading={idx === 0 ? 'eager' : 'lazy'}
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover object-center block transition-transform duration-700 ease-out group-hover:scale-[1.02]"
+                    className="w-full h-full object-cover object-center block"
                   />
-
-                  {/* Subtle Look Index */}
-                  <span className="absolute top-3 left-3 bg-[#0E0E0E]/70 text-[#F4F3EF] px-2.5 py-1 font-mono text-[10px] font-normal uppercase tracking-[0.12em]">
-                    LOOK {String(idx + 1).padStart(2, '0')}
-                  </span>
 
                   {/* Subtle Shop This Look Trigger (when products are tagged) */}
                   {taggedProducts.length > 0 && (
@@ -333,7 +328,7 @@ export const CollectionView: React.FC<CollectionViewProps> = ({
                         (lightboxIdx - 1 + lookbookItems.length) % lookbookItems.length
                       )
                     }
-                    aria-label="Previous look"
+                    aria-label="Previous image"
                     className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 bg-white/90 text-[#111111] hover:bg-[#111111] hover:text-white inline-flex items-center justify-center cursor-pointer transition-colors"
                   >
                     <ChevronLeft size={18} />
@@ -341,18 +336,13 @@ export const CollectionView: React.FC<CollectionViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setLightboxIdx((lightboxIdx + 1) % lookbookItems.length)}
-                    aria-label="Next look"
+                    aria-label="Next image"
                     className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 bg-white/90 text-[#111111] hover:bg-[#111111] hover:text-white inline-flex items-center justify-center cursor-pointer transition-colors"
                   >
                     <ChevronRight size={18} />
                   </button>
                 </>
               )}
-
-              <span className="absolute bottom-3 left-3 bg-black/75 text-white px-2.5 py-1 font-mono text-[10px] font-normal uppercase tracking-[0.12em]">
-                LOOK {String(lightboxIdx + 1).padStart(2, '0')} /{' '}
-                {String(lookbookItems.length).padStart(2, '0')}
-              </span>
             </div>
 
             {/* Right: Tagged Worn Products ("Shop This Look") */}
@@ -360,7 +350,7 @@ export const CollectionView: React.FC<CollectionViewProps> = ({
               <div className="lg:col-span-5 p-6 overflow-y-auto max-h-[32vh] lg:max-h-[92vh] flex flex-col gap-5 bg-[#F4F3EF]">
                 <div className="pr-8">
                   <p className="font-mono text-[10px] font-normal uppercase tracking-[0.14em] text-[#555555]">
-                    {selectedDrop.name} // LOOK {String(lightboxIdx + 1).padStart(2, '0')}
+                    {selectedDrop.name}
                   </p>
                   <h3 className="text-lg font-normal uppercase tracking-[0.08em] text-[#111111] mt-1">
                     SHOP THIS LOOK
