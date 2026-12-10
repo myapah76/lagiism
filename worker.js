@@ -54,10 +54,74 @@ async function fetchJsonWithTimeout(url, timeoutMs = 2500) {
   }
 }
 
+function escapeXml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+async function buildDynamicSitemap(siteOrigin, apiOrigin) {
+  const staticUrls = [
+    { loc: `${siteOrigin}/`, changefreq: 'daily', priority: '1.0' },
+    { loc: `${siteOrigin}/shop`, changefreq: 'daily', priority: '0.9' },
+    { loc: `${siteOrigin}/about`, changefreq: 'weekly', priority: '0.8' },
+    { loc: `${siteOrigin}/policies/terms`, changefreq: 'monthly', priority: '0.4' },
+    { loc: `${siteOrigin}/policies/returns`, changefreq: 'monthly', priority: '0.4' },
+    { loc: `${siteOrigin}/policies/payment`, changefreq: 'monthly', priority: '0.4' },
+    { loc: `${siteOrigin}/policies/shipping`, changefreq: 'monthly', priority: '0.4' },
+    { loc: `${siteOrigin}/policies/buying-guide`, changefreq: 'monthly', priority: '0.4' },
+    { loc: `${siteOrigin}/policies/privacy`, changefreq: 'monthly', priority: '0.4' },
+  ];
+
+  const productUrls = [];
+  if (apiOrigin) {
+    const products = await fetchJsonWithTimeout(`${apiOrigin}/api/public/catalog/products`, 2500);
+    if (Array.isArray(products)) {
+      const seen = new Set();
+      for (const p of products) {
+        const slug = typeof p?.slug === 'string' ? p.slug.trim() : '';
+        if (!slug || seen.has(slug)) continue;
+        seen.add(slug);
+        productUrls.push({
+          loc: `${siteOrigin}/product/${encodeURIComponent(slug)}`,
+          changefreq: 'weekly',
+          priority: '0.8',
+        });
+      }
+    }
+  }
+
+  const allUrls = [...staticUrls, ...productUrls];
+  const entries = allUrls
+    .map(
+      (u) =>
+        `  <url>\n    <loc>${escapeXml(u.loc)}</loc>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`
+    )
+    .join('\n');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const apiOrigin = (env.API_ORIGIN || '').trim().replace(/\/+$/, '');
+
+    // Dynamic /sitemap.xml including all live catalog products
+    if (url.pathname === '/sitemap.xml' && (request.method === 'GET' || request.method === 'HEAD')) {
+      const siteOrigin = 'https://lagiism.com';
+      const xml = await buildDynamicSitemap(siteOrigin, apiOrigin);
+      return new Response(request.method === 'HEAD' ? null : xml, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/xml; charset=utf-8',
+          'Cache-Control': 'public, max-age=3600',
+        },
+      });
+    }
 
     // Reverse-proxy /api/* and /actuator/* to backend origin
     if (
