@@ -1,5 +1,7 @@
 package com.lagiism.catalog.dto;
 
+import java.util.List;
+
 public record DropCollectionDto(
         Long id,
         String code,
@@ -8,5 +10,6 @@ public record DropCollectionDto(
         String description,
         boolean newArrival,
         boolean active,
-        int sortOrder
+        int sortOrder,
+        List<DropLookbookItemDto> lookbookImages
 ) {}

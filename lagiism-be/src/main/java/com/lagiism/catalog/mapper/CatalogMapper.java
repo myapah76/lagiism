@@ -2,6 +2,7 @@ package com.lagiism.catalog.mapper;
 
 import com.lagiism.catalog.dto.CategoryDto;
 import com.lagiism.catalog.dto.DropCollectionDto;
+import com.lagiism.catalog.dto.DropLookbookItemDto;
 import com.lagiism.catalog.dto.ProductCardResponse;
 import com.lagiism.catalog.dto.ProductDetailResponse;
 import com.lagiism.catalog.dto.ProductDto;
@@ -223,7 +224,8 @@ public class CatalogMapper {
                 drop.getDescription(),
                 drop.isNewArrival(),
                 drop.isActive(),
-                drop.getSortOrder()
+                drop.getSortOrder(),
+                parseLookbookImages(drop.getLookbookImagesJson())
         );
     }
 
@@ -235,5 +237,61 @@ public class CatalogMapper {
         drop.setNewArrival(req.newArrival());
         drop.setActive(req.active());
         drop.setSortOrder(req.sortOrder());
+        drop.setLookbookImagesJson(serializeLookbookImages(req.lookbookImages()));
+    }
+
+    private List<DropLookbookItemDto> parseLookbookImages(String json) {
+        if (json == null || json.isBlank()) {
+            return Collections.emptyList();
+        }
+        try {
+            List<DropLookbookItemDto> list = objectMapper.readValue(
+                    json, new TypeReference<List<DropLookbookItemDto>>() {});
+            if (list == null) {
+                return Collections.emptyList();
+            }
+            return list.stream()
+                    .filter(item -> item != null && item.imageUrl() != null && !item.imageUrl().isBlank())
+                    .map(item -> new DropLookbookItemDto(
+                            item.imageUrl().trim(),
+                            item.productSlugs() == null
+                                    ? Collections.emptyList()
+                                    : item.productSlugs().stream()
+                                            .filter(s -> s != null && !s.isBlank())
+                                            .map(s -> s.trim().toLowerCase())
+                                            .distinct()
+                                            .toList()
+                    ))
+                    .toList();
+        } catch (Exception e) {
+            return Collections.emptyList();
+        }
+    }
+
+    private String serializeLookbookImages(List<DropLookbookItemDto> items) {
+        if (items == null || items.isEmpty()) {
+            return null;
+        }
+        List<DropLookbookItemDto> cleaned = items.stream()
+                .filter(item -> item != null && item.imageUrl() != null && !item.imageUrl().isBlank())
+                .map(item -> new DropLookbookItemDto(
+                        item.imageUrl().trim(),
+                        item.productSlugs() == null
+                                ? Collections.emptyList()
+                                : item.productSlugs().stream()
+                                        .filter(s -> s != null && !s.isBlank())
+                                        .map(s -> s.trim().toLowerCase())
+                                        .distinct()
+                                        .toList()
+                ))
+                .toList();
+        if (cleaned.isEmpty()) {
+            return null;
+        }
+        try {
+            return objectMapper.writeValueAsString(cleaned);
+        } catch (Exception e) {
+            return null;
+        }
     }
 }

@@ -2,6 +2,8 @@ package com.lagiism.catalog.dto;
 
 import jakarta.validation.constraints.NotBlank;
 
+import java.util.List;
+
 public record SaveDropCollectionRequest(
         @NotBlank String code,
         @NotBlank String name,
@@ -9,5 +11,6 @@ public record SaveDropCollectionRequest(
         String description,
         boolean newArrival,
         boolean active,
-        int sortOrder
+        int sortOrder,
+        List<DropLookbookItemDto> lookbookImages
 ) {}
