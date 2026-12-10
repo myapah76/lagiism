@@ -3,6 +3,8 @@ function isStorefrontHtmlRoute(pathname) {
     pathname === '/' ||
     pathname === '/shop' ||
     pathname.startsWith('/shop/') ||
+    pathname === '/collections' ||
+    pathname.startsWith('/collections/') ||
     pathname.startsWith('/product/') ||
     pathname === '/about'
   );

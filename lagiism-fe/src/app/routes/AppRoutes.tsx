@@ -42,6 +42,8 @@ export function AppRoutes() {
           <Route path="/" element={<StorefrontApp />} />
           <Route path="/shop" element={<StorefrontApp />} />
           <Route path="/shop/:categorySlug" element={<StorefrontApp />} />
+          <Route path="/collections" element={<StorefrontApp />} />
+          <Route path="/collections/:collectionCode" element={<StorefrontApp />} />
           <Route path="/shop-the-look" element={<Navigate to="/#shop-the-set" replace />} />
           <Route path="/product/:slug" element={<StorefrontApp />} />
           <Route path="/about" element={<StorefrontApp />} />

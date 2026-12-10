@@ -6,7 +6,7 @@ export type ShopAllCategory = 'ALL' | ProductCategory;
 
 export type SizeOption = string;
 
-export type ActiveView = 'HOME' | 'SHOP_ALL' | 'PRODUCT_DETAIL' | 'ABOUT' | 'PROFILE';
+export type ActiveView = 'HOME' | 'SHOP_ALL' | 'COLLECTIONS' | 'PRODUCT_DETAIL' | 'ABOUT' | 'PROFILE';
 
 export type SetViewMode = '2D_STUDIO' | '3D_MODEL';
 
