@@ -58,6 +58,7 @@ export function ProductEditorModal({
 }: ProductEditorModalProps) {
   const [editingProductId, setEditingProductId] = useState<number | null>(null);
   const [productForm, setProductForm] = useState<Omit<ProductDto, 'id'>>(EMPTY_PRODUCT);
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
   const [uploadingSlot, setUploadingSlot] = useState<'front' | 'back' | 'gallery' | null>(null);
   const [draggingSlot, setDraggingSlot] = useState<'front' | 'back' | 'gallery' | null>(null);
   const [saving, setSaving] = useState(false);
@@ -77,6 +78,7 @@ export function ProductEditorModal({
     if (initialProduct) {
       const { id, ...rest } = initialProduct;
       setEditingProductId(id);
+      setSlugManuallyEdited(true);
       setProductForm({
         ...rest,
         outOfStock: Boolean(rest.outOfStock),
@@ -84,6 +86,7 @@ export function ProductEditorModal({
       });
     } else {
       setEditingProductId(null);
+      setSlugManuallyEdited(false);
       setProductForm({
         ...EMPTY_PRODUCT,
         categoryCode: categories[0]?.code || 'TEES',
@@ -113,6 +116,28 @@ export function ProductEditorModal({
   }, [products, productForm.name]);
 
   if (!isOpen) return null;
+
+  const suggestUniqueSlug = (rawName: string): string => {
+    const base = rawName
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/gi, 'd')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    if (!base) return '';
+    const taken = new Set(
+      products
+        .filter((p) => p.id !== editingProductId)
+        .map((p) => p.slug.trim().toLowerCase())
+    );
+    if (!taken.has(base)) return base;
+    let suffix = 2;
+    while (taken.has(`${base}-${suffix}`)) {
+      suffix += 1;
+    }
+    return `${base}-${suffix}`;
+  };
 
   const extractErr = (err: unknown, fallback: string) =>
     axios.isAxiosError(err) ? err.response?.data?.message || fallback : fallback;
@@ -402,7 +427,11 @@ export function ProductEditorModal({
               <input
                 required
                 value={productForm.slug}
-                onChange={(e) => setProductForm({ ...productForm, slug: e.target.value })}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSlugManuallyEdited(val.trim().length > 0);
+                  setProductForm({ ...productForm, slug: val });
+                }}
                 placeholder="lg-tee-04"
                 className="w-full border border-black bg-white px-2.5 py-2 text-xs font-mono"
               />
@@ -437,7 +466,17 @@ export function ProductEditorModal({
               <input
                 required
                 value={productForm.name}
-                onChange={(e) => setProductForm({ ...productForm, name: e.target.value })}
+                onChange={(e) => {
+                  const nextName = e.target.value;
+                  setProductForm((prev) => ({
+                    ...prev,
+                    name: nextName,
+                    slug:
+                      !editingProductId && !slugManuallyEdited
+                        ? suggestUniqueSlug(nextName)
+                        : prev.slug,
+                  }));
+                }}
                 className="w-full border border-black bg-white px-2.5 py-2 text-xs"
               />
             </div>
