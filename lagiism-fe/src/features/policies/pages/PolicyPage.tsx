@@ -174,11 +174,11 @@ export function PolicyPage() {
         </header>
 
         {/* Full-Width 2-Column Borderless Layout: Left Policy Sidebar + Right Content */}
-        <main className="w-full px-6 md:px-10 py-10 md:py-16">
+        <main className="w-full min-h-[68vh] px-6 md:px-10 py-10 md:py-12">
           <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
             {/* Left Sidebar: All 6 Policies (Borderless, Normal Weight) */}
             <aside className="lg:col-span-3 lg:sticky lg:top-10">
-              <p className="font-mono text-[11px] font-normal uppercase tracking-[0.12em] text-[#6E6D68] mb-4 px-3">
+              <p className="font-mono text-[11px] font-normal uppercase tracking-[0.12em] leading-4 text-[#555555] mb-4 px-3">
                 CHÍNH SÁCH
               </p>
               <nav aria-label="Policy sidebar navigation" className="flex flex-col gap-1">
@@ -210,12 +210,12 @@ export function PolicyPage() {
               </nav>
             </aside>
 
-            {/* Right Main Policy Content (Borderless, Normal Weight) */}
-            <article className="lg:col-span-9 max-w-3xl">
-              <p className="font-mono text-[11px] font-normal uppercase tracking-[0.12em] text-[#6E6D68]">
+            {/* Right Main Policy Content (Borderless, Normal Weight, Locked Position) */}
+            <article className="lg:col-span-9 w-full max-w-3xl">
+              <p className="font-mono text-[11px] font-normal uppercase tracking-[0.12em] leading-4 text-[#555555]">
                 LAGIISM // {doc.subtitle}
               </p>
-              <h1 className="font-mono text-xl md:text-2xl font-normal uppercase tracking-[0.02em] text-[#111111] mt-2 pb-8">
+              <h1 className="text-2xl md:text-4xl font-normal uppercase tracking-[0.06em] leading-tight text-[#111111] mt-2 pb-8">
                 {doc.title}
               </h1>
 
