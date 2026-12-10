@@ -5,6 +5,7 @@ import { Header } from '../../../components/common/Header';
 import { AboutView } from '../../about/components/AboutView';
 import { AuthModal } from '../../auth/components/AuthModal';
 import { BagDrawer } from '../../bag/components/BagDrawer';
+import { CollectionView } from '../../collections/components/CollectionView';
 import { ProfilePage } from '../../profile/pages/ProfilePage';
 import { ProductDetailView } from '../../shop/components/ProductDetailView';
 import { ShopAllView } from '../../shop/components/ShopAllView';
@@ -86,8 +87,9 @@ function toSortParam(sort: SortOrder): string | null {
 export function StorefrontApp() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { categorySlug, slug: productSlug } = useParams<{
+  const { categorySlug, collectionCode, slug: productSlug } = useParams<{
     categorySlug?: string;
+    collectionCode?: string;
     slug?: string;
   }>();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -103,6 +105,7 @@ export function StorefrontApp() {
     () => initialData?.homepage ?? null
   );
   const [newArrivalDrops, setNewArrivalDrops] = useState<DropCollectionDto[]>([]);
+  const [publicDrops, setPublicDrops] = useState<DropCollectionDto[]>([]);
   const [publicCategories, setPublicCategories] = useState<CategoryDto[]>([]);
   const [bag, setBag] = useState<BagItem[]>(() => loadPersistedBag());
   const { isBagOpen, setBagOpen } = useUiStore();
@@ -126,11 +129,15 @@ export function StorefrontApp() {
     let active = true;
     Promise.allSettled([
       catalogService.listPublicNewArrivals(),
+      catalogService.listPublicDrops(),
       catalogService.listPublicCategories(),
-    ]).then(([dropsRes, catsRes]) => {
+    ]).then(([newArrivalsRes, allDropsRes, catsRes]) => {
       if (!active) return;
-      if (dropsRes.status === 'fulfilled' && Array.isArray(dropsRes.value)) {
-        setNewArrivalDrops(dropsRes.value);
+      if (newArrivalsRes.status === 'fulfilled' && Array.isArray(newArrivalsRes.value)) {
+        setNewArrivalDrops(newArrivalsRes.value);
+      }
+      if (allDropsRes.status === 'fulfilled' && Array.isArray(allDropsRes.value)) {
+        setPublicDrops(allDropsRes.value);
       }
       if (catsRes.status === 'fulfilled' && Array.isArray(catsRes.value)) {
         setPublicCategories(catsRes.value);
@@ -168,6 +175,7 @@ export function StorefrontApp() {
 
   // Derive activeView & filter state directly from URL path + query params
   const activeView: ActiveView = useMemo(() => {
+    if (location.pathname.startsWith('/collections')) return 'COLLECTIONS';
     if (location.pathname.startsWith('/shop')) return 'SHOP_ALL';
     if (location.pathname.startsWith('/product/')) return 'PRODUCT_DETAIL';
     if (location.pathname === '/about') return 'ABOUT';
@@ -499,6 +507,35 @@ export function StorefrontApp() {
       };
     }
 
+    if (activeView === 'COLLECTIONS') {
+      const matchedDrop = collectionCode
+        ? publicDrops.find(
+            (d) => d.code.trim().toLowerCase() === collectionCode.trim().toLowerCase()
+          )
+        : null;
+      if (matchedDrop) {
+        return {
+          title: `${matchedDrop.name} — Lookbook & Collection | LAGIISM`,
+          description:
+            matchedDrop.description?.trim() ||
+            `Explore the ${matchedDrop.name} editorial lookbook and shoppable pieces by LAGIISM.`,
+          canonicalPath: `/collections/${encodeURIComponent(matchedDrop.code)}`,
+          imageUrl: matchedDrop.lookbookImages?.[0]?.imageUrl || heroImage || undefined,
+          ogType: 'website' as const,
+          productSchema: null,
+        };
+      }
+      return {
+        title: 'Collections & Lookbook | LAGIISM',
+        description:
+          'Explore LAGIISM seasonal streetwear collections and full-outfit editorial lookbooks.',
+        canonicalPath: '/collections',
+        imageUrl: heroImage || undefined,
+        ogType: 'website' as const,
+        productSchema: null,
+      };
+    }
+
     if (activeView === 'ABOUT') {
       return {
         title: 'About LAGIISM — Born From The Coast, Built For The Streets',
@@ -550,7 +587,7 @@ export function StorefrontApp() {
       ogType: 'website' as const,
       productSchema: null,
     };
-  }, [activeView, selectedProduct, activeCollectionLabel, shopAllCategory, heroImage]);
+  }, [activeView, selectedProduct, activeCollectionLabel, shopAllCategory, heroImage, collectionCode, publicDrops]);
 
   useDocumentSeo(pageSeo);
 
@@ -571,6 +608,7 @@ export function StorefrontApp() {
         products={products}
         categories={publicCategories}
         newArrivalDrops={newArrivalDrops}
+        allDrops={publicDrops}
         onNavigate={handleNavigate}
         onOpenBag={() => setBagOpen(true)}
         onSearchChange={handleSearchChange}
@@ -690,6 +728,16 @@ export function StorefrontApp() {
               </button>
             </div>
           ))}
+
+        {activeView === 'COLLECTIONS' && (
+          <CollectionView
+            drops={publicDrops}
+            activeCollectionCode={collectionCode}
+            products={products}
+            onSelectProduct={handleSelectProduct}
+            onQuickAdd={handleQuickAdd}
+          />
+        )}
 
         {activeView === 'ABOUT' && (
           <AboutView sections={homepage?.sections} onNavigate={handleNavigate} />

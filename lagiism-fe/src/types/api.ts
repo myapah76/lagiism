@@ -161,6 +161,11 @@ export interface CategoryDto {
   active: boolean;
 }
 
+export interface DropLookbookItemDto {
+  imageUrl: string;
+  productSlugs: string[];
+}
+
 export interface DropCollectionDto {
   id: number;
   code: string;
@@ -170,6 +175,7 @@ export interface DropCollectionDto {
   newArrival: boolean;
   active: boolean;
   sortOrder: number;
+  lookbookImages?: DropLookbookItemDto[];
 }
 
 export interface ProductCardResponse {

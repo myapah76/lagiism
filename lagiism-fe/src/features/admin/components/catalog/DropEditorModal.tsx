@@ -1,8 +1,9 @@
 import axios from 'axios';
-import { Check, Search, Sparkles, X } from 'lucide-react';
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, Search, Sparkles, Trash2, Upload, X } from 'lucide-react';
+import { ChangeEvent, DragEvent, FormEvent, useEffect, useMemo, useState } from 'react';
+import { adminService } from '../../../../services/admin.service';
 import { catalogService } from '../../../../services/catalog.service';
-import { DropCollectionDto, ProductDto } from '../../../../types/api';
+import { DropCollectionDto, DropLookbookItemDto, ProductDto } from '../../../../types/api';
 
 const EMPTY_COLLECTION: Omit<DropCollectionDto, 'id'> = {
   code: '',
@@ -12,6 +13,7 @@ const EMPTY_COLLECTION: Omit<DropCollectionDto, 'id'> = {
   newArrival: true,
   active: true,
   sortOrder: 0,
+  lookbookImages: [],
 };
 
 interface DropEditorModalProps {
@@ -30,6 +32,9 @@ export function DropEditorModal({
   onSaved,
 }: DropEditorModalProps) {
   const [form, setForm] = useState<Omit<DropCollectionDto, 'id'>>(EMPTY_COLLECTION);
+  const [lookbookImages, setLookbookImages] = useState<DropLookbookItemDto[]>([]);
+  const [uploadingLookbook, setUploadingLookbook] = useState(false);
+  const [dragOverLookbook, setDragOverLookbook] = useState(false);
   const [selectedProductIds, setSelectedProductIds] = useState<Set<number>>(new Set());
   const [productQuery, setProductQuery] = useState('');
   const [saving, setSaving] = useState(false);
@@ -46,6 +51,14 @@ export function DropEditorModal({
         subtitle: rest.subtitle || '',
         description: rest.description || '',
       });
+      setLookbookImages(
+        Array.isArray(initialDrop.lookbookImages)
+          ? initialDrop.lookbookImages.map((item) => ({
+              imageUrl: item.imageUrl,
+              productSlugs: Array.isArray(item.productSlugs) ? [...item.productSlugs] : [],
+            }))
+          : []
+      );
       const initialCode = initialDrop.code.toLowerCase();
       setSelectedProductIds(
         new Set(
@@ -56,6 +69,7 @@ export function DropEditorModal({
       );
     } else {
       setForm(EMPTY_COLLECTION);
+      setLookbookImages([]);
       setSelectedProductIds(new Set());
     }
   }, [isOpen, initialDrop, products]);
@@ -106,6 +120,80 @@ export function DropEditorModal({
     });
   };
 
+  const uploadLookbookFiles = async (files: FileList | File[]) => {
+    const validFiles = Array.from(files).filter((f) => f.type.startsWith('image/'));
+    if (validFiles.length === 0) {
+      setError('Please select or drop valid image files (JPG, PNG, WEBP).');
+      return;
+    }
+    setUploadingLookbook(true);
+    setError(null);
+    try {
+      const uploadedItems: DropLookbookItemDto[] = [];
+      for (const file of validFiles) {
+        const uploaded = await adminService.uploadImage(file, 'lookbook');
+        uploadedItems.push({ imageUrl: uploaded.secureUrl, productSlugs: [] });
+      }
+      setLookbookImages((prev) => [...prev, ...uploadedItems]);
+    } catch (err) {
+      const msg = axios.isAxiosError(err)
+        ? err.response?.data?.message || 'Lookbook image upload failed.'
+        : 'Lookbook image upload failed.';
+      setError(msg);
+    } finally {
+      setUploadingLookbook(false);
+    }
+  };
+
+  const handleLookbookFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (files && files.length > 0) {
+      void uploadLookbookFiles(files);
+    }
+    e.target.value = '';
+  };
+
+  const handleLookbookDrop = (e: DragEvent<HTMLElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragOverLookbook(false);
+    if (uploadingLookbook) return;
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      void uploadLookbookFiles(e.dataTransfer.files);
+    }
+  };
+
+  const toggleLookbookProductTag = (lookIdx: number, slug: string) => {
+    const normalized = slug.trim().toLowerCase();
+    setLookbookImages((prev) =>
+      prev.map((item, idx) => {
+        if (idx !== lookIdx) return item;
+        const exists = item.productSlugs.includes(normalized);
+        return {
+          ...item,
+          productSlugs: exists
+            ? item.productSlugs.filter((s) => s !== normalized)
+            : [...item.productSlugs, normalized],
+        };
+      })
+    );
+  };
+
+  const moveLookbookImage = (idx: number, delta: -1 | 1) => {
+    setLookbookImages((prev) => {
+      const target = idx + delta;
+      if (target < 0 || target >= prev.length) return prev;
+      const copy = [...prev];
+      const [moved] = copy.splice(idx, 1);
+      copy.splice(target, 0, moved);
+      return copy;
+    });
+  };
+
+  const removeLookbookImage = (idx: number) => {
+    setLookbookImages((prev) => prev.filter((_, i) => i !== idx));
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -118,6 +206,7 @@ export function DropEditorModal({
         name: form.name.trim(),
         subtitle: form.subtitle?.trim() || null,
         description: form.description?.trim() || null,
+        lookbookImages,
       };
 
       if (initialDrop) {
@@ -318,6 +407,145 @@ export function DropEditorModal({
                 ACTIVE (VISIBLE ON STOREFRONT)
               </span>
             </label>
+          </div>
+
+          {/* Lookbook / Runway Photos + Per-Look Product Tagging */}
+          <div className="border border-black">
+            <div className="px-3.5 py-2.5 bg-[#F4F4F4] border-b border-black flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-xs font-bold uppercase">
+                LOOKBOOK / RUNWAY PHOTOS ({lookbookImages.length})
+              </span>
+              <label className="inline-flex items-center gap-1.5 border border-black bg-white px-2.5 py-1 font-mono text-[10px] font-bold uppercase hover:bg-black hover:text-white transition-colors cursor-pointer">
+                <Upload size={12} aria-hidden="true" />
+                <span>{uploadingLookbook ? 'UPLOADING...' : 'ADD LOOKBOOK PHOTOS'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  disabled={uploadingLookbook}
+                  onChange={handleLookbookFileChange}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            <div className="p-3.5 space-y-3">
+              <label
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOverLookbook(true);
+                }}
+                onDragLeave={() => setDragOverLookbook(false)}
+                onDrop={handleLookbookDrop}
+                className={`block border border-dashed px-4 py-5 text-center font-mono text-[11px] uppercase cursor-pointer transition-colors ${
+                  dragOverLookbook
+                    ? 'border-[#9E3E24] bg-[#FAF5F3] text-[#9E3E24]'
+                    : 'border-black bg-[#FAF9F6] text-[#555555] hover:bg-[#F4F3EF]'
+                }`}
+              >
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  disabled={uploadingLookbook}
+                  onChange={handleLookbookFileChange}
+                  className="hidden"
+                />
+                {uploadingLookbook
+                  ? 'UPLOADING LOOKBOOK PHOTOS TO CLOUDINARY...'
+                  : 'DRAG & DROP MODEL LOOKBOOK PHOTOS HERE (MULTIPLE ALLOWED) OR CLICK TO BROWSE'}
+              </label>
+
+              {lookbookImages.length > 0 && (
+                <div className="space-y-3">
+                  {lookbookImages.map((look, lookIdx) => {
+                    const taggableProducts = products.filter(
+                      (p) =>
+                        selectedProductIds.has(p.id) ||
+                        look.productSlugs.includes(p.slug.toLowerCase())
+                    );
+                    const tagList = taggableProducts.length > 0 ? taggableProducts : products;
+                    return (
+                      <div
+                        key={`${look.imageUrl}-${lookIdx}`}
+                        className="border border-[#D4D2CA] bg-[#FAF9F6] p-3 grid grid-cols-1 sm:grid-cols-12 gap-3 items-start"
+                      >
+                        <div className="sm:col-span-4 space-y-2">
+                          <div className="relative aspect-[4/5] bg-[#EAE8E1] overflow-hidden border border-[#D4D2CA]">
+                            <img
+                              src={look.imageUrl}
+                              alt={`Look ${lookIdx + 1}`}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover"
+                            />
+                            <span className="absolute top-1.5 left-1.5 bg-black/80 text-white px-2 py-0.5 font-mono text-[9px] uppercase">
+                              LOOK {String(lookIdx + 1).padStart(2, '0')}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-1">
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={lookIdx === 0}
+                                onClick={() => moveLookbookImage(lookIdx, -1)}
+                                aria-label="Move look earlier"
+                                className="border border-black bg-white p-1 hover:bg-black hover:text-white disabled:opacity-35 cursor-pointer"
+                              >
+                                <ArrowLeft size={12} />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={lookIdx === lookbookImages.length - 1}
+                                onClick={() => moveLookbookImage(lookIdx, 1)}
+                                aria-label="Move look later"
+                                className="border border-black bg-white p-1 hover:bg-black hover:text-white disabled:opacity-35 cursor-pointer"
+                              >
+                                <ArrowRight size={12} />
+                              </button>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => removeLookbookImage(lookIdx)}
+                              aria-label="Remove look"
+                              className="border border-black bg-white px-2 py-1 text-[#9E3E24] hover:bg-[#9E3E24] hover:text-white cursor-pointer inline-flex items-center gap-1 font-mono text-[9px] uppercase"
+                            >
+                              <Trash2 size={11} />
+                              REMOVE
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="sm:col-span-8 space-y-2">
+                          <p className="font-mono text-[10px] font-bold uppercase text-[#555555]">
+                            TAG PRODUCTS WORN IN THIS LOOK ({look.productSlugs.length} SELECTED)
+                          </p>
+                          <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">
+                            {tagList.map((p) => {
+                              const isTagged = look.productSlugs.includes(p.slug.toLowerCase());
+                              return (
+                                <button
+                                  key={p.id}
+                                  type="button"
+                                  onClick={() => toggleLookbookProductTag(lookIdx, p.slug)}
+                                  className={`px-2.5 py-1 border font-mono text-[10px] uppercase cursor-pointer transition-colors ${
+                                    isTagged
+                                      ? 'bg-black text-white border-black'
+                                      : 'bg-white text-black border-[#CCCCCC] hover:border-black'
+                                  }`}
+                                >
+                                  {isTagged ? '✓ ' : '+ '}
+                                  {p.name}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Assign Products to This Collection */}

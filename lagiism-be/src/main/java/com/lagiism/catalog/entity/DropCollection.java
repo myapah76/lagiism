@@ -30,6 +30,9 @@ public class DropCollection {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    @Column(name = "lookbook_images_json", columnDefinition = "TEXT")
+    private String lookbookImagesJson;
+
     @Column(name = "is_new_arrival", nullable = false)
     @Builder.Default
     private boolean newArrival = false;

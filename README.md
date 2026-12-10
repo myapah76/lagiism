@@ -175,6 +175,7 @@ Migrations live in `lagiism-be/src/main/resources/db/migration/` (`V1` through `
 - `V19`: Drops/Collections table (`drops` with `is_new_arrival`) & `products.drop_code`
 - `V20`: PayOS beneficiary account fields (`payos_account_name`, `payos_account_number`, `payos_bank_bin`) on `orders`
 - `V21`: PayOS 10-minute QR expiration timestamp (`payos_expired_at`) on `orders`
+- `V22`: Collection lookbook images & per-look product tags (`lookbook_images_json`) on `drops`
 
 ---
 

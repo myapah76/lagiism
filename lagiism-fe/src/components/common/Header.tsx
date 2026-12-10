@@ -15,20 +15,21 @@ interface HeaderProps {
   products?: Product[];
   categories?: CategoryDto[];
   newArrivalDrops?: DropCollectionDto[];
+  allDrops?: DropCollectionDto[];
   onNavigate: (view: ActiveView, anchor?: string) => void;
   onOpenBag: () => void;
   onSearchChange: (q: string) => void;
   onSelectProduct: (product: Product) => void;
 }
 
-type MegaMenuKey = 'NEW_ARRIVALS' | 'SHOP_ALL' | 'T_SHIRTS' | 'DENIM';
+type MegaMenuKey = 'NEW_ARRIVALS' | 'COLLECTIONS' | 'SHOP_ALL' | 'T_SHIRTS' | 'DENIM';
 type NavTabKey = MegaMenuKey | 'ABOUT';
 
 interface NavTabConfig {
   key: NavTabKey;
   label: string;
   href: string;
-  megaMenuCategorySlug?: 'new-arrivals' | 'all' | 't-shirts' | 'jeans';
+  megaMenuCategorySlug?: 'new-arrivals' | 'collections' | 'all' | 't-shirts' | 'jeans';
 }
 
 const NAV_TABS: NavTabConfig[] = [
@@ -37,6 +38,12 @@ const NAV_TABS: NavTabConfig[] = [
     label: 'NEW ARRIVALS',
     href: '/shop?collection=new-arrivals',
     megaMenuCategorySlug: 'new-arrivals',
+  },
+  {
+    key: 'COLLECTIONS',
+    label: 'COLLECTIONS',
+    href: '/collections',
+    megaMenuCategorySlug: 'collections',
   },
   {
     key: 'SHOP_ALL',
@@ -54,6 +61,7 @@ const NAV_TABS: NavTabConfig[] = [
 function getMegaMenuLinks(
   tab: NavTabConfig | null,
   newArrivalDrops: DropCollectionDto[],
+  allDrops: DropCollectionDto[],
   categories: CategoryDto[]
 ): { label: string; to: string }[] {
   if (!tab?.megaMenuCategorySlug) return [];
@@ -63,6 +71,16 @@ function getMegaMenuLinks(
       to: `/shop?collection=${encodeURIComponent(d.code)}`,
     }));
     return [...drops, { label: 'All New Arrivals', to: '/shop?collection=new-arrivals' }];
+  }
+  if (tab.megaMenuCategorySlug === 'collections') {
+    const activeDrops = allDrops
+      .filter((d) => d.active !== false)
+      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+      .map((d) => ({
+        label: d.name,
+        to: `/collections/${encodeURIComponent(d.code)}`,
+      }));
+    return [...activeDrops, { label: 'All Collections', to: '/collections' }];
   }
   const liveCategoryLinks = categories
     .filter((c) => c.active !== false && c.code?.trim())
@@ -81,6 +99,7 @@ export const Header: React.FC<HeaderProps> = ({
   products = [],
   categories = [],
   newArrivalDrops = [],
+  allDrops = [],
   onNavigate,
   onOpenBag,
   onSearchChange,
@@ -198,8 +217,8 @@ export const Header: React.FC<HeaderProps> = ({
   );
 
   const activeCategoryLinks = useMemo(
-    () => getMegaMenuLinks(activeTabConfig, newArrivalDrops, categories),
-    [activeTabConfig, newArrivalDrops, categories]
+    () => getMegaMenuLinks(activeTabConfig, newArrivalDrops, allDrops, categories),
+    [activeTabConfig, newArrivalDrops, allDrops, categories]
   );
 
   const trimmed = searchQuery.trim().toLowerCase();
