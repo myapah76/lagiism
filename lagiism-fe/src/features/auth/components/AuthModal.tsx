@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { X } from 'lucide-react';
 import { FormEvent, useEffect, useRef, useState } from 'react';
+import { GOOGLE_CLIENT_ID } from '../../../constants/api';
 import { authService } from '../../../services/auth.service';
 import { useAuthStore } from '../../../stores/auth.store';
 import { useUiStore } from '../../../stores/ui.store';
@@ -46,7 +47,7 @@ export function AuthModal() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
+  const googleClientId = GOOGLE_CLIENT_ID;
 
   useEffect(() => {
     if (isAuthModalOpen) {

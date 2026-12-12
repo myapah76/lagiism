@@ -4,6 +4,12 @@ export const API_BASE_URL =
     ? 'https://api.lagiism.com/api'
     : 'http://localhost:8080/api');
 
+export const GOOGLE_CLIENT_ID =
+  import.meta.env.VITE_GOOGLE_CLIENT_ID ||
+  (import.meta.env.PROD
+    ? '886359131810-jg9oac4clakquslgi4gmh31p5nn52ctr.apps.googleusercontent.com'
+    : '');
+
 export const DEFAULT_TIMEOUT_MS = 30000;
 export const UPLOAD_TIMEOUT_MS = 90000;
 
