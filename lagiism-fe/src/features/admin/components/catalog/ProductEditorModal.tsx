@@ -144,20 +144,56 @@ export function ProductEditorModal({
 
   const startNewColorwayFromForm = () => {
     setEditingProductId(null);
+    setSlugManuallyEdited(true);
     setError(null);
     setNotice(null);
-    setProductForm((prev) => ({
-      ...prev,
-      sku: prev.sku ? `${prev.sku}-C` : '',
-      slug: prev.slug ? `${prev.slug}-color` : '',
-      colorName: '',
-      colorHex: '#2C2C2E',
-      imageUrl: '',
-      imagePublicId: '',
-      secondaryImageUrl: '',
-      secondaryImagePublicId: '',
-      galleryImages: [],
-    }));
+
+    const takenSlugs = new Set(products.map((p) => p.slug.trim().toLowerCase()));
+    const takenSkus = new Set(products.map((p) => p.sku.trim().toUpperCase()));
+    const usedHexes = new Set(siblingColorways.map((p) => p.colorHex.trim().toUpperCase()));
+    const palette = [
+      '#111111',
+      '#EAE8E1',
+      '#1B2436',
+      '#9E3E24',
+      '#4A5568',
+      '#8B7355',
+      '#2F4F4F',
+      '#6B2D2D',
+    ];
+    const nextHex = palette.find((hex) => !usedHexes.has(hex)) || '#2C2C2E';
+
+    setProductForm((prev) => {
+      const baseSlug = prev.slug
+        .trim()
+        .toLowerCase()
+        .replace(/-(?:color|c\d+)$/i, '');
+      const baseSku = prev.sku
+        .trim()
+        .toUpperCase()
+        .replace(/-C\d*$/i, '');
+
+      let idx = Math.max(2, siblingColorways.length + 1);
+      while (
+        (baseSlug && takenSlugs.has(`${baseSlug}-c${idx}`)) ||
+        (baseSku && takenSkus.has(`${baseSku}-C${idx}`))
+      ) {
+        idx += 1;
+      }
+
+      return {
+        ...prev,
+        sku: baseSku ? `${baseSku}-C${idx}` : '',
+        slug: baseSlug ? `${baseSlug}-c${idx}` : '',
+        colorName: nextHex,
+        colorHex: nextHex,
+        imageUrl: '',
+        imagePublicId: '',
+        secondaryImageUrl: '',
+        secondaryImagePublicId: '',
+        galleryImages: [],
+      };
+    });
   };
 
   const uploadImageFile = async (slot: 'front' | 'back', file: File) => {

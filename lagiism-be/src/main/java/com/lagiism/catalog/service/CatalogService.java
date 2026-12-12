@@ -138,15 +138,20 @@ public class CatalogService {
     }
 
     @Transactional
+    @CacheEvict(value = {CacheConfig.PRODUCT_LIST_CACHE, CacheConfig.PRODUCT_DETAIL_CACHE}, allEntries = true)
     public CategoryDto saveCategory(Long id, SaveCategoryRequest req, String actorEmail) {
         Category category = (id != null)
                 ? categoryRepository.findById(id)
                     .orElseThrow(() -> new ResourceNotFoundException("Category not found: " + id))
                 : new Category();
 
+        String previousCode = (id != null) ? category.getCode() : null;
         catalogMapper.applyCategoryRequest(category, req);
 
         Category saved = categoryRepository.save(category);
+        if (previousCode != null && !previousCode.equalsIgnoreCase(saved.getCode())) {
+            productRepository.updateCategoryCode(previousCode, saved.getCode());
+        }
         auditLogService.record(actorEmail, id == null ? "CATEGORY_CREATED" : "CATEGORY_UPDATED",
                 "CATEGORY", String.valueOf(saved.getId()), "Saved category " + saved.getCode());
         return catalogMapper.toCategoryDto(saved);
