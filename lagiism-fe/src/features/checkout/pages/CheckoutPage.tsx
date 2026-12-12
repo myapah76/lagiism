@@ -10,7 +10,6 @@ import { userService } from '../../../services/user.service';
 import { voucherService } from '../../../services/voucher.service';
 import { useAuthStore } from '../../../stores/auth.store';
 import {
-  LocationSuggestionDto,
   OrderDto,
   ProductCardResponse,
   VoucherCheckResponse,
@@ -21,7 +20,6 @@ import { loadPersistedBag, savePersistedBag } from '../../../utils/bagStorage';
 import { computeDeliveryEstimate } from '../../../utils/deliveryEstimate';
 import { calculateBagSubtotal, formatVND } from '../../../utils/storeLogic';
 import { AddressAutocomplete, VnLocation } from '../components/AddressAutocomplete';
-import { StreetAddressAutocomplete } from '../components/StreetAddressAutocomplete';
 
 type ShippingMethodId =
   | 'HCM_STANDARD'
@@ -95,7 +93,6 @@ export function CheckoutPage() {
   const [email, setEmail] = useState('');
   const [streetAddress, setStreetAddress] = useState('');
   const [selectedLocation, setSelectedLocation] = useState<VnLocation | null>(null);
-  const [adminLabelOverride, setAdminLabelOverride] = useState('');
   const [provinceId, setProvinceId] = useState<string | null>(null);
   const [districtId, setDistrictId] = useState<string | null>(null);
   const [wardId, setWardId] = useState<string | null>(null);
@@ -182,7 +179,6 @@ export function CheckoutPage() {
       setShippingMethod('HCM_STANDARD');
     } else {
       setSelectedLocation(null);
-      setAdminLabelOverride('');
       setProvinceId(null);
       setDistrictId(null);
       setWardId(null);
@@ -192,7 +188,6 @@ export function CheckoutPage() {
 
   const handleSelectLocation = (loc: VnLocation | null) => {
     setSelectedLocation(loc);
-    setAdminLabelOverride(loc ? loc.label : '');
     setProvinceId(loc ? String(loc.pCode) : null);
     setDistrictId(loc && loc.dCode ? String(loc.dCode) : null);
     setWardId(loc ? String(loc.wCode) : null);
@@ -203,38 +198,6 @@ export function CheckoutPage() {
     } else {
       setShippingMethod('NATIONWIDE_STANDARD');
     }
-  };
-
-  const handleSelectStreetSuggestion = (suggestion: LocationSuggestionDto) => {
-    if (suggestion.streetLine) {
-      setStreetAddress(suggestion.streetLine);
-    }
-    if (suggestion.adminLabel) {
-      setAdminLabelOverride(suggestion.adminLabel);
-    }
-    setProvinceId(suggestion.provinceId);
-    setDistrictId(suggestion.districtId);
-    setWardId(suggestion.wardId);
-
-    const pNum = suggestion.provinceId ? Number(suggestion.provinceId) : 0;
-    const dNum = suggestion.districtId ? Number(suggestion.districtId) : 0;
-    const wNum = suggestion.wardId ? Number(suggestion.wardId) : 0;
-    if (suggestion.adminLabel) {
-      setSelectedLocation({
-        label: suggestion.adminLabel,
-        search: suggestion.adminLabel.toLowerCase(),
-        pCode: Number.isNaN(pNum) ? 0 : pNum,
-        dCode: Number.isNaN(dNum) ? 0 : dNum,
-        wCode: Number.isNaN(wNum) ? 0 : wNum,
-      });
-    }
-
-    if (suggestion.provinceId === '79') {
-      setShippingMethod((prev) => (prev === 'HCM_EXPRESS' ? 'HCM_EXPRESS' : 'HCM_STANDARD'));
-    } else if (suggestion.provinceId) {
-      setShippingMethod('NATIONWIDE_STANDARD');
-    }
-    if (formError) setFormError('');
   };
 
   const clearFieldError = (field: string) => {
@@ -284,7 +247,7 @@ export function CheckoutPage() {
   );
 
   const hasValidRegion = isVietnam
-    ? Boolean(adminLabelOverride.trim() || selectedLocation)
+    ? Boolean(selectedLocation)
     : intlRegion.trim().length > 0;
 
   const baseShippingOptions: ShippingOption[] = !hasValidRegion
@@ -425,7 +388,7 @@ export function CheckoutPage() {
     try {
       const feeVnd = activeShippingOption ? activeShippingOption.feeVnd : 0;
       const finalRegionLabel = isVietnam
-        ? adminLabelOverride.trim() || selectedLocation?.label || ''
+        ? selectedLocation?.label || ''
         : `${intlRegion.trim()}, ${activeCountry?.name || countryId}`;
 
       const payload = {
@@ -710,7 +673,7 @@ export function CheckoutPage() {
 
                   {isVietnam ? (
                     <>
-                      {/* VN Street & Admin Auto-Fill (250ms debounced -> /api/v1/locations/autocomplete) */}
+                      {/* VN Street Address Input */}
                       <div>
                         <label
                           htmlFor="co-street"
@@ -718,22 +681,23 @@ export function CheckoutPage() {
                         >
                           Địa chỉ, tên đường <span className="text-red-700">*</span>
                         </label>
-                        <StreetAddressAutocomplete
+                        <input
                           id="co-street"
-                          countryId={countryId}
+                          type="text"
+                          required
                           disabled={Boolean(confirmedOrder)}
                           value={streetAddress}
-                          placeholder="Nhập số nhà, tên đường (vd: 86 Thống Nhất La Gi)..."
-                          onChange={(next) => {
-                            setStreetAddress(next);
+                          onChange={(e) => {
+                            setStreetAddress(e.target.value);
                             clearFieldError('shippingAddress');
                             if (formError) setFormError('');
                           }}
-                          onSelectSuggestion={(s) => {
-                            clearFieldError('shippingAddress');
-                            clearFieldError('shippingCity');
-                            handleSelectStreetSuggestion(s);
-                          }}
+                          placeholder="Nhập số nhà, tên đường (vd: 86 Thống Nhất)..."
+                          className={`w-full rounded-none shadow-none px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6E6D68] focus:outline-none disabled:opacity-70 transition-colors ${
+                            fieldErrors.shippingAddress
+                              ? 'border border-red-700 bg-red-50/50'
+                              : 'border-0 bg-[#F5F5F5] focus:bg-[#EFEFEF]'
+                          }`}
                         />
                         {fieldErrors.shippingAddress && (
                           <p className="mt-1 text-[11px] font-medium text-red-700">
@@ -742,45 +706,17 @@ export function CheckoutPage() {
                         )}
                       </div>
 
-                      {/* VN Province / Ward Selector (auto-populated from street suggestion or manual pick) */}
+                      {/* VN Province / Ward Selector (always visible below street address) */}
                       <div className="space-y-2">
-                        {adminLabelOverride && (
-                          <div className="border-0 rounded-none bg-[#F5F5F5] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
-                            <span className="font-medium text-[#111111]">
-                              <span className="text-[10px] uppercase text-[#6E6D68] mr-2">
-                                KHU VỰC:
-                              </span>
-                              {adminLabelOverride}
-                            </span>
-                            {!confirmedOrder && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setAdminLabelOverride('');
-                                  setSelectedLocation(null);
-                                  setProvinceId(null);
-                                  setDistrictId(null);
-                                  setWardId(null);
-                                }}
-                                className="text-[10px] uppercase underline text-[#6E6D68] hover:text-[#111111] cursor-pointer shrink-0"
-                              >
-                                ĐỔI
-                              </button>
-                            )}
-                          </div>
-                        )}
-
-                        {!adminLabelOverride && (
-                          <AddressAutocomplete
-                            id="co-region"
-                            value={selectedLocation}
-                            disabled={Boolean(confirmedOrder)}
-                            onSelect={(loc) => {
-                              clearFieldError('shippingCity');
-                              handleSelectLocation(loc);
-                            }}
-                          />
-                        )}
+                        <AddressAutocomplete
+                          id="co-region"
+                          value={selectedLocation}
+                          disabled={Boolean(confirmedOrder)}
+                          onSelect={(loc) => {
+                            clearFieldError('shippingCity');
+                            handleSelectLocation(loc);
+                          }}
+                        />
                         {fieldErrors.shippingCity && (
                           <p className="text-[11px] font-medium text-red-700">
                             {fieldErrors.shippingCity}
