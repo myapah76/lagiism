@@ -673,7 +673,25 @@ export function CheckoutPage() {
 
                   {isVietnam ? (
                     <>
-                      {/* VN Street Address Input */}
+                      {/* VN Province / Ward Selector (first) */}
+                      <div className="space-y-2">
+                        <AddressAutocomplete
+                          id="co-region"
+                          value={selectedLocation}
+                          disabled={Boolean(confirmedOrder)}
+                          onSelect={(loc) => {
+                            clearFieldError('shippingCity');
+                            handleSelectLocation(loc);
+                          }}
+                        />
+                        {fieldErrors.shippingCity && (
+                          <p className="text-[11px] font-medium text-red-700">
+                            {fieldErrors.shippingCity}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* VN Street Address Input (after Province / Ward) */}
                       <div>
                         <label
                           htmlFor="co-street"
@@ -702,24 +720,6 @@ export function CheckoutPage() {
                         {fieldErrors.shippingAddress && (
                           <p className="mt-1 text-[11px] font-medium text-red-700">
                             {fieldErrors.shippingAddress}
-                          </p>
-                        )}
-                      </div>
-
-                      {/* VN Province / Ward Selector (always visible below street address) */}
-                      <div className="space-y-2">
-                        <AddressAutocomplete
-                          id="co-region"
-                          value={selectedLocation}
-                          disabled={Boolean(confirmedOrder)}
-                          onSelect={(loc) => {
-                            clearFieldError('shippingCity');
-                            handleSelectLocation(loc);
-                          }}
-                        />
-                        {fieldErrors.shippingCity && (
-                          <p className="text-[11px] font-medium text-red-700">
-                            {fieldErrors.shippingCity}
                           </p>
                         )}
                       </div>
