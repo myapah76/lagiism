@@ -1345,7 +1345,7 @@ export function AdminCmsPanel({
             <input
               value={contactEmail}
               onChange={(e) => setContactEmail(e.target.value)}
-              placeholder="myapah7605@gmail.com"
+              placeholder="Optional contact email"
               className="w-full border border-black px-3 py-2 text-xs font-mono"
             />
           </div>

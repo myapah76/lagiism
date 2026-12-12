@@ -31,7 +31,7 @@ const POLICIES: Record<string, PolicyDoc> = {
       },
       {
         heading: '2. Thông tin liên hệ (Contact Information)',
-        body: '• Thương hiệu: LAGIISM\n• Hotline / Zalo CSKH: 0356 074 280 (Mai Văn Tiến Đạt - Founder)\n• Email: myapah7605@gmail.com\n• Instagram: @lagiism.official\n• Thời gian làm việc: 09:00 – 21:00 hàng ngày (Thứ 2 – Chủ Nhật, hỗ trợ cả ngày lễ)',
+        body: '• Thương hiệu: LAGIISM\n• Hotline / Zalo CSKH: 0356 074 280 (Mai Văn Tiến Đạt - Founder)\n• Instagram: @lagiism.official\n• Thời gian làm việc: 09:00 – 21:00 hàng ngày (Thứ 2 – Chủ Nhật, hỗ trợ cả ngày lễ)',
       },
     ],
   },
@@ -46,7 +46,7 @@ const POLICIES: Record<string, PolicyDoc> = {
       },
       {
         heading: '2. Hỗ trợ đổi trả miễn phí 100% phí vận chuyển',
-        body: '• Sản phẩm bị lỗi kỹ thuật từ nhà sản xuất (bung chỉ, rách ngoài thiết kế gốc, lỗi khuy/khóa kéo, loang màu bất thường không nằm trong quy trình wash).\n• Giao sai mẫu mã, sai màu sắc hoặc sai kích cỡ so với đơn hàng đã xác nhận.',
+        body: '• Sản phẩm bị lỗi kỹ thuật từ nhà sản xuất (bung chỉ, rách ngoài thiết kế gốc, lỗi khuy/khóa kéo).\n• Giao sai mẫu mã, sai màu sắc hoặc sai kích cỡ so với đơn hàng đã xác nhận.',
       },
       {
         heading: '3. Trường hợp không hỗ trợ đổi trả',
@@ -134,7 +134,7 @@ const POLICIES: Record<string, PolicyDoc> = {
       },
       {
         heading: '3. Lưu trữ & Bảo mật dữ liệu',
-        body: '• Dữ liệu giao dịch và thông tin khách hàng được lưu trữ trên hệ thống máy chủ bảo mật với các biện pháp kiểm soát truy cập nghiêm ngặt.\n• Khách hàng có quyền yêu cầu kiểm tra, cập nhật, điều chỉnh hoặc xóa bỏ thông tin cá nhân của mình khỏi hệ thống bất cứ lúc nào qua Hotline 0356 074 280 hoặc Email myapah7605@gmail.com.',
+        body: '• Dữ liệu giao dịch và thông tin khách hàng được lưu trữ trên hệ thống máy chủ bảo mật với các biện pháp kiểm soát truy cập nghiêm ngặt.\n• Khách hàng có quyền yêu cầu kiểm tra, cập nhật, điều chỉnh hoặc xóa bỏ thông tin cá nhân của mình khỏi hệ thống bất cứ lúc nào qua Hotline / Zalo 0356 074 280 hoặc Instagram @lagiism.official.',
       },
     ],
   },
@@ -191,11 +191,10 @@ export function PolicyPage() {
                       to={`/policies/${key}`}
                       onClick={() => window.scrollTo({ top: 0 })}
                       aria-current={isActive ? 'page' : undefined}
-                      className={`px-3 py-2.5 font-mono text-xs font-normal tracking-[0.02em] border-0 rounded-none transition-colors flex items-center gap-2 ${
-                        isActive
+                      className={`px-3 py-2.5 font-mono text-xs font-normal tracking-[0.02em] border-0 rounded-none transition-colors flex items-center gap-2 ${isActive
                           ? 'bg-[#EAE8E1] text-[#111111]'
                           : 'bg-transparent text-[#6E6D68] hover:bg-[#EAE8E1]/50 hover:text-[#111111]'
-                      }`}
+                        }`}
                     >
                       <span
                         aria-hidden="true"

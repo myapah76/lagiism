@@ -291,38 +291,6 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
               )}
             </div>
 
-            {/* Technical Garment Specification Table (Borderless) */}
-            <div className="mt-8 border-0 rounded-none bg-[#EAE8E1]/60">
-              <div className="bg-black text-white px-3.5 py-2 font-mono text-[10px] font-bold uppercase tracking-[0.06em] border-0 rounded-none">
-                GARMENT TECHNICAL MANIFEST
-              </div>
-              <dl className="text-xs font-mono border-0 rounded-none">
-                <div className="grid grid-cols-2 px-3.5 py-2.5 border-0">
-                  <dt className="text-[#555555] uppercase">WEIGHT / SPEC</dt>
-                  <dd className="text-right font-bold text-black">
-                    {product.specs.gsm}
-                  </dd>
-                </div>
-                <div className="grid grid-cols-2 px-3.5 py-2.5 border-0 bg-[#F4F3EF]/60">
-                  <dt className="text-[#555555] uppercase">COMPOSITION</dt>
-                  <dd className="text-right font-bold text-black">
-                    {product.specs.fabric}
-                  </dd>
-                </div>
-                <div className="grid grid-cols-2 px-3.5 py-2.5 border-0">
-                  <dt className="text-[#555555] uppercase">ORIGIN</dt>
-                  <dd className="text-right font-bold text-black">
-                    {product.specs.origin}
-                  </dd>
-                </div>
-                <div className="grid grid-cols-2 px-3.5 py-2.5 border-0 bg-[#F4F3EF]/60">
-                  <dt className="text-[#555555] uppercase">COORDINATES</dt>
-                  <dd className="text-right font-bold text-black">
-                    {product.specs.coordinates}
-                  </dd>
-                </div>
-              </dl>
-            </div>
           </div>
         </div>
       </div>
