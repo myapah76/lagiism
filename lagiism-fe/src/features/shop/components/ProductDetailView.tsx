@@ -135,7 +135,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                   OUT OF STOCK
                 </span>
               ) : product.preOrder ? (
-                <span className="bg-[#9E3E24] text-white px-2.5 py-1 font-mono text-[10px] font-normal uppercase tracking-[0.08em] border-0 rounded-none">
+                <span className="bg-black text-white px-2.5 py-1 font-mono text-[10px] font-normal uppercase tracking-[0.08em] border-0 rounded-none">
                   PRE-ORDER{product.preOrderDays ? ` (+${product.preOrderDays} DAYS)` : ''}
                 </span>
               ) : null}
