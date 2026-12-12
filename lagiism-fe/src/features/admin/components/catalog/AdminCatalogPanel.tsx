@@ -3,6 +3,7 @@ import { AlertTriangle, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { catalogService } from '../../../../services/catalog.service';
 import { CategoryDto, DropCollectionDto, ProductDto } from '../../../../types/api';
+import { groupProductsByFamily } from '../../../../utils/productVariants';
 import { AdminPagination } from '../common/AdminPagination';
 import { CategoryEditorModal } from './CategoryEditorModal';
 import { DropEditorModal } from './DropEditorModal';
@@ -36,6 +37,9 @@ export function AdminCatalogPanel({
 
   const [productSearch, setProductSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [selectedVariantByFamily, setSelectedVariantByFamily] = useState<Record<string, number>>(
+    {}
+  );
   const [productPage, setProductPage] = useState(1);
   const [productPageSize, setProductPageSize] = useState(10);
   const [editingProduct, setEditingProduct] = useState<ProductDto | null>(null);
@@ -52,32 +56,45 @@ export function AdminCatalogPanel({
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const filteredProducts = useMemo(() => {
+  const allProductFamilies = useMemo(
+    () =>
+      groupProductsByFamily(
+        products,
+        (p) => p.sku,
+        (p) => p.name
+      ),
+    [products]
+  );
+
+  const filteredFamilies = useMemo(() => {
     const q = productSearch.trim().toLowerCase();
-    return products.filter((p) => {
-      const matchesCat =
-        categoryFilter === 'ALL' ||
-        p.categoryCode.toUpperCase() === categoryFilter.toUpperCase();
-      if (!matchesCat) return false;
-      if (!q) return true;
-      return (
-        p.name.toLowerCase().includes(q) ||
-        (p.nameVi || '').toLowerCase().includes(q) ||
-        p.sku.toLowerCase().includes(q)
-      );
-    });
-  }, [products, productSearch, categoryFilter]);
+    return allProductFamilies.filter((family) =>
+      family.variants.some((p) => {
+        const matchesCat =
+          categoryFilter === 'ALL' ||
+          p.categoryCode.toUpperCase() === categoryFilter.toUpperCase();
+        if (!matchesCat) return false;
+        if (!q) return true;
+        return (
+          p.name.toLowerCase().includes(q) ||
+          (p.nameVi || '').toLowerCase().includes(q) ||
+          p.sku.toLowerCase().includes(q) ||
+          (p.colorName || '').toLowerCase().includes(q)
+        );
+      })
+    );
+  }, [allProductFamilies, productSearch, categoryFilter]);
 
   useEffect(() => {
     setProductPage(1);
   }, [productSearch, categoryFilter, productPageSize]);
 
-  const totalProductPages = Math.max(1, Math.ceil(filteredProducts.length / productPageSize));
+  const totalProductPages = Math.max(1, Math.ceil(filteredFamilies.length / productPageSize));
   const safeProductPage = Math.min(productPage, totalProductPages);
-  const paginatedProducts = useMemo(() => {
+  const paginatedFamilies = useMemo(() => {
     const start = (safeProductPage - 1) * productPageSize;
-    return filteredProducts.slice(start, start + productPageSize);
-  }, [filteredProducts, safeProductPage, productPageSize]);
+    return filteredFamilies.slice(start, start + productPageSize);
+  }, [filteredFamilies, safeProductPage, productPageSize]);
 
   const extractErr = (err: unknown, fallback: string) =>
     axios.isAxiosError(err) ? err.response?.data?.message || fallback : fallback;
@@ -183,7 +200,7 @@ export function AdminCatalogPanel({
               subTab === 'PRODUCTS' ? 'bg-black text-white' : 'bg-white text-black'
             }`}
           >
-            PRODUCTS ({products.length})
+            PRODUCTS ({allProductFamilies.length})
           </button>
           <button
             type="button"
@@ -275,6 +292,7 @@ export function AdminCatalogPanel({
                 <tr>
                   <th className="border border-black p-2.5">SKU</th>
                   <th className="border border-black p-2.5">Name</th>
+                  <th className="border border-black p-2.5">Colors</th>
                   <th className="border border-black p-2.5">Category</th>
                   <th className="border border-black p-2.5">Collection</th>
                   <th className="border border-black p-2.5">Sizes</th>
@@ -284,20 +302,59 @@ export function AdminCatalogPanel({
                 </tr>
               </thead>
               <tbody>
-                {filteredProducts.length === 0 ? (
+                {filteredFamilies.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={8}
+                      colSpan={9}
                       className="border border-black p-8 text-center font-mono text-[#555555] uppercase"
                     >
                       NO PRODUCTS MATCH CURRENT FILTER
                     </td>
                   </tr>
                 ) : (
-                  paginatedProducts.map((p) => (
-                    <tr key={p.id}>
-                      <td className="border border-black p-2.5 font-mono">{p.sku}</td>
+                  paginatedFamilies.map((family) => {
+                    const selectedId = selectedVariantByFamily[family.key];
+                    const p =
+                      family.variants.find((v) => v.id === selectedId) || family.primary;
+                    return (
+                    <tr key={family.key}>
+                      <td className="border border-black p-2.5 font-mono whitespace-nowrap">
+                        {p.sku}
+                      </td>
                       <td className="border border-black p-2.5 font-bold">{p.name}</td>
+                      <td className="border border-black p-2.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {family.variants.map((variant) => {
+                            const isSelected = variant.id === p.id;
+                            return (
+                              <button
+                                key={variant.id}
+                                type="button"
+                                onClick={() =>
+                                  setSelectedVariantByFamily((prev) => ({
+                                    ...prev,
+                                    [family.key]: variant.id,
+                                  }))
+                                }
+                                title={`${variant.sku} · ${variant.name} (${variant.colorHex})`}
+                                aria-label={`Select color ${variant.colorName || variant.colorHex} for ${variant.name}`}
+                                aria-pressed={isSelected}
+                                className={`w-5 h-5 border cursor-pointer transition-all ${
+                                  isSelected
+                                    ? 'border-black ring-2 ring-black ring-offset-1'
+                                    : 'border-black/40 hover:border-black'
+                                }`}
+                                style={{ backgroundColor: variant.colorHex || '#2C2C2E' }}
+                              />
+                            );
+                          })}
+                          {family.variants.length > 1 && (
+                            <span className="font-mono text-[10px] text-[#555555] ml-0.5">
+                              {family.variants.length}
+                            </span>
+                          )}
+                        </div>
+                      </td>
                       <td className="border border-black p-2.5 font-mono">{p.categoryCode}</td>
                       <td className="border border-black p-2.5 font-mono">
                         {p.dropCode ? (
@@ -386,14 +443,15 @@ export function AdminCatalogPanel({
                         </button>
                       </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
           </div>
 
           <AdminPagination
-            totalItems={filteredProducts.length}
+            totalItems={filteredFamilies.length}
             currentPage={safeProductPage}
             pageSize={productPageSize}
             itemLabel="PRODUCTS"
