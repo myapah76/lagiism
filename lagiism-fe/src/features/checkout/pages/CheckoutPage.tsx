@@ -237,31 +237,6 @@ export function CheckoutPage() {
     if (formError) setFormError('');
   };
 
-  const hasValidRegion = isVietnam
-    ? Boolean(adminLabelOverride.trim() || selectedLocation)
-    : intlRegion.trim().length > 0;
-
-  const baseShippingOptions: ShippingOption[] = !hasValidRegion
-    ? []
-    : !isVietnam
-      ? INTERNATIONAL_SHIPPING_OPTIONS
-      : provinceId === '79'
-        ? HCM_SHIPPING_OPTIONS
-        : NATIONWIDE_SHIPPING_OPTIONS;
-
-  const shippingOptions: ShippingOption[] = freeShippingEnabled
-    ? baseShippingOptions.map((opt) => ({ ...opt, feeVnd: 0 }))
-    : baseShippingOptions;
-
-  const activeShippingOption =
-    shippingOptions.find((o) => o.id === shippingMethod) ?? shippingOptions[0] ?? null;
-
-  const activeShippingFee = confirmedOrder
-    ? lockedShippingFee
-    : activeShippingOption
-      ? activeShippingOption.feeVnd
-      : 0;
-
   const clearFieldError = (field: string) => {
     setFieldErrors((prev) => {
       if (!prev[field]) return prev;
@@ -307,6 +282,43 @@ export function CheckoutPage() {
     () => computeDeliveryEstimate(enrichedBagItems, siteSettings),
     [enrichedBagItems, siteSettings]
   );
+
+  const hasValidRegion = isVietnam
+    ? Boolean(adminLabelOverride.trim() || selectedLocation)
+    : intlRegion.trim().length > 0;
+
+  const baseShippingOptions: ShippingOption[] = !hasValidRegion
+    ? []
+    : !isVietnam
+      ? INTERNATIONAL_SHIPPING_OPTIONS
+      : provinceId === '79'
+        ? HCM_SHIPPING_OPTIONS
+        : NATIONWIDE_SHIPPING_OPTIONS;
+
+  const shippingOptions: ShippingOption[] = baseShippingOptions.map((opt) => {
+    let subtitle = opt.subtitle;
+    if (opt.id === 'NATIONWIDE_STANDARD' || opt.id === 'HCM_STANDARD') {
+      subtitle = `Dự kiến ${deliveryEstimate.labelVi}`;
+    } else if (opt.id === 'HCM_EXPRESS' && deliveryEstimate.hasPreOrder) {
+      subtitle = `Giao hỏa tốc sau khi hoàn thiện Pre-Order (+${deliveryEstimate.extraDays} ngày)`;
+    } else if (opt.id === 'INTERNATIONAL_EXPRESS' && deliveryEstimate.hasPreOrder) {
+      subtitle = `Estimated ${deliveryEstimate.labelEn}`;
+    }
+    return {
+      ...opt,
+      subtitle,
+      feeVnd: freeShippingEnabled ? 0 : opt.feeVnd,
+    };
+  });
+
+  const activeShippingOption =
+    shippingOptions.find((o) => o.id === shippingMethod) ?? shippingOptions[0] ?? null;
+
+  const activeShippingFee = confirmedOrder
+    ? lockedShippingFee
+    : activeShippingOption
+      ? activeShippingOption.feeVnd
+      : 0;
 
   const itemsSubtotal = confirmedOrder
     ? confirmedOrder.items.reduce((sum, i) => sum + i.unitPriceVnd * i.quantity, 0)
