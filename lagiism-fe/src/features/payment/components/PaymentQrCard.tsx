@@ -242,16 +242,14 @@ export function PaymentQrCard({
                 </span>
               </div>
             )}
-            {order.payosAccountNumber && (
-              <div className="flex items-baseline justify-between gap-3 bg-[#F5F5F5] px-3 py-2 border-0 rounded-none">
-                <span className="text-[10px] uppercase tracking-[0.06em] text-[#6E6D68]">
-                  Số tài khoản
-                </span>
-                <span className="text-xs font-bold text-[#111111]">
-                  {order.payosAccountNumber}
-                </span>
-              </div>
-            )}
+            <div className="flex items-baseline justify-between gap-3 bg-[#F5F5F5] px-3 py-2 border-0 rounded-none">
+              <span className="text-[10px] uppercase tracking-[0.06em] text-[#6E6D68]">
+                Số tài khoản
+              </span>
+              <span className="text-xs font-bold text-[#111111]">
+                08070652005
+              </span>
+            </div>
             {!hideAmount && (
               <div className="flex items-baseline justify-between gap-3 bg-[#F5F5F5] px-3 py-2 border-0 rounded-none">
                 <span className="text-[10px] uppercase tracking-[0.06em] text-[#6E6D68]">

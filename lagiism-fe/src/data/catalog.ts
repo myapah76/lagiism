@@ -7,7 +7,7 @@ import {
 
 export const BRAND_INFO = {
   name: 'LAGIISM',
-  established: 'EST. 2026',
+  established: 'EST. 2027',
   locations: 'LA GI, BÌNH THUẬN & TP.HCM',
   coordinates: '10°39\'40"N 107°46\'22"E',
   dropLabel: 'DROP 01 // NEW COLLECTION',
@@ -269,10 +269,10 @@ export const PRESET_SETS: PresetSet[] = [
 
 export const ABOUT_STORY = {
   headline: 'LA GI COASTAL GRIT MEETS SAIGON ASPHALT',
-  subhead: 'LAGIISM — EST. 2026 | LA GI, BÌNH THUẬN & TP.HCM',
+  subhead: 'LAGIISM — EST. 2027 | LA GI, BÌNH THUẬN & TP.HCM',
   coordinates: '10°39\'40"N 107°46\'22"E  //  10°46\'37"N 106°42\'03"E',
   paragraphs: [
-    'Founded in 2026 between the salt-corroded concrete seawalls of La Gi, Bình Thuận and the dense midnight asphalt of Ho Chi Minh City, LAGIISM constructs stripped-back streetwear uniforms engineered for heat, monsoon, and abrasion.',
+    'Founded in 2027 between the salt-corroded concrete seawalls of La Gi, Bình Thuận and the dense midnight asphalt of Ho Chi Minh City, LAGIISM constructs stripped-back streetwear uniforms engineered for heat, monsoon, and abrasion.',
     'Every garment rejects decorative excess. Cuts are architectural and boxy, calibrated from 280GSM sun-washed jersey, 500GSM French terry, and unwashed 14oz selvedge denim sourced and finished across Southern Vietnam.',
     'Drop 01 documents the physical tension between coastal stillness and urban motion—delivered as modular tops, wide-silhouette trousers, and weather-sealed shells.',
   ],

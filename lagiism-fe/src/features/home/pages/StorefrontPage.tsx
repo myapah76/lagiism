@@ -411,6 +411,11 @@ export function StorefrontApp() {
     window.scrollTo({ top: 0 });
   };
 
+  const handleSelectColorVariant = (variant: Product) => {
+    cacheSingleProduct(variant);
+    navigate(`/product/${encodeURIComponent(variant.id)}`, { replace: true });
+  };
+
   const handleQuickAdd = (product: Product, size: SizeOption) => {
     if (product.outOfStock) return;
     setBag((prev) => addItemToBag(prev, product, size));
@@ -571,7 +576,7 @@ export function StorefrontApp() {
       return {
         title: 'About LAGIISM — Born From The Coast, Built For The Streets',
         description:
-          'Founded in 2026, LAGIISM is an independent Vietnamese streetwear label rooted in La Gi, Bình Thuận and shaped by Ho Chi Minh City street culture.',
+          'Founded in 2027, LAGIISM is an independent Vietnamese streetwear label rooted in La Gi, Bình Thuận and shaped by Ho Chi Minh City street culture.',
         canonicalPath: '/about',
         imageUrl: heroImage || undefined,
         ogType: 'website' as const,
@@ -612,7 +617,7 @@ export function StorefrontApp() {
     return {
       title: 'LAGIISM — DROP 01 // LA GI — TP.HCM',
       description:
-        'LAGIISM Est. 2026 | La Gi, Bình Thuận & TP.HCM. Independent Vietnamese streetwear label crafting enzyme-washed tees and artisanal denim.',
+        'LAGIISM Est. 2027 | La Gi, Bình Thuận & TP.HCM. Independent Vietnamese streetwear label crafting enzyme-washed tees and artisanal denim.',
       canonicalPath: '/',
       imageUrl: heroImage || undefined,
       ogType: 'website' as const,
@@ -749,6 +754,7 @@ export function StorefrontApp() {
               onAddToBag={handleQuickAdd}
               onBuyNow={handleBuyNow}
               onSelectProduct={handleSelectProduct}
+              onSelectColorVariant={handleSelectColorVariant}
             />
             );
           })() : (
@@ -792,6 +798,7 @@ export function StorefrontApp() {
       <BagDrawer
         isOpen={isBagOpen}
         items={bag}
+        settings={homepage?.settings}
         onClose={() => setBagOpen(false)}
         onUpdateQty={(key, delta) =>
           setBag((prev) => updateBagItemQuantity(prev, key, delta))
