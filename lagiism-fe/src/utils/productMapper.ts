@@ -30,6 +30,8 @@ export function mapProductCardToProduct(
     glbModelSlot: detail.glbModelSlot || '',
     description: detail.description || '',
     outOfStock: Boolean(dto.outOfStock),
+    preOrder: Boolean(dto.preOrder),
+    preOrderDays: dto.preOrderDays ?? null,
     dropCode: dto.dropCode ?? null,
     specs: {
       sku: dto.sku,

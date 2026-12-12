@@ -4,6 +4,7 @@ import { adminService } from '../../../services/admin.service';
 import { catalogService } from '../../../services/catalog.service';
 import { cmsService } from '../../../services/cms.service';
 import { databaseService } from '../../../services/database.service';
+import { voucherService } from '../../../services/voucher.service';
 import { useAuthStore } from '../../../stores/auth.store';
 import {
   AccountDto,
@@ -16,6 +17,7 @@ import {
   OrderPlatformDto,
   ProductDto,
   SmtpConfigDto,
+  VoucherDto,
 } from '../../../types/api';
 import { AdminAccountsPanel } from '../components/accounts/AdminAccountsPanel';
 import { AdminCatalogPanel } from '../components/catalog/AdminCatalogPanel';
@@ -28,12 +30,14 @@ import { AdminSmtpPanel } from '../components/integrations/AdminSmtpPanel';
 import { AdminOrdersPanel } from '../components/orders/AdminOrdersPanel';
 import { AdminPlatformsPanel } from '../components/orders/AdminPlatformsPanel';
 import { AdminOverviewPanel } from '../components/overview/AdminOverviewPanel';
+import { AdminVouchersPanel } from '../components/vouchers/AdminVouchersPanel';
 
 const ADMIN_TAB_ROUTES: Record<AdminTab, string> = {
   OVERVIEW: '/admin/overview',
   ORDERS: '/admin/orders',
   PLATFORMS: '/admin/orders/platforms',
   CATALOG: '/admin/catalog/products',
+  VOUCHERS: '/admin/vouchers',
   ACCOUNTS: '/admin/users',
   CMS: '/admin/cms',
   CMS_ABOUT: '/admin/cms/about',
@@ -64,6 +68,9 @@ function parseAdminRoute(pathname: string): {
   }
   if (normalized === '/admin/catalog' || normalized === '/admin/catalog/products') {
     return { tab: 'CATALOG', catalogSection: 'PRODUCTS' };
+  }
+  if (normalized === '/admin/vouchers') {
+    return { tab: 'VOUCHERS', catalogSection: 'PRODUCTS' };
   }
   if (normalized === '/admin/users') {
     return { tab: 'ACCOUNTS', catalogSection: 'PRODUCTS' };
@@ -155,6 +162,7 @@ export function AdminDashboardPage() {
   const [products, setProducts] = useState<ProductDto[]>([]);
   const [categories, setCategories] = useState<CategoryDto[]>([]);
   const [drops, setDrops] = useState<DropCollectionDto[]>([]);
+  const [vouchers, setVouchers] = useState<VoucherDto[]>([]);
   const [orders, setOrders] = useState<OrderDto[]>([]);
   const [platformEntities, setPlatformEntities] = useState<OrderPlatformDto[]>([]);
   const [homepage, setHomepage] = useState<HomepageAggregateDto | null>(null);
@@ -207,6 +215,14 @@ export function AdminDashboardPage() {
     }
   }, []);
 
+  const loadVouchers = useCallback(async () => {
+    try {
+      setVouchers(await voucherService.listAdminVouchers());
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const platforms = useMemo(() => {
     const activeCodes = platformEntities
       .filter((p) => p.active)
@@ -227,7 +243,8 @@ export function AdminDashboardPage() {
       adminService.getSmtpConfig(),
       adminService.getCloudinaryConfig(),
       databaseService.getStatus(),
-    ]).then(([prodRes, catRes, dropRes, ordRes, platRes, cmsRes, accRes, smtpRes, cloudRes, dbRes]) => {
+      voucherService.listAdminVouchers(),
+    ]).then(([prodRes, catRes, dropRes, ordRes, platRes, cmsRes, accRes, smtpRes, cloudRes, dbRes, vouchRes]) => {
       if (prodRes.status === 'fulfilled') setProducts(prodRes.value);
       if (catRes.status === 'fulfilled') setCategories(catRes.value);
       if (dropRes.status === 'fulfilled') setDrops(dropRes.value);
@@ -238,6 +255,7 @@ export function AdminDashboardPage() {
       if (smtpRes.status === 'fulfilled') setSmtp(smtpRes.value);
       if (cloudRes.status === 'fulfilled') setCloudinary(cloudRes.value);
       if (dbRes.status === 'fulfilled') setDbStatus(dbRes.value);
+      if (vouchRes.status === 'fulfilled') setVouchers(vouchRes.value);
     });
   }, [user]);
 
@@ -274,6 +292,7 @@ export function AdminDashboardPage() {
         productsCount={products.length}
         categoriesCount={categories.length}
         dropsCount={drops.length}
+        vouchersCount={vouchers.length}
         shopTheSetCount={products.filter((p) => p.setSlot === 'TOP' || p.setSlot === 'BOTTOM').length}
         ordersMenuOpen={ordersMenuOpen}
         setOrdersMenuOpen={setOrdersMenuOpen}
@@ -337,6 +356,14 @@ export function AdminDashboardPage() {
             activeSection={catalogSection}
             onSectionChange={goToCatalogSection}
             onRefresh={loadCatalog}
+          />
+        )}
+
+        {activeTab === 'VOUCHERS' && (
+          <AdminVouchersPanel
+            vouchers={vouchers}
+            categories={categories}
+            onRefresh={loadVouchers}
           />
         )}
 

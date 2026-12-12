@@ -32,6 +32,8 @@ const EMPTY_PRODUCT: Omit<ProductDto, 'id'> = {
   badgeText: '',
   active: true,
   outOfStock: false,
+  preOrder: false,
+  preOrderDays: null,
   sortOrder: 0,
   dropCode: 'drop-01',
 };
@@ -91,6 +93,8 @@ export function ProductEditorModal({
         ...rest,
         categoryCode: resolveCategoryCode(rest.categoryCode),
         outOfStock: Boolean(rest.outOfStock),
+        preOrder: Boolean(rest.preOrder),
+        preOrderDays: rest.preOrderDays ?? null,
         galleryImages: rest.galleryImages || [],
       });
     } else {
@@ -992,6 +996,53 @@ export function ProductEditorModal({
                   {productForm.outOfStock ? 'SOLD OUT' : 'ACTIVE'}
                 </span>
               </button>
+            </div>
+            {/* Pre-Order Product Type */}
+            <div className="border-t border-black/15 pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <label className="inline-flex items-center gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(productForm.preOrder)}
+                  onChange={(e) =>
+                    setProductForm((prev) => ({
+                      ...prev,
+                      preOrder: e.target.checked,
+                      preOrderDays: e.target.checked ? prev.preOrderDays : null,
+                    }))
+                  }
+                  className="w-4 h-4 accent-black"
+                />
+                <div>
+                  <span className="block font-mono text-[11px] font-black uppercase text-black">
+                    PRE-ORDER PRODUCT
+                  </span>
+                  <span className="block font-mono text-[10px] text-[#555555]">
+                    Adds extra production lead time to cart, checkout &amp; order email delivery window.
+                  </span>
+                </div>
+              </label>
+
+              {productForm.preOrder && (
+                <div className="flex items-center gap-2 shrink-0">
+                  <label className="font-mono text-[10px] uppercase text-[#555555]">
+                    EXTRA DAYS (OPTIONAL)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={90}
+                    value={productForm.preOrderDays ?? ''}
+                    onChange={(e) =>
+                      setProductForm((prev) => ({
+                        ...prev,
+                        preOrderDays: e.target.value ? Number(e.target.value) : null,
+                      }))
+                    }
+                    placeholder="Default"
+                    className="w-24 border border-black bg-white px-2 py-1 font-mono text-xs"
+                  />
+                </div>
+              )}
             </div>
           </div>
 
