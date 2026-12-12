@@ -4,6 +4,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import { useInfiniteScroll } from '../../../hooks/useInfiniteScroll';
 import { Product, ShopAllCategory, SizeOption } from '../../../types/store';
+import { groupProductsByFamily } from '../../../utils/productVariants';
 import { filterAndSortCatalog } from '../../../utils/storeLogic';
 import { ProductCard } from './ProductCard';
 
@@ -44,13 +45,19 @@ export const ShopAllView: React.FC<ShopAllViewProps> = ({
     sort: sortOrder,
   });
 
+  const filteredFamilies = groupProductsByFamily(
+    filtered,
+    (p) => p.specs.sku,
+    (p) => p.name
+  );
+
   const { visibleCount, hasMore, sentinelRef } = useInfiniteScroll({
-    totalItems: filtered.length,
+    totalItems: filteredFamilies.length,
     batchSize: 4,
     resetKey: `${selectedCategory}|${searchQuery}|${sortOrder}`,
   });
 
-  const visibleProducts = filtered.slice(0, visibleCount);
+  const visibleFamilies = filteredFamilies.slice(0, visibleCount);
   const sectionRef = useRef<HTMLElement | null>(null);
   const cardTriggersRef = useRef<ScrollTrigger[]>([]);
   const [showFilterBar, setShowFilterBar] = useState(true);
@@ -194,7 +201,7 @@ export const ShopAllView: React.FC<ShopAllViewProps> = ({
 
     cardTriggersRef.current.push(...created);
     ScrollTrigger.refresh();
-  }, [selectedCategory, searchQuery, sortOrder, visibleProducts.length, products.length]);
+  }, [selectedCategory, searchQuery, sortOrder, visibleFamilies.length, products.length]);
 
   return (
     <section ref={sectionRef} className="w-full pt-14 bg-[#F4F3EF]">
@@ -287,9 +294,9 @@ export const ShopAllView: React.FC<ShopAllViewProps> = ({
 
       {/* Full-Bleed Zero-Gap Product Grid with Infinite Scroll */}
       <div className="w-full">
-        {filtered.length === 0 ? (
+        {filteredFamilies.length === 0 ? (
           <div className="py-20 text-center border-b border-[#D4D2CA] bg-[#F4F3EF]">
-            <p className="font-mono text-sm uppercase font-bold text-black">
+            <p className="font-mono text-sm uppercase font-normal text-black">
               NO GARMENTS MATCH CURRENT FILTER
             </p>
             <button
@@ -298,7 +305,7 @@ export const ShopAllView: React.FC<ShopAllViewProps> = ({
                 onCategoryChange('ALL');
                 onSearchChange('');
               }}
-              className="mt-4 bg-black text-white px-5 py-2.5 font-mono text-xs font-bold uppercase cursor-pointer"
+              className="mt-4 bg-black text-white px-5 py-2.5 font-mono text-xs font-normal uppercase cursor-pointer"
             >
               RESET FILTERS
             </button>
@@ -306,10 +313,11 @@ export const ShopAllView: React.FC<ShopAllViewProps> = ({
         ) : (
           <>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 px-3 py-3 border-0 rounded-none">
-              {visibleProducts.map((product) => (
-                <div key={product.id} data-reveal-card className="min-w-0">
+              {visibleFamilies.map((family) => (
+                <div key={family.key} data-reveal-card className="min-w-0">
                   <ProductCard
-                    product={product}
+                    product={family.primary}
+                    colorVariants={family.variants}
                     onSelectProduct={onSelectProduct}
                     onQuickAdd={onQuickAdd}
                   />
@@ -321,7 +329,7 @@ export const ShopAllView: React.FC<ShopAllViewProps> = ({
             <div ref={sentinelRef} className="w-full flex justify-center">
               {hasMore ? (
                 <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#555555] py-5">
-                  LOADING MORE GARMENTS ({visibleProducts.length} / {filtered.length})...
+                  LOADING MORE GARMENTS ({visibleFamilies.length} / {filteredFamilies.length})...
                 </div>
               ) : (
                 <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#767676] py-4 w-full text-center">

@@ -4,6 +4,7 @@ import { ChangeEvent, DragEvent, FormEvent, useEffect, useMemo, useState } from 
 import { adminService } from '../../../../services/admin.service';
 import { catalogService } from '../../../../services/catalog.service';
 import { CategoryDto, DropCollectionDto, ProductDto } from '../../../../types/api';
+import { getSiblingVariants } from '../../../../utils/productVariants';
 
 const EMPTY_PRODUCT: Omit<ProductDto, 'id'> = {
   slug: '',
@@ -11,7 +12,7 @@ const EMPTY_PRODUCT: Omit<ProductDto, 'id'> = {
   name: '',
   nameVi: '',
   priceVnd: 450000,
-  categoryCode: 'TEES',
+  categoryCode: '',
   setSlot: 'NONE',
   colorName: '#2C2C2E',
   colorHex: '#2C2C2E',
@@ -70,6 +71,13 @@ export function ProductEditorModal({
 
   const uploading = uploadingSlot !== null;
 
+  const resolveCategoryCode = (code?: string) => {
+    const trimmed = (code || '').trim();
+    if (categories.length === 0) return trimmed;
+    const match = categories.find((c) => c.code.toUpperCase() === trimmed.toUpperCase());
+    return match ? match.code : categories[0].code;
+  };
+
   useEffect(() => {
     if (!isOpen) return;
     setError(null);
@@ -81,6 +89,7 @@ export function ProductEditorModal({
       setSlugManuallyEdited(true);
       setProductForm({
         ...rest,
+        categoryCode: resolveCategoryCode(rest.categoryCode),
         outOfStock: Boolean(rest.outOfStock),
         galleryImages: rest.galleryImages || [],
       });
@@ -89,11 +98,11 @@ export function ProductEditorModal({
       setSlugManuallyEdited(false);
       setProductForm({
         ...EMPTY_PRODUCT,
-        categoryCode: categories[0]?.code || 'TEES',
-        dropCode: drops[0]?.code || 'drop-01',
+        categoryCode: categories[0]?.code || '',
+        dropCode: drops[0]?.code || '',
       });
     }
-  }, [isOpen, initialProduct, categories]);
+  }, [isOpen, initialProduct, categories, drops]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -109,11 +118,16 @@ export function ProductEditorModal({
     };
   }, [isOpen, onClose]);
 
-  const siblingColorways = useMemo(() => {
-    const normalizedName = productForm.name.trim().toLowerCase();
-    if (!normalizedName) return [] as ProductDto[];
-    return products.filter((p) => p.name.trim().toLowerCase() === normalizedName);
-  }, [products, productForm.name]);
+  const siblingColorways = useMemo(
+    () =>
+      getSiblingVariants(
+        { sku: productForm.sku, name: productForm.name },
+        products,
+        (p) => p.sku,
+        (p) => p.name
+      ),
+    [products, productForm.sku, productForm.name]
+  );
 
   if (!isOpen) return null;
 
@@ -341,12 +355,16 @@ export function ProductEditorModal({
     setSaving(true);
     setError(null);
     try {
+      const payload = {
+        ...productForm,
+        categoryCode: resolveCategoryCode(productForm.categoryCode),
+      };
       if (editingProductId) {
-        await catalogService.updateProduct(editingProductId, productForm);
-        await onSaved(`Updated product ${productForm.sku}.`);
+        await catalogService.updateProduct(editingProductId, payload);
+        await onSaved(`Updated product ${payload.sku}.`);
       } else {
-        await catalogService.createProduct(productForm);
-        await onSaved(`Created product ${productForm.sku}.`);
+        await catalogService.createProduct(payload);
+        await onSaved(`Created product ${payload.sku}.`);
       }
     } catch (err) {
       setError(extractErr(err, 'Failed to save product.'));
@@ -408,7 +426,11 @@ export function ProductEditorModal({
                       const { id, ...rest } = variant;
                       setEditingProductId(id);
                       setError(null);
-                      setProductForm({ ...rest, galleryImages: rest.galleryImages || [] });
+                      setProductForm({
+                        ...rest,
+                        categoryCode: resolveCategoryCode(rest.categoryCode),
+                        galleryImages: rest.galleryImages || [],
+                      });
                     }}
                     className={`inline-flex items-center gap-1.5 border px-2.5 py-1 font-mono text-[10px] font-bold uppercase cursor-pointer transition-colors ${
                       isCurrent
@@ -422,7 +444,7 @@ export function ProductEditorModal({
                       }`}
                       style={{ backgroundColor: variant.colorHex }}
                     />
-                    <span>{variant.colorName}</span>
+                    <span>{variant.sku || variant.colorName}</span>
                   </button>
                 );
               })}

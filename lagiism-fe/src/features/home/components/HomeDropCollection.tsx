@@ -1,13 +1,14 @@
 import React from 'react';
 import { ProductCard } from '../../shop/components/ProductCard';
 import { DropFilterCategory, Product, SizeOption } from '../../../types/store';
+import { ProductFamily } from '../../../utils/productVariants';
 
 interface HomeDropCollectionProps {
   dropLabel: string;
   coordinates: string;
   tabs: { id: DropFilterCategory; label: string }[];
   activeCategory: DropFilterCategory;
-  visibleProducts: Product[];
+  visibleFamilies: ProductFamily<Product>[];
   totalCount: number;
   hasMore: boolean;
   sentinelRef: React.RefObject<HTMLDivElement | null>;
@@ -21,7 +22,7 @@ export const HomeDropCollection: React.FC<HomeDropCollectionProps> = ({
   coordinates,
   tabs,
   activeCategory,
-  visibleProducts,
+  visibleFamilies,
   totalCount,
   hasMore,
   sentinelRef,
@@ -71,7 +72,7 @@ export const HomeDropCollection: React.FC<HomeDropCollectionProps> = ({
 
       {/* Zero-Gap Full-Bleed Architectural Product Grid */}
       <div className="w-full">
-        {visibleProducts.length === 0 ? (
+        {visibleFamilies.length === 0 ? (
           <div className="w-full py-16 px-4 text-center border-b border-[#D4D2CA]">
             <p className="font-mono text-xs uppercase tracking-widest text-[#6E6D68]">
               NO PRODUCTS IN THIS CATEGORY FOR {dropLabel}
@@ -79,10 +80,11 @@ export const HomeDropCollection: React.FC<HomeDropCollectionProps> = ({
           </div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 px-3 py-3 border-0 rounded-none">
-            {visibleProducts.map((product) => (
-              <div key={product.id} data-reveal-card className="min-w-0">
+            {visibleFamilies.map((family) => (
+              <div key={family.key} data-reveal-card className="min-w-0">
                 <ProductCard
-                  product={product}
+                  product={family.primary}
+                  colorVariants={family.variants}
                   onSelectProduct={onSelectProduct}
                   onQuickAdd={onQuickAdd}
                 />
@@ -95,7 +97,7 @@ export const HomeDropCollection: React.FC<HomeDropCollectionProps> = ({
         <div ref={sentinelRef} className={hasMore ? 'py-6 flex justify-center border-b border-[#D4D2CA]' : 'h-0'}>
           {hasMore && (
             <div className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#6E6D68] border border-[#D4D2CA] bg-[#EAE8E1]/60 px-4 py-2">
-              SCROLLING TO LOAD MORE ({visibleProducts.length} / {totalCount})...
+              SCROLLING TO LOAD MORE ({visibleFamilies.length} / {totalCount})...
             </div>
           )}
         </div>

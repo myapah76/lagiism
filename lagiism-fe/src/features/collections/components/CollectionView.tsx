@@ -3,6 +3,7 @@ import { ArrowDown, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { DropCollectionDto, DropLookbookItemDto } from '../../../types/api';
 import { Product, SizeOption } from '../../../types/store';
+import { groupProductsByFamily } from '../../../utils/productVariants';
 import { formatVND } from '../../../utils/storeLogic';
 import { ProductCard } from '../../shop/components/ProductCard';
 
@@ -40,6 +41,16 @@ export const CollectionView: React.FC<CollectionViewProps> = ({
     const code = selectedDrop.code.trim().toLowerCase();
     return products.filter((p) => (p.dropCode || '').trim().toLowerCase() === code);
   }, [products, selectedDrop]);
+
+  const collectionFamilies = useMemo(
+    () =>
+      groupProductsByFamily(
+        collectionProducts,
+        (p) => p.specs.sku,
+        (p) => p.name
+      ),
+    [collectionProducts]
+  );
 
   const lookbookItems: DropLookbookItemDto[] = useMemo(() => {
     if (!selectedDrop?.lookbookImages) return [];
@@ -269,16 +280,17 @@ export const CollectionView: React.FC<CollectionViewProps> = ({
                 SHOP THE COLLECTION
               </p>
               <h2 className="text-2xl md:text-3xl font-normal uppercase tracking-[0.08em] text-[#111111] mt-1">
-                {selectedDrop.name} PIECES ({collectionProducts.length})
+                {selectedDrop.name} PIECES ({collectionFamilies.length})
               </h2>
             </div>
           </div>
 
           <div className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 px-3">
-            {collectionProducts.map((product) => (
+            {collectionFamilies.map((family) => (
               <ProductCard
-                key={product.id}
-                product={product}
+                key={family.key}
+                product={family.primary}
+                colorVariants={family.variants}
                 onSelectProduct={onSelectProduct}
                 onQuickAdd={onQuickAdd}
               />

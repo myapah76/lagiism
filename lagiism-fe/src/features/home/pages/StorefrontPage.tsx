@@ -45,6 +45,7 @@ import {
 import { mapProductCardToProduct } from '../../../utils/productMapper';
 import { readInitialStorefrontData } from '../../../utils/initialData';
 import { parseSizeGuides } from '../../../utils/sizeGuides';
+import { getSiblingVariants, groupProductsByFamily } from '../../../utils/productVariants';
 import {
   addItemToBag,
   addSetSelectionToBag,
@@ -263,16 +264,25 @@ export function StorefrontApp() {
   }, [products, newArrivalDrops]);
 
   const dropProducts = filterDropProducts(homeCollectionProducts, dropCategory);
+  const dropFamilies = useMemo(
+    () =>
+      groupProductsByFamily(
+        dropProducts,
+        (p) => p.specs.sku,
+        (p) => p.name
+      ),
+    [dropProducts]
+  );
   const {
     visibleCount: dropVisibleCount,
     hasMore: dropHasMore,
     sentinelRef: dropSentinelRef,
   } = useInfiniteScroll({
-    totalItems: dropProducts.length,
+    totalItems: dropFamilies.length,
     batchSize: 4,
     resetKey: `${dropCategory}|${newArrivalDrops.map((d) => d.code).join(',')}`,
   });
-  const visibleDropProducts = dropProducts.slice(0, dropVisibleCount);
+  const visibleDropFamilies = dropFamilies.slice(0, dropVisibleCount);
 
   const rawHeroHeadline = homepage?.hero?.headline?.trim() || '';
   const heroHeadline =
@@ -616,7 +626,7 @@ export function StorefrontApp() {
     rootRef: homeRootRef,
     activeView,
     dropCategory,
-    visibleProductCount: visibleDropProducts.length,
+    visibleProductCount: visibleDropFamilies.length,
     totalProductCount: products.length,
   });
 
@@ -653,8 +663,8 @@ export function StorefrontApp() {
               coordinates={coordinates}
               tabs={categoryFilterTabs}
               activeCategory={dropCategory}
-              visibleProducts={visibleDropProducts}
-              totalCount={dropProducts.length}
+              visibleFamilies={visibleDropFamilies}
+              totalCount={dropFamilies.length}
               hasMore={dropHasMore}
               sentinelRef={dropSentinelRef}
               onCategoryChange={handleDropCategoryChange}
@@ -713,21 +723,26 @@ export function StorefrontApp() {
         )}
 
         {activeView === 'PRODUCT_DETAIL' &&
-          (selectedProduct ? (
+          (selectedProduct ? (() => {
+            const detailColorVariants = getSiblingVariants(
+              { sku: selectedProduct.specs.sku, name: selectedProduct.name },
+              products,
+              (p) => p.specs.sku,
+              (p) => p.name
+            );
+            const siblingIds = new Set(detailColorVariants.map((v) => v.id));
+            siblingIds.add(selectedProduct.id);
+            const detailRelated = groupProductsByFamily(
+              products.filter((p) => !siblingIds.has(p.id)),
+              (p) => p.specs.sku,
+              (p) => p.name
+            ).map((f) => f.primary);
+            return (
             <ProductDetailView
               product={selectedProduct}
               sizeGuides={sizeGuides}
-              colorVariants={products.filter(
-                (p) =>
-                  p.name.trim().toLowerCase() ===
-                  selectedProduct.name.trim().toLowerCase()
-              )}
-              relatedProducts={products.filter(
-                (p) =>
-                  p.id !== selectedProduct.id &&
-                  p.name.trim().toLowerCase() !==
-                  selectedProduct.name.trim().toLowerCase()
-              )}
+              colorVariants={detailColorVariants}
+              relatedProducts={detailRelated}
               onBack={() =>
                 window.history.length > 1 ? navigate(-1) : navigate('/shop')
               }
@@ -735,7 +750,8 @@ export function StorefrontApp() {
               onBuyNow={handleBuyNow}
               onSelectProduct={handleSelectProduct}
             />
-          ) : (
+            );
+          })() : (
             <div className="min-h-[60vh] pt-28 pb-20 px-6 flex flex-col items-center justify-center text-center gap-4">
               <p className="font-mono text-xs uppercase tracking-[0.12em] text-[#555555]">
                 PRODUCT NOT FOUND OR LOADING...
