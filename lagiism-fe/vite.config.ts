@@ -42,7 +42,7 @@ async function fetchPublicData(url: string, timeoutMs = 1500): Promise<unknown |
 }
 
 export default defineConfig(({mode}) => {
-  const env = loadEnv(mode, path.resolve(__dirname, '..'), '');
+  const env = loadEnv(mode, path.resolve(import.meta.dirname, '..'), '');
   const apiBase = (env.VITE_API_BASE_URL || 'http://localhost:8080/api').replace(/\/+$/, '');
 
   return {
@@ -99,8 +99,8 @@ export default defineConfig(({mode}) => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const distDir = path.resolve(import.meta.dirname, 'dist');
+          const srcAssets = path.resolve(import.meta.dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
@@ -110,7 +110,7 @@ export default defineConfig(({mode}) => {
     ],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
       },
     },
     server: {
