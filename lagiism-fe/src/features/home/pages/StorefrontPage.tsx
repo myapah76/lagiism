@@ -467,6 +467,27 @@ export function StorefrontApp() {
   );
 
   const liveCategories = useMemo(() => {
+    const activeApiCategories = publicCategories
+      .filter((c) => c.active !== false && c.code?.trim())
+      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+
+    if (activeApiCategories.length > 0) {
+      return activeApiCategories.map((cat) => {
+        const code = cat.code.trim().toUpperCase();
+        const matchingProducts = products.filter(
+          (p) => p.category.trim().toUpperCase() === code
+        );
+        return {
+          id: code,
+          title: cat.title?.trim() || code,
+          subtitle:
+            cat.subtitle?.trim() ||
+            `${matchingProducts.length} ${matchingProducts.length === 1 ? 'ITEM' : 'ITEMS'}`,
+          image: cat.imageUrl?.trim() || matchingProducts[0]?.image || '',
+        };
+      });
+    }
+
     const seen = new Map<ProductCategory, Product>();
     for (const p of products) {
       if (!seen.has(p.category)) {
@@ -479,7 +500,7 @@ export function StorefrontApp() {
       subtitle: `${products.filter((p) => p.category === category).length} ITEMS`,
       image: sample.image,
     }));
-  }, [products]);
+  }, [publicCategories, products]);
 
   const homeRootRef = useRef<HTMLDivElement | null>(null);
 
