@@ -222,10 +222,14 @@ export const CollectionView: React.FC<CollectionViewProps> = ({
       {/* ACT 1: Pure Full-Bleed Editorial Lookbook Gallery */}
       {lookbookItems.length > 0 && (
         <section aria-label={`${selectedDrop.name} Lookbook`} className="w-full">
-          <div className="w-full grid grid-cols-1 md:grid-cols-12 gap-3 px-3">
+          <div className="w-full grid grid-cols-2 gap-3 px-3">
             {lookbookItems.map((look, idx) => {
-              // Rhythmic high-fashion layout: every 3rd look (0, 3, 6...) is full-width; pairs in between are 50/50
-              const isFullWidth = idx % 3 === 0;
+              const isFullWidth =
+                look.layout === 'FULL'
+                  ? true
+                  : look.layout === 'HALF'
+                  ? false
+                  : idx % 3 === 0;
               const taggedProducts = resolveTaggedProducts(look);
 
               return (
@@ -242,8 +246,8 @@ export const CollectionView: React.FC<CollectionViewProps> = ({
                   }}
                   className={`group relative w-full overflow-hidden bg-[#EAE8E1] cursor-pointer ${
                     isFullWidth
-                      ? 'md:col-span-12 aspect-[4/5] md:aspect-[16/10]'
-                      : 'md:col-span-6 aspect-[4/5]'
+                      ? 'col-span-2 aspect-[16/10]'
+                      : 'col-span-1 aspect-[4/5]'
                   }`}
                 >
                   <img
