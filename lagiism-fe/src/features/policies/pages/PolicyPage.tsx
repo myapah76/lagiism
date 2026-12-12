@@ -159,9 +159,14 @@ export function PolicyPage() {
           <div className="w-full px-6 md:px-10 h-16 flex items-center justify-between">
             <Link
               to="/"
-              className="text-lg font-normal uppercase tracking-[-0.04em] text-[#0E0E0E]"
+              aria-label="LAGIISM"
+              className="inline-flex items-center"
             >
-              LAGIISM
+              <img
+                src="/images/lagiism-logo.png"
+                alt="LAGIISM"
+                className="h-[15px] md:h-[17px] w-auto object-contain block"
+              />
             </Link>
             <Link
               to="/"
