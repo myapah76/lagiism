@@ -71,6 +71,20 @@ public class Order {
     @Column(name = "total_vnd", nullable = false)
     private long totalVnd;
 
+    @Column(name = "voucher_code", length = 40)
+    private String voucherCode;
+
+    @Column(name = "discount_vnd", nullable = false)
+    @Builder.Default
+    private long discountVnd = 0L;
+
+    @Column(name = "has_pre_order", nullable = false)
+    @Builder.Default
+    private boolean hasPreOrder = false;
+
+    @Column(name = "estimated_delivery_text", length = 200)
+    private String estimatedDeliveryText;
+
     @Column(name = "recipient_name", nullable = false, length = 120)
     private String recipientName;
 

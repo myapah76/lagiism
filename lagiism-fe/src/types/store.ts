@@ -37,6 +37,8 @@ export interface Product {
   glbModelSlot: string;
   description: string;
   outOfStock?: boolean;
+  preOrder?: boolean;
+  preOrderDays?: number | null;
   dropCode?: string | null;
   specs: ProductSpec;
 }
@@ -69,6 +71,9 @@ export interface BagItem {
   image: string;
   quantity: number;
   setTag?: string;
+  categoryCode?: string;
+  preOrder?: boolean;
+  preOrderDays?: number | null;
 }
 
 export type CustomizeSlotCategory = 'top' | 'bottom';

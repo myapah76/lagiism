@@ -100,6 +100,13 @@ public class Product {
     @Builder.Default
     private boolean outOfStock = false;
 
+    @Column(name = "pre_order", nullable = false)
+    @Builder.Default
+    private boolean preOrder = false;
+
+    @Column(name = "pre_order_days")
+    private Integer preOrderDays;
+
     @Column(name = "sort_order", nullable = false)
     @Builder.Default
     private int sortOrder = 0;

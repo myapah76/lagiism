@@ -44,6 +44,8 @@ public class CatalogMapper {
                 p.getSecondaryImageUrl(),
                 p.getBadgeText(),
                 p.isOutOfStock(),
+                p.isPreOrder(),
+                p.getPreOrderDays(),
                 p.getSortOrder(),
                 p.getDropCode()
         );
@@ -75,6 +77,8 @@ public class CatalogMapper {
                 p.getBadgeText(),
                 p.isActive(),
                 p.isOutOfStock(),
+                p.isPreOrder(),
+                p.getPreOrderDays(),
                 p.getSortOrder(),
                 p.getDropCode()
         );
@@ -108,6 +112,8 @@ public class CatalogMapper {
                 p.getBadgeText(),
                 p.isActive(),
                 p.isOutOfStock(),
+                p.isPreOrder(),
+                p.getPreOrderDays(),
                 p.getSortOrder(),
                 p.getDropCode()
         );
@@ -148,6 +154,10 @@ public class CatalogMapper {
         product.setBadgeText(req.badgeText());
         product.setActive(req.active());
         product.setOutOfStock(req.outOfStock());
+        product.setPreOrder(req.preOrder());
+        product.setPreOrderDays(req.preOrder() && req.preOrderDays() != null && req.preOrderDays() > 0
+                ? req.preOrderDays()
+                : null);
         product.setSortOrder(req.sortOrder());
         product.setDropCode(req.dropCode() != null && !req.dropCode().isBlank()
                 ? req.dropCode().trim().toLowerCase()

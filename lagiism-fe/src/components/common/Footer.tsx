@@ -119,7 +119,7 @@ export const Footer: React.FC<FooterProps> = ({ settings, categories = [] }) => 
         <div className="w-full px-6 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 font-mono text-[11px] uppercase tracking-[0.08em] text-[#6E6D68]">
           <div className="space-y-1">
             <div className="text-[#111111]">
-              © 2026 LAGIISM. ALL RIGHTS RESERVED. PROUDLY CRAFTED RAW STREETWEAR FROM LA GI, VIETNAM TO THE WORLD.
+              © 2027 LAGIISM. ALL RIGHTS RESERVED. PROUDLY CRAFTED RAW STREETWEAR FROM LA GI, VIETNAM TO THE WORLD.
             </div>
             <div className="text-[10px] tracking-[0.04em] text-[#6E6D68]">
               LAGIISM® IS A REGISTERED STREETWEAR TRADEMARK. ALL VISUAL ASSETS, ORIGINAL DESIGNS, AND CONTENT ARE INTELLECTUAL PROPERTY OF LAGIISM TEAM.

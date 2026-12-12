@@ -54,6 +54,10 @@ export interface OrderDto {
   payosExpiredAt?: string | null;
   paidAt?: string | null;
   totalVnd: number;
+  voucherCode?: string | null;
+  discountVnd?: number;
+  hasPreOrder?: boolean;
+  estimatedDeliveryText?: string | null;
   recipientName: string;
   recipientPhone: string;
   recipientEmail?: string | null;
@@ -80,6 +84,7 @@ export interface CreateOrderRequest {
   shippingMethod?: string;
   shippingFeeVnd?: number;
   paymentMethod?: string;
+  voucherCode?: string;
   note?: string;
   items: {
     productSlug: string;
@@ -195,6 +200,8 @@ export interface ProductCardResponse {
   secondaryImageUrl?: string;
   badgeText?: string;
   outOfStock: boolean;
+  preOrder?: boolean;
+  preOrderDays?: number | null;
   sortOrder: number;
   dropCode?: string | null;
 }
@@ -238,8 +245,64 @@ export interface ProductDto {
   badgeText?: string;
   active: boolean;
   outOfStock?: boolean;
+  preOrder?: boolean;
+  preOrderDays?: number | null;
   sortOrder: number;
   dropCode?: string | null;
+}
+
+export interface VoucherDto {
+  id: number;
+  code: string;
+  title: string;
+  description?: string | null;
+  discountType: 'FIXED' | 'PERCENT' | string;
+  discountValue: number;
+  maxDiscountVnd?: number | null;
+  minOrderVnd: number;
+  requiredCategories: string[];
+  isPublic: boolean;
+  active: boolean;
+  usageLimit?: number | null;
+  usedCount: number;
+  startsAt?: string | null;
+  expiresAt?: string | null;
+  createdAt: string;
+}
+
+export interface SaveVoucherRequest {
+  code: string;
+  title: string;
+  description?: string | null;
+  discountType: 'FIXED' | 'PERCENT';
+  discountValue: number;
+  maxDiscountVnd?: number | null;
+  minOrderVnd: number;
+  requiredCategories: string[];
+  isPublic: boolean;
+  active: boolean;
+  usageLimit?: number | null;
+  startsAt?: string | null;
+  expiresAt?: string | null;
+}
+
+export interface VoucherCheckRequest {
+  code: string;
+  items: {
+    productSlug?: string;
+    categoryCode?: string;
+    unitPriceVnd: number;
+    quantity: number;
+  }[];
+}
+
+export interface VoucherCheckResponse {
+  valid: boolean;
+  code: string;
+  title?: string | null;
+  discountVnd: number;
+  message: string;
+  missingCategories: string[];
 }
 
 export interface AccountDto {

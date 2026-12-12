@@ -19,6 +19,7 @@ interface ProductDetailViewProps {
   onAddToBag: (product: Product, size: SizeOption) => void;
   onBuyNow: (product: Product, size: SizeOption) => void;
   onSelectProduct: (product: Product) => void;
+  onSelectColorVariant?: (variant: Product) => void;
 }
 
 export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
@@ -30,6 +31,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   onAddToBag,
   onBuyNow,
   onSelectProduct,
+  onSelectColorVariant,
 }) => {
   const [selectedSize, setSelectedSize] = useState<SizeOption>(
     product.sizes.includes('2') ? '2' : product.sizes[0] || '2'
@@ -119,11 +121,15 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
               <span className="font-mono-tabular text-2xl font-bold text-black">
                 {formatVND(product.priceVnd)}
               </span>
-              {product.outOfStock && (
-                <span className="bg-black text-white px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.08em] border-0 rounded-none">
+              {product.outOfStock ? (
+                <span className="bg-black text-white px-2.5 py-1 font-mono text-[10px] font-normal uppercase tracking-[0.08em] border-0 rounded-none">
                   OUT OF STOCK
                 </span>
-              )}
+              ) : product.preOrder ? (
+                <span className="bg-[#9E3E24] text-white px-2.5 py-1 font-mono text-[10px] font-normal uppercase tracking-[0.08em] border-0 rounded-none">
+                  PRE-ORDER{product.preOrderDays ? ` (+${product.preOrderDays} DAYS)` : ''}
+                </span>
+              ) : null}
             </div>
 
             {product.description && (
@@ -145,7 +151,13 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                       key={variant.id}
                       type="button"
                       onClick={() => {
-                        if (!isSelected) onSelectProduct(variant);
+                        if (!isSelected) {
+                          if (onSelectColorVariant) {
+                            onSelectColorVariant(variant);
+                          } else {
+                            onSelectProduct(variant);
+                          }
+                        }
                       }}
                       aria-label={variant.colorName || 'Select colour'}
                       aria-pressed={isSelected}

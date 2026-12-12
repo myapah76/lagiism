@@ -23,6 +23,8 @@ public record ProductCardResponse(
         String secondaryImageUrl,
         String badgeText,
         boolean outOfStock,
+        boolean preOrder,
+        Integer preOrderDays,
         int sortOrder,
         String dropCode
 ) implements Serializable {}

@@ -6,6 +6,7 @@ export type AdminTab =
   | 'ORDERS'
   | 'PLATFORMS'
   | 'CATALOG'
+  | 'VOUCHERS'
   | 'CMS'
   | 'CMS_ABOUT'
   | 'CMS_FOOTER'
@@ -26,6 +27,7 @@ interface AdminSidebarProps {
   productsCount: number;
   categoriesCount: number;
   dropsCount: number;
+  vouchersCount: number;
   shopTheSetCount: number;
   ordersMenuOpen: boolean;
   setOrdersMenuOpen: Dispatch<SetStateAction<boolean>>;
@@ -50,6 +52,7 @@ export function AdminSidebar({
   productsCount,
   categoriesCount,
   dropsCount,
+  vouchersCount,
   shopTheSetCount,
   ordersMenuOpen,
   setOrdersMenuOpen,
@@ -204,6 +207,19 @@ export function AdminSidebar({
               </div>
             )}
           </div>
+
+          <button
+            type="button"
+            onClick={() => onGoToTab('VOUCHERS')}
+            className={`text-left px-3 py-2 font-mono text-xs uppercase border cursor-pointer transition-colors flex items-center justify-between ${
+              activeTab === 'VOUCHERS'
+                ? 'bg-black text-white border-black'
+                : 'bg-white text-black border-[#E0E0E0] hover:border-black'
+            }`}
+          >
+            <span>VOUCHERS</span>
+            <span className="opacity-75">{vouchersCount}</span>
+          </button>
 
           <button
             type="button"

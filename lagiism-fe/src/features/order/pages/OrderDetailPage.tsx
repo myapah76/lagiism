@@ -152,6 +152,22 @@ export function OrderDetailPage() {
                     {order.paymentMethod === 'COD' ? 'CASH ON DELIVERY' : 'BANK TRANSFER'}
                   </span>
                 </p>
+                {order.estimatedDeliveryText && (
+                  <p className="pt-1">
+                    <span className="text-[#6E6D68]">EST. DELIVERY:</span>{' '}
+                    <span className={`font-bold ${order.hasPreOrder ? 'text-[#9E3E24]' : ''}`}>
+                      {order.estimatedDeliveryText}
+                    </span>
+                  </p>
+                )}
+                {order.voucherCode && (order.discountVnd || 0) > 0 && (
+                  <p className="pt-1">
+                    <span className="text-[#6E6D68]">VOUCHER:</span>{' '}
+                    <span className="font-bold text-emerald-800">
+                      {order.voucherCode} (-{formatVND(order.discountVnd || 0)})
+                    </span>
+                  </p>
+                )}
                 {order.shippingCode && (
                   <p className="pt-1">
                     <span className="text-[#6E6D68]">TRACKING CODE:</span>{' '}

@@ -129,7 +129,10 @@
                                 <td align="right" style="padding:6px 0;font-size:13px;color:#111111;" th:text="${subtotalFormatted}">450.000 ₫</td>
                             </tr>
                             <tr>
-                                <td style="padding:6px 0;font-size:13px;color:#6E6D68;">Giảm giá / Discount</td>
+                                <td style="padding:6px 0;font-size:13px;color:#6E6D68;">
+                                    Giảm giá / Discount
+                                    <span th:if="${voucherCode != null and !voucherCode.isEmpty()}" th:text="' (' + ${voucherCode} + ')'" style="font-weight:600;color:#111111;"></span>
+                                </td>
                                 <td align="right" style="padding:6px 0;font-size:13px;color:#111111;" th:text="${discountFormatted}">0 ₫</td>
                             </tr>
                             <tr>
@@ -190,6 +193,19 @@
                                     </p>
                                     <p style="margin:0;font-size:13px;line-height:1.55;color:#333333;" th:text="${orderStatusLabel}">
                                         Đang chờ xác nhận / Pending Confirmation
+                                    </p>
+                                </td>
+                            </tr>
+                            <tr th:if="${estimatedDeliveryText != null and !estimatedDeliveryText.isEmpty()}">
+                                <td colspan="2" style="padding-top:4px;padding-bottom:14px;">
+                                    <p style="margin:0 0 4px 0;font-size:12px;font-weight:700;color:#111111;">
+                                        Thời gian giao hàng dự kiến / Estimated Delivery
+                                    </p>
+                                    <p style="margin:0;font-size:13px;line-height:1.55;color:#333333;" th:text="${estimatedDeliveryText}">
+                                        2–4 ngày làm việc / 2–4 business days
+                                    </p>
+                                    <p th:if="${hasPreOrder}" style="margin:4px 0 0 0;font-size:12px;line-height:1.5;color:#9E3E24;">
+                                        Đơn hàng có sản phẩm Pre-Order — thời gian giao hàng đã bao gồm thời gian sản xuất thủ công. / Contains Pre-Order item — delivery time includes artisanal production lead time.
                                     </p>
                                 </td>
                             </tr>

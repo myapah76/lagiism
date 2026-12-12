@@ -1,11 +1,13 @@
 import React from 'react';
-import { Minus, Plus, X } from 'lucide-react';
+import { Clock, Minus, Plus, X } from 'lucide-react';
 import { BagItem } from '../../../types/store';
+import { computeDeliveryEstimate } from '../../../utils/deliveryEstimate';
 import { calculateBagSubtotal, formatVND } from '../../../utils/storeLogic';
 
 interface BagDrawerProps {
   isOpen: boolean;
   items: BagItem[];
+  settings?: Record<string, string> | null;
   onClose: () => void;
   onUpdateQty: (key: string, delta: number) => void;
   onRemoveItem: (key: string) => void;
@@ -16,6 +18,7 @@ interface BagDrawerProps {
 export const BagDrawer: React.FC<BagDrawerProps> = ({
   isOpen,
   items,
+  settings,
   onClose,
   onUpdateQty,
   onRemoveItem,
@@ -24,6 +27,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
   if (!isOpen) return null;
 
   const subtotal = calculateBagSubtotal(items);
+  const deliveryEstimate = computeDeliveryEstimate(items, settings);
 
   return (
     <div
@@ -96,9 +100,16 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                           REMOVE
                         </button>
                       </div>
-                      <div className="font-mono text-[10px] uppercase text-[#555555] mt-1">
-                        SIZE: {item.size} // {item.colorName}
-                        {item.setTag ? ` // ${item.setTag}` : ''}
+                      <div className="font-mono text-[10px] uppercase text-[#555555] mt-1 flex items-center gap-1.5 flex-wrap">
+                        <span>
+                          SIZE: {item.size} // {item.colorName}
+                          {item.setTag ? ` // ${item.setTag}` : ''}
+                        </span>
+                        {item.preOrder && (
+                          <span className="bg-[#9E3E24] text-white px-1.5 py-0.5 text-[9px]">
+                            PRE-ORDER
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -148,6 +159,15 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                 className="font-mono-tabular text-lg font-normal text-black"
               >
                 {formatVND(subtotal)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase">
+              <span className="inline-flex items-center gap-1 text-[#555555]">
+                <Clock size={11} aria-hidden="true" />
+                <span>EST. DELIVERY</span>
+              </span>
+              <span className={deliveryEstimate.hasPreOrder ? 'text-[#9E3E24]' : 'text-[#111111]'}>
+                {deliveryEstimate.labelEn}
               </span>
             </div>
             <p className="font-mono text-[10px] uppercase text-[#555555]">

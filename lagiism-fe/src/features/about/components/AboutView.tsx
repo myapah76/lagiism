@@ -11,10 +11,10 @@ export const APPROVED_ABOUT_PRESETS = {
   en: {
     heroTitle: 'LAGIISM',
     heroSubtitle: 'BORN FROM THE COAST. BUILT FOR THE STREETS.',
-    eyebrow: 'BORN FROM THE COAST. BUILT FOR THE STREETS. // EST. 2026',
+    eyebrow: 'BORN FROM THE COAST. BUILT FOR THE STREETS. // EST. 2027',
     signature: 'LAGIISM',
     content: [
-      'Founded in 2026, LAGIISM is a streetwear label rooted in the coastal town of La Gi, Bình Thuận, and shaped by the raw energy of Ho Chi Minh City’s street culture.',
+      'Founded in 2027, LAGIISM is a streetwear label rooted in the coastal town of La Gi, Bình Thuận, and shaped by the raw energy of Ho Chi Minh City’s street culture.',
       'We were born to serve a pure passion for the streets—expressing it through visuals, sound, and clothing. Every piece is built from scratch, merging bold silhouettes with hands-on artisanal treatments like sun-faded enzyme washes and raw hand-distressing, so no two items are ever identical.',
       'LAGIISM isn’t about mass production; it’s about wearable artifacts built with grit, texture, and coastal heritage.',
       'If you’re on the same wavelength, pull up and rock with LAGIISM—where we keep it real, rep our roots, and celebrate raw street culture.',
@@ -23,10 +23,10 @@ export const APPROVED_ABOUT_PRESETS = {
   vi: {
     heroTitle: 'LAGIISM',
     heroSubtitle: 'KHỞI NGUỒN TỪ VÙNG BIỂN. ĐỊNH HÌNH TRÊN ĐƯỜNG PHỐ.',
-    eyebrow: 'KHỞI NGUỒN TỪ VÙNG BIỂN. ĐỊNH HÌNH TRÊN ĐƯỜNG PHỐ. // EST. 2026',
+    eyebrow: 'KHỞI NGUỒN TỪ VÙNG BIỂN. ĐỊNH HÌNH TRÊN ĐƯỜNG PHỐ. // EST. 2027',
     signature: 'LAGIISM',
     content: [
-      'Ra đời vào năm 2026, LAGIISM là thương hiệu thời trang đường phố mang DNA của thị xã biển La Gi (Bình Thuận), giao thoa cùng nhịp sống gai góc của văn hóa đường phố Sài Gòn.',
+      'Ra đời vào năm 2027, LAGIISM là thương hiệu thời trang đường phố mang DNA của thị xã biển La Gi (Bình Thuận), giao thoa cùng nhịp sống gai góc của văn hóa đường phố Sài Gòn.',
       'Chúng tôi sinh ra để phục vụ cho niềm đam mê bất tận với đường phố—thể hiện qua hình ảnh, âm thanh và quần áo. Mỗi thiết kế tại LAGIISM đều được dựng rập độc bản và xử lý thủ công qua các công đoạn wash bạc màu, mài rách bề mặt, tạo nên những sản phẩm mang dấu ấn riêng và không chiếc nào trùng lặp hoàn toàn với chiếc nào.',
       'Không chạy theo sản xuất đại trà, LAGIISM tập trung vào cấu trúc phom dáng, độ lì của chất liệu và chiều sâu của từng chi tiết thủ công.',
       'Nếu anh em cùng tần số, cứ bước vào chơi cùng LAGIISM—nơi tụi mình tôn trọng sự thật chất, anh em và cái tôi đường phố.',

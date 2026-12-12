@@ -130,6 +130,9 @@ export function addItemToBag(
       image: product.image,
       quantity: 1,
       setTag,
+      categoryCode: product.category,
+      preOrder: Boolean(product.preOrder),
+      preOrderDays: product.preOrderDays ?? null,
     },
   ];
 }

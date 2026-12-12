@@ -1,15 +1,24 @@
 import axios from 'axios';
-import { ArrowLeft, CheckCircle2, Lock, ShoppingBag, Truck } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Clock, Lock, ShoppingBag, Tag, Truck } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import worldCountries from 'world-countries';
 import { PaymentQrCard } from '../../payment/components/PaymentQrCard';
+import { catalogService } from '../../../services/catalog.service';
 import { cmsService } from '../../../services/cms.service';
 import { userService } from '../../../services/user.service';
+import { voucherService } from '../../../services/voucher.service';
 import { useAuthStore } from '../../../stores/auth.store';
-import { LocationSuggestionDto, OrderDto } from '../../../types/api';
+import {
+  LocationSuggestionDto,
+  OrderDto,
+  ProductCardResponse,
+  VoucherCheckResponse,
+  VoucherDto,
+} from '../../../types/api';
 import { BagItem } from '../../../types/store';
 import { loadPersistedBag, savePersistedBag } from '../../../utils/bagStorage';
+import { computeDeliveryEstimate } from '../../../utils/deliveryEstimate';
 import { calculateBagSubtotal, formatVND } from '../../../utils/storeLogic';
 import { AddressAutocomplete, VnLocation } from '../components/AddressAutocomplete';
 import { StreetAddressAutocomplete } from '../components/StreetAddressAutocomplete';
@@ -99,7 +108,17 @@ export function CheckoutPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [confirmedOrder, setConfirmedOrder] = useState<OrderDto | null>(null);
+  const [siteSettings, setSiteSettings] = useState<Record<string, string>>({});
+  const [publicProducts, setPublicProducts] = useState<ProductCardResponse[]>([]);
+  const [publicVouchers, setPublicVouchers] = useState<VoucherDto[]>([]);
+  const [voucherInput, setVoucherInput] = useState('');
+  const [checkingVoucher, setCheckingVoucher] = useState(false);
+  const [appliedVoucher, setAppliedVoucher] = useState<VoucherCheckResponse | null>(null);
+  const [voucherMessage, setVoucherMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(
+    null
+  );
   const paymentSectionRef = useRef<HTMLDivElement | null>(null);
 
   const isVietnam = countryId === 'VN';
@@ -113,14 +132,19 @@ export function CheckoutPage() {
 
   useEffect(() => {
     let active = true;
-    cmsService
-      .getPublicHomepage()
-      .then((hp) => {
-        if (active && hp?.settings) {
-          setFreeShippingEnabled(hp.settings.free_shipping_enabled === 'true');
-        }
-      })
-      .catch(() => {});
+    Promise.allSettled([
+      cmsService.getPublicHomepage(),
+      voucherService.listPublicVouchers(),
+      catalogService.listPublicProducts(),
+    ]).then(([hpRes, vRes, pRes]) => {
+      if (!active) return;
+      if (hpRes.status === 'fulfilled' && hpRes.value?.settings) {
+        setSiteSettings(hpRes.value.settings);
+        setFreeShippingEnabled(hpRes.value.settings.free_shipping_enabled === 'true');
+      }
+      if (vRes.status === 'fulfilled') setPublicVouchers(vRes.value);
+      if (pRes.status === 'fulfilled') setPublicProducts(pRes.value);
+    });
     return () => {
       active = false;
     };
@@ -128,10 +152,19 @@ export function CheckoutPage() {
 
   useEffect(() => {
     if (user) {
-      setCustomerName((prev) => prev || user.fullName || '');
-      setPhone((prev) => prev || user.phone || '');
-      setEmail((prev) => prev || user.email || '');
-      setStreetAddress((prev) => prev || user.defaultAddress || '');
+      const isAdminOrStaff =
+        user.role === 'ADMIN' ||
+        user.role === 'STAFF' ||
+        (user.roles || []).some((r) => r === 'ADMIN' || r === 'STAFF');
+      const isAdminEmail = (user.email || '').trim().toLowerCase() === 'admin@lagiism.com';
+      if (!isAdminOrStaff) {
+        setCustomerName((prev) => prev || user.fullName || '');
+        setPhone((prev) => prev || user.phone || '');
+        setStreetAddress((prev) => prev || user.defaultAddress || '');
+      }
+      if (!isAdminOrStaff && !isAdminEmail) {
+        setEmail((prev) => prev || user.email || '');
+      }
     }
   }, [user]);
 
@@ -229,36 +262,152 @@ export function CheckoutPage() {
       ? activeShippingOption.feeVnd
       : 0;
 
+  const clearFieldError = (field: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const productBySlug = useMemo(() => {
+    const map = new Map<string, ProductCardResponse>();
+    for (const p of publicProducts) {
+      map.set(p.slug.trim().toLowerCase(), p);
+    }
+    return map;
+  }, [publicProducts]);
+
+  const enrichedBagItems = useMemo(
+    () =>
+      bagItems.map((item) => {
+        const live = productBySlug.get(item.productId.trim().toLowerCase());
+        return {
+          ...item,
+          categoryCode: (live?.categoryCode || item.categoryCode || '').trim().toUpperCase(),
+          setSlot: (live?.setSlot || '').trim().toUpperCase(),
+          preOrder: live ? Boolean(live.preOrder) : Boolean(item.preOrder),
+          preOrderDays: live ? (live.preOrderDays ?? null) : (item.preOrderDays ?? null),
+        };
+      }),
+    [bagItems, productBySlug]
+  );
+
+  const presentCategories = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of enrichedBagItems) {
+      if (item.categoryCode) set.add(item.categoryCode);
+      if (item.setSlot && item.setSlot !== 'NONE') set.add(item.setSlot);
+    }
+    return set;
+  }, [enrichedBagItems]);
+
+  const deliveryEstimate = useMemo(
+    () => computeDeliveryEstimate(enrichedBagItems, siteSettings),
+    [enrichedBagItems, siteSettings]
+  );
+
   const itemsSubtotal = confirmedOrder
     ? confirmedOrder.items.reduce((sum, i) => sum + i.unitPriceVnd * i.quantity, 0)
     : calculateBagSubtotal(bagItems);
 
+  const discountVnd = confirmedOrder
+    ? confirmedOrder.discountVnd || 0
+    : appliedVoucher?.valid
+      ? appliedVoucher.discountVnd
+      : 0;
+
   const grandTotal = confirmedOrder
     ? confirmedOrder.totalVnd
-    : itemsSubtotal + activeShippingFee;
+    : Math.max(0, itemsSubtotal - discountVnd) + activeShippingFee;
 
   const totalQuantity = confirmedOrder
     ? confirmedOrder.items.reduce((sum, i) => sum + i.quantity, 0)
     : bagItems.reduce((sum, i) => sum + i.quantity, 0);
 
+  const handleApplyVoucherCode = async (rawCode: string) => {
+    const code = rawCode.trim().toUpperCase();
+    if (!code) {
+      setVoucherMessage({ type: 'err', text: 'Vui lòng nhập mã voucher.' });
+      return;
+    }
+    setCheckingVoucher(true);
+    setVoucherMessage(null);
+    try {
+      const res = await voucherService.checkVoucher({
+        code,
+        items: enrichedBagItems.map((i) => ({
+          productSlug: i.productId,
+          categoryCode: i.categoryCode || undefined,
+          unitPriceVnd: i.priceVnd,
+          quantity: i.quantity,
+        })),
+      });
+      if (res.valid) {
+        setAppliedVoucher(res);
+        setVoucherInput(res.code);
+        setVoucherMessage({
+          type: 'ok',
+          text: `${res.message} (-${formatVND(res.discountVnd)})`,
+        });
+      } else {
+        setAppliedVoucher(null);
+        setVoucherMessage({ type: 'err', text: res.message });
+      }
+    } catch (err) {
+      setAppliedVoucher(null);
+      const msg = axios.isAxiosError(err)
+        ? err.response?.data?.message || 'Không thể kiểm tra mã voucher.'
+        : 'Không thể kiểm tra mã voucher.';
+      setVoucherMessage({ type: 'err', text: msg });
+    } finally {
+      setCheckingVoucher(false);
+    }
+  };
+
   const trimmedEmail = email.trim();
-  const isEmailValid = trimmedEmail
-    ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)
-    : Boolean(user);
-
-  const isCheckoutValid =
-    bagItems.length > 0 &&
-    customerName.trim().length > 0 &&
-    phone.trim().length > 0 &&
-    streetAddress.trim().length > 0 &&
-    hasValidRegion &&
-    isEmailValid;
-
   const isOrderPaid = (confirmedOrder?.paymentStatus || '').toUpperCase() === 'PAID';
+
+  const validateCheckoutFields = (): Record<string, string> => {
+    const errs: Record<string, string> = {};
+    if (!customerName.trim()) {
+      errs.recipientName = 'Vui lòng nhập họ và tên người nhận.';
+    }
+    const cleanPhone = phone.trim();
+    if (!cleanPhone) {
+      errs.recipientPhone = 'Vui lòng nhập số điện thoại.';
+    } else if (!/^[0-9+\-\s().]{8,20}$/.test(cleanPhone)) {
+      errs.recipientPhone = 'Số điện thoại không hợp lệ (cần 8–20 chữ số).';
+    }
+    if (!trimmedEmail && !user) {
+      errs.recipientEmail = 'Vui lòng nhập email để nhận xác nhận và theo dõi đơn hàng.';
+    } else if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      errs.recipientEmail = 'Địa chỉ email không đúng định dạng (vd: ten@domain.com).';
+    }
+    if (!streetAddress.trim()) {
+      errs.shippingAddress = 'Vui lòng nhập số nhà, tên đường giao hàng.';
+    }
+    if (!hasValidRegion) {
+      errs.shippingCity = isVietnam
+        ? 'Vui lòng chọn Tỉnh/Thành phố & Phường/Xã.'
+        : 'Vui lòng nhập Thành phố / Bang / Mã bưu điện.';
+    }
+    return errs;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isCheckoutValid || confirmedOrder) return;
+    if (confirmedOrder || bagItems.length === 0) return;
+
+    const clientErrors = validateCheckoutFields();
+    if (Object.keys(clientErrors).length > 0) {
+      setFieldErrors(clientErrors);
+      setFormError('Vui lòng kiểm tra lại các thông tin bị lỗi bên dưới.');
+      return;
+    }
+
+    setFieldErrors({});
     setFormError('');
     setSubmitting(true);
     try {
@@ -280,6 +429,7 @@ export function CheckoutPage() {
         shippingMethod: activeShippingOption?.id || shippingMethod,
         shippingFeeVnd: feeVnd,
         paymentMethod: 'BANK',
+        voucherCode: appliedVoucher?.valid ? appliedVoucher.code : undefined,
         note: orderNote.trim() || undefined,
         items: bagItems.map((item) => ({
           productSlug: item.productId,
@@ -301,10 +451,17 @@ export function CheckoutPage() {
       setBagItems([]);
       savePersistedBag([]);
     } catch (err) {
-      const msg = axios.isAxiosError(err)
-        ? err.response?.data?.message || 'Không thể tạo thanh toán. Vui lòng kiểm tra lại thông tin.'
-        : 'Không thể tạo thanh toán. Vui lòng thử lại.';
-      setFormError(msg);
+      if (axios.isAxiosError(err)) {
+        const respData = err.response?.data;
+        if (respData?.data && typeof respData.data === 'object' && !Array.isArray(respData.data)) {
+          setFieldErrors(respData.data as Record<string, string>);
+        }
+        setFormError(
+          respData?.message || 'Không thể tạo thanh toán. Vui lòng kiểm tra lại thông tin.'
+        );
+      } else {
+        setFormError('Không thể tạo thanh toán. Vui lòng thử lại.');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -318,18 +475,20 @@ export function CheckoutPage() {
         quantity: item.quantity,
         lineTotal: item.unitPriceVnd * item.quantity,
         image: item.imageUrl || '',
+        preOrder: false,
       }))
-    : bagItems.map((item) => ({
+    : enrichedBagItems.map((item) => ({
         key: item.key,
         name: item.name,
         variant: [item.colorName, item.size].filter(Boolean).join(' / '),
         quantity: item.quantity,
         lineTotal: item.priceVnd * item.quantity,
         image: item.image,
+        preOrder: Boolean(item.preOrder),
       }));
 
   return (
-    <div className="font-checkout min-h-screen bg-white text-[#111111] border-0 rounded-none">
+    <div className="min-h-screen bg-white text-[#111111] border-0 rounded-none">
       {/* Top Bar */}
       <header className="bg-[#F8F8F8] border-0 rounded-none">
         <div className="w-full px-4 md:px-8 h-16 flex items-center justify-between">
@@ -372,6 +531,7 @@ export function CheckoutPage() {
             <div className="lg:col-span-7 space-y-8">
               <form
                 id="checkout-form"
+                noValidate
                 onSubmit={handleSubmit}
                 className="border-0 rounded-none bg-white space-y-8"
               >
@@ -413,11 +573,21 @@ export function CheckoutPage() {
                       value={customerName}
                       onChange={(e) => {
                         setCustomerName(e.target.value);
+                        clearFieldError('recipientName');
                         if (formError) setFormError('');
                       }}
                       placeholder="Nhập họ và tên"
-                      className="w-full rounded-none shadow-none border-0 bg-[#F5F5F5] focus:bg-[#EFEFEF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6E6D68] focus:outline-none disabled:opacity-70 transition-colors"
+                      className={`w-full rounded-none shadow-none px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6E6D68] focus:outline-none disabled:opacity-70 transition-colors ${
+                        fieldErrors.recipientName
+                          ? 'border border-red-700 bg-red-50/50'
+                          : 'border-0 bg-[#F5F5F5] focus:bg-[#EFEFEF]'
+                      }`}
                     />
+                    {fieldErrors.recipientName && (
+                      <p className="mt-1 text-[11px] font-medium text-red-700">
+                        {fieldErrors.recipientName}
+                      </p>
+                    )}
                   </div>
 
                   {/* Số điện thoại & Email */}
@@ -429,7 +599,13 @@ export function CheckoutPage() {
                       >
                         Số điện thoại <span className="text-red-700">*</span>
                       </label>
-                      <div className="flex items-stretch border-0 rounded-none bg-[#F5F5F5] focus-within:bg-[#EFEFEF] transition-colors">
+                      <div
+                        className={`flex items-stretch rounded-none transition-colors ${
+                          fieldErrors.recipientPhone
+                            ? 'border border-red-700 bg-red-50/50'
+                            : 'border-0 bg-[#F5F5F5] focus-within:bg-[#EFEFEF]'
+                        }`}
+                      >
                         <span className="inline-flex items-center px-3 text-xs font-bold text-[#333333] bg-[#EAEAEA] shrink-0">
                           {countryId} {activeCountry?.callingCode || ''}
                         </span>
@@ -441,12 +617,18 @@ export function CheckoutPage() {
                           value={phone}
                           onChange={(e) => {
                             setPhone(e.target.value);
+                            clearFieldError('recipientPhone');
                             if (formError) setFormError('');
                           }}
                           placeholder="Nhập số điện thoại"
                           className="w-full rounded-none shadow-none border-0 px-3 py-2.5 text-sm text-[#111111] placeholder:text-[#6E6D68] bg-transparent focus:outline-none disabled:opacity-70"
                         />
                       </div>
+                      {fieldErrors.recipientPhone && (
+                        <p className="mt-1 text-[11px] font-medium text-red-700">
+                          {fieldErrors.recipientPhone}
+                        </p>
+                      )}
                     </div>
 
                     <div>
@@ -461,20 +643,33 @@ export function CheckoutPage() {
                       </label>
                       <input
                         id="co-email"
+                        name="checkout_customer_email"
                         type="email"
+                        autoComplete="off"
                         required={!user}
                         disabled={Boolean(confirmedOrder)}
                         value={email}
                         onChange={(e) => {
                           setEmail(e.target.value);
+                          clearFieldError('recipientEmail');
                           if (formError) setFormError('');
                         }}
                         placeholder="Nhập email để theo dõi đơn hàng"
-                        className="w-full rounded-none shadow-none border-0 bg-[#F5F5F5] focus:bg-[#EFEFEF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6E6D68] focus:outline-none disabled:opacity-70 transition-colors"
+                        className={`w-full rounded-none shadow-none px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6E6D68] focus:outline-none disabled:opacity-70 transition-colors ${
+                          fieldErrors.recipientEmail
+                            ? 'border border-red-700 bg-red-50/50'
+                            : 'border-0 bg-[#F5F5F5] focus:bg-[#EFEFEF]'
+                        }`}
                       />
-                      <p className="mt-1.5 text-[11px] leading-snug text-[#6E6D68]">
-                        Nhập email để nhận xác nhận và dễ dàng theo dõi tình trạng đơn hàng của bạn.
-                      </p>
+                      {fieldErrors.recipientEmail ? (
+                        <p className="mt-1 text-[11px] font-medium text-red-700">
+                          {fieldErrors.recipientEmail}
+                        </p>
+                      ) : (
+                        <p className="mt-1.5 text-[11px] leading-snug text-[#6E6D68]">
+                          Nhập email để nhận xác nhận và dễ dàng theo dõi tình trạng đơn hàng của bạn.
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -519,10 +714,20 @@ export function CheckoutPage() {
                           placeholder="Nhập số nhà, tên đường (vd: 86 Thống Nhất La Gi)..."
                           onChange={(next) => {
                             setStreetAddress(next);
+                            clearFieldError('shippingAddress');
                             if (formError) setFormError('');
                           }}
-                          onSelectSuggestion={handleSelectStreetSuggestion}
+                          onSelectSuggestion={(s) => {
+                            clearFieldError('shippingAddress');
+                            clearFieldError('shippingCity');
+                            handleSelectStreetSuggestion(s);
+                          }}
                         />
+                        {fieldErrors.shippingAddress && (
+                          <p className="mt-1 text-[11px] font-medium text-red-700">
+                            {fieldErrors.shippingAddress}
+                          </p>
+                        )}
                       </div>
 
                       {/* VN Province / Ward Selector (auto-populated from street suggestion or manual pick) */}
@@ -558,8 +763,16 @@ export function CheckoutPage() {
                             id="co-region"
                             value={selectedLocation}
                             disabled={Boolean(confirmedOrder)}
-                            onSelect={handleSelectLocation}
+                            onSelect={(loc) => {
+                              clearFieldError('shippingCity');
+                              handleSelectLocation(loc);
+                            }}
                           />
+                        )}
+                        {fieldErrors.shippingCity && (
+                          <p className="text-[11px] font-medium text-red-700">
+                            {fieldErrors.shippingCity}
+                          </p>
                         )}
                       </div>
                     </>
@@ -741,11 +954,18 @@ export function CheckoutPage() {
                     </div>
 
                     <div className="flex-1 min-w-0">
-                      {item.variant && (
-                        <p className="text-[10px] uppercase text-[#6E6D68]">
-                          {item.variant}
-                        </p>
-                      )}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {item.variant && (
+                          <p className="text-[10px] uppercase text-[#6E6D68]">
+                            {item.variant}
+                          </p>
+                        )}
+                        {item.preOrder && (
+                          <span className="bg-[#9E3E24] text-white px-1.5 py-0.5 font-mono text-[9px] uppercase">
+                            PRE-ORDER
+                          </span>
+                        )}
+                      </div>
                       <p className="text-xs font-bold uppercase text-[#111111] leading-snug mt-0.5 line-clamp-2">
                         {item.name}
                       </p>
@@ -757,6 +977,129 @@ export function CheckoutPage() {
                   </li>
                 ))}
               </ul>
+
+              {/* Voucher Input & Public Voucher Suggestions */}
+              {!confirmedOrder && (
+                <div className="bg-white p-4 space-y-3 border-0 rounded-none">
+                  <div className="flex items-center justify-between">
+                    <h3 className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[#555555]">
+                      <Tag size={12} aria-hidden="true" />
+                      <span>Mã giảm giá / Voucher</span>
+                    </h3>
+                    {appliedVoucher?.valid && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAppliedVoucher(null);
+                          setVoucherInput('');
+                          setVoucherMessage(null);
+                        }}
+                        className="text-[10px] uppercase underline text-[#9E3E24] cursor-pointer"
+                      >
+                        Bỏ áp dụng
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={voucherInput}
+                      onChange={(e) => setVoucherInput(e.target.value.toUpperCase())}
+                      placeholder="Nhập mã voucher..."
+                      className="flex-1 bg-[#F5F5F5] px-3 py-2 text-xs font-mono uppercase text-[#111111] placeholder:text-[#6E6D68] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={checkingVoucher}
+                      onClick={() => handleApplyVoucherCode(voucherInput)}
+                      className="bg-black text-white px-4 py-2 font-mono text-[11px] font-bold uppercase cursor-pointer disabled:opacity-50"
+                    >
+                      {checkingVoucher ? '...' : 'ÁP DỤNG'}
+                    </button>
+                  </div>
+
+                  {voucherMessage && (
+                    <p
+                      className={`text-[11px] ${
+                        voucherMessage.type === 'ok' ? 'text-emerald-800' : 'text-red-700'
+                      }`}
+                    >
+                      {voucherMessage.text}
+                    </p>
+                  )}
+
+                  {publicVouchers.length > 0 && (
+                    <div className="space-y-2 pt-1">
+                      <p className="text-[10px] uppercase tracking-[0.06em] text-[#6E6D68]">
+                        Ưu đãi dành cho bạn
+                      </p>
+                      {publicVouchers.map((v) => {
+                        const missingCats = (v.requiredCategories || []).filter(
+                          (cat) => !presentCategories.has(cat.toUpperCase())
+                        );
+                        const meetsMinOrder = !v.minOrderVnd || itemsSubtotal >= v.minOrderVnd;
+                        const isEligible = missingCats.length === 0 && meetsMinOrder;
+                        const isApplied =
+                          appliedVoucher?.valid &&
+                          appliedVoucher.code.toUpperCase() === v.code.toUpperCase();
+
+                        return (
+                          <div
+                            key={v.id}
+                            className={`p-3 border flex items-start justify-between gap-3 ${
+                              isApplied
+                                ? 'border-emerald-700 bg-emerald-50/60'
+                                : isEligible
+                                  ? 'border-black/20 bg-[#FAF9F6]'
+                                  : 'border-black/10 bg-[#F5F5F5]/70'
+                            }`}
+                          >
+                            <div className="space-y-1 min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-mono text-[11px] font-bold uppercase text-[#111111]">
+                                  {v.code}
+                                </span>
+                                <span className="font-mono text-[10px] text-[#9E3E24]">
+                                  {v.discountType === 'PERCENT'
+                                    ? `-${v.discountValue}%`
+                                    : `-${formatVND(v.discountValue)}`}
+                                </span>
+                              </div>
+                              <p className="text-xs text-[#111111]">{v.title}</p>
+                              {v.description && (
+                                <p className="text-[11px] text-[#555555] leading-snug">
+                                  {v.description}
+                                </p>
+                              )}
+                              {!isEligible && (
+                                <p className="text-[10px] text-[#9E3E24]">
+                                  {missingCats.length > 0
+                                    ? `Cần thêm ít nhất 1 sản phẩm: ${missingCats.join(', ')}`
+                                    : `Cần thêm ${formatVND(v.minOrderVnd - itemsSubtotal)} để đạt đơn tối thiểu`}
+                                </p>
+                              )}
+                            </div>
+
+                            <button
+                              type="button"
+                              disabled={!isEligible || checkingVoucher}
+                              onClick={() => handleApplyVoucherCode(v.code)}
+                              className={`shrink-0 px-3 py-1.5 font-mono text-[10px] font-bold uppercase cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                                isApplied
+                                  ? 'bg-emerald-700 text-white'
+                                  : 'bg-black text-white hover:bg-[#222222]'
+                              }`}
+                            >
+                              {isApplied ? 'ĐÃ ÁP DỤNG' : 'ÁP DỤNG'}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Tóm tắt đơn hàng */}
               <div className="bg-white p-4 space-y-2.5 border-0 rounded-none">
@@ -771,6 +1114,17 @@ export function CheckoutPage() {
                   </span>
                 </div>
 
+                {discountVnd > 0 && (
+                  <div className="flex items-center justify-between text-xs text-emerald-800">
+                    <span>
+                      Giảm giá
+                      {(confirmedOrder?.voucherCode || appliedVoucher?.code) &&
+                        ` (${confirmedOrder?.voucherCode || appliedVoucher?.code})`}
+                    </span>
+                    <span className="font-semibold">-{formatVND(discountVnd)}</span>
+                  </div>
+                )}
+
                 <div className="flex items-center justify-between text-xs text-[#333333]">
                   <span>Phí vận chuyển</span>
                   <span className="text-xs font-semibold text-[#111111]">
@@ -779,6 +1133,22 @@ export function CheckoutPage() {
                         ? 'MIỄN PHÍ'
                         : formatVND(activeShippingFee)
                       : '—'}
+                  </span>
+                </div>
+
+                <div className="flex items-start justify-between gap-3 pt-1 text-xs text-[#333333]">
+                  <span className="inline-flex items-center gap-1 shrink-0">
+                    <Clock size={12} aria-hidden="true" />
+                    <span>Giao hàng dự kiến</span>
+                  </span>
+                  <span
+                    className={`text-right text-[11px] font-medium ${
+                      confirmedOrder?.hasPreOrder || deliveryEstimate.hasPreOrder
+                        ? 'text-[#9E3E24]'
+                        : 'text-[#111111]'
+                    }`}
+                  >
+                    {confirmedOrder?.estimatedDeliveryText || deliveryEstimate.labelVi}
                   </span>
                 </div>
 
@@ -797,7 +1167,7 @@ export function CheckoutPage() {
                 <button
                   type="submit"
                   form="checkout-form"
-                  disabled={submitting || !isCheckoutValid}
+                  disabled={submitting || bagItems.length === 0}
                   className="w-full rounded-none shadow-none bg-black text-white border border-black py-4 text-xs font-bold uppercase tracking-[0.1em] hover:bg-[#222222] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
                 >
                   {submitting

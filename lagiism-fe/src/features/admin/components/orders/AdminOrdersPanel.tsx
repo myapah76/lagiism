@@ -43,6 +43,53 @@ export function AdminOrdersPanel({
   const [togglingFreeShipping, setTogglingFreeShipping] = useState(false);
   const freeShippingEnabled = homepage?.settings?.free_shipping_enabled === 'true';
 
+  const [stdMinDays, setStdMinDays] = useState(
+    homepage?.settings?.delivery_standard_min_days || '2'
+  );
+  const [stdMaxDays, setStdMaxDays] = useState(
+    homepage?.settings?.delivery_standard_max_days || '4'
+  );
+  const [preOrderExtraDays, setPreOrderExtraDays] = useState(
+    homepage?.settings?.delivery_preorder_extra_days || '7'
+  );
+  const [savingDelivery, setSavingDelivery] = useState(false);
+
+  useEffect(() => {
+    if (homepage?.settings) {
+      setStdMinDays(homepage.settings.delivery_standard_min_days || '2');
+      setStdMaxDays(homepage.settings.delivery_standard_max_days || '4');
+      setPreOrderExtraDays(homepage.settings.delivery_preorder_extra_days || '7');
+    }
+  }, [homepage?.settings]);
+
+  const handleSaveDeliveryTime = async () => {
+    const min = Math.max(1, Number.parseInt(stdMinDays, 10) || 2);
+    const max = Math.max(min, Number.parseInt(stdMaxDays, 10) || 4);
+    const extra = Math.max(1, Number.parseInt(preOrderExtraDays, 10) || 7);
+    setSavingDelivery(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await cmsService.updateSettings({
+        delivery_standard_min_days: String(min),
+        delivery_standard_max_days: String(max),
+        delivery_preorder_extra_days: String(extra),
+      });
+      await onRefreshHomepage?.();
+      setNotice(
+        `Delivery time saved: Standard ${min}–${max} days · Pre-Order +${extra} days (${min + extra}–${max + extra} days).`
+      );
+    } catch (err) {
+      setError(
+        axios.isAxiosError(err)
+          ? err.response?.data?.message || 'Failed to save delivery time settings.'
+          : 'Failed to save delivery time settings.'
+      );
+    } finally {
+      setSavingDelivery(false);
+    }
+  };
+
   const handleToggleFreeShipping = async () => {
     setTogglingFreeShipping(true);
     setError(null);
@@ -210,6 +257,65 @@ export function AdminOrdersPanel({
           {error}
         </div>
       )}
+
+      {/* Delivery Time & Pre-Order Lead Time Configuration */}
+      <div className="mt-4 border border-black bg-[#FAF9F6] px-4 py-3 flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-wrap items-end gap-3">
+          <div>
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.06em] text-[#555555]">
+              DELIVERY TIME (DAYS)
+            </p>
+            <div className="flex items-center gap-1.5 mt-1">
+              <input
+                type="number"
+                min={1}
+                max={60}
+                value={stdMinDays}
+                onChange={(e) => setStdMinDays(e.target.value)}
+                aria-label="Standard delivery minimum days"
+                className="w-16 border border-black bg-white px-2 py-1 font-mono text-xs"
+              />
+              <span className="font-mono text-xs">–</span>
+              <input
+                type="number"
+                min={1}
+                max={60}
+                value={stdMaxDays}
+                onChange={(e) => setStdMaxDays(e.target.value)}
+                aria-label="Standard delivery maximum days"
+                className="w-16 border border-black bg-white px-2 py-1 font-mono text-xs"
+              />
+              <span className="font-mono text-[10px] text-[#555555] uppercase">STANDARD</span>
+            </div>
+          </div>
+          <div>
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.06em] text-[#9E3E24]">
+              PRE-ORDER EXTRA (+DAYS)
+            </p>
+            <div className="flex items-center gap-1.5 mt-1">
+              <span className="font-mono text-xs font-bold">+</span>
+              <input
+                type="number"
+                min={1}
+                max={90}
+                value={preOrderExtraDays}
+                onChange={(e) => setPreOrderExtraDays(e.target.value)}
+                aria-label="Pre-order extra days"
+                className="w-16 border border-black bg-white px-2 py-1 font-mono text-xs"
+              />
+              <span className="font-mono text-[10px] text-[#555555] uppercase">DAYS ADDED</span>
+            </div>
+          </div>
+        </div>
+        <button
+          type="button"
+          disabled={savingDelivery}
+          onClick={handleSaveDeliveryTime}
+          className="border border-black bg-black text-white px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase cursor-pointer disabled:opacity-50"
+        >
+          {savingDelivery ? 'SAVING...' : 'SAVE DELIVERY TIME'}
+        </button>
+      </div>
 
       {/* Search, Channel & Status Filters */}
       <div ref={filterBarRef} className="mt-5 flex flex-wrap items-center gap-2.5">
