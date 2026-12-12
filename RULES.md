@@ -86,7 +86,10 @@ lagiism/
 
 ## 2. Backend Rules (`lagiism-be/`)
 
-- **Stack & Architecture:** Java 21, Spring Boot 4.1, Maven (`lagiism-be/pom.xml`), layered modular monolith (`controller → service → repository → entity → dto → mapper`).
+- **Stack & Architecture:** Java 21, Spring Boot 4.1, Maven (`lagiism-be/pom.xml`), layered modular monolith (`controller → service (interface) → service/impl (implementation) → repository → entity → dto → mapper`).
+- **Service Interface Pattern (MANDATORY):**
+  - Every backend service MUST be declared as an interface (`<Name>Service`) in `<module>/service/` and implemented by `<Name>ServiceImpl` (`@Service`) in `<module>/service/impl/`.
+  - All controllers and cross-module callers MUST inject and call the service **interface**, never the `*ServiceImpl` class directly.
 - **Package & Folder Cohesion (MANDATORY):**
   - Every package/folder MUST hold **one cohesive logical concern only**. Never dump unrelated classes flat into a catch-all folder (e.g., do NOT mix Spring Security config, JWT, Redis blacklist, OTP, and OAuth flat inside `auth/security/`).
   - Keep `auth/` clean at the top level (`bootstrap/`, `controller/`, `dto/`, `entity/`, `mapper/`, `repository/`, `security/`, `service/`) and separate concerns **inside `auth/security/`**:

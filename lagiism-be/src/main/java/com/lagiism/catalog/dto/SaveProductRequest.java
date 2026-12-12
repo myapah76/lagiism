@@ -31,6 +31,8 @@ public record SaveProductRequest(
         String badgeText,
         boolean active,
         boolean outOfStock,
+        boolean preOrder,
+        Integer preOrderDays,
         int sortOrder,
         String dropCode
 ) {}

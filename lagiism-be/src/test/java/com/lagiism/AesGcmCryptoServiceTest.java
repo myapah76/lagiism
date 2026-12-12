@@ -1,6 +1,7 @@
 package com.lagiism;
 
 import com.lagiism.email.service.AesGcmCryptoService;
+import com.lagiism.email.service.impl.AesGcmCryptoServiceImpl;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -9,7 +10,7 @@ class AesGcmCryptoServiceTest {
 
     @Test
     void encryptAndDecryptRoundTripWithUniqueIv() {
-        AesGcmCryptoService service = new AesGcmCryptoService("0123456789abcdef0123456789abcdef");
+        AesGcmCryptoService service = new AesGcmCryptoServiceImpl("0123456789abcdef0123456789abcdef");
         String secret = "super-secret-smtp-password";
 
         String encrypted1 = service.encrypt(secret);

@@ -31,6 +31,8 @@ public record ProductDetailResponse(
         String badgeText,
         boolean active,
         boolean outOfStock,
+        boolean preOrder,
+        Integer preOrderDays,
         int sortOrder,
         String dropCode
 ) implements Serializable {}
