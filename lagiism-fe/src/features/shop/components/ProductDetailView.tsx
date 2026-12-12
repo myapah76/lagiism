@@ -72,6 +72,15 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
     }
   }, [relatedProducts]);
 
+  // Asynchronously prefetch full product details & gallery images for all other color variants
+  useEffect(() => {
+    if (swatches.length <= 1) return;
+    const otherColors = swatches.filter((v) => v.id !== product.id);
+    otherColors.forEach((variant) => {
+      void prefetchProductForNavigation(variant);
+    });
+  }, [product.id, swatches]);
+
   return (
     <section className="w-full pt-14 pb-16 bg-[#F4F3EF] border-0 rounded-none">
       {/* Top Breadcrumb / Back Action */}
@@ -150,6 +159,9 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                     <button
                       key={variant.id}
                       type="button"
+                      onMouseEnter={() => {
+                        if (!isSelected) void prefetchProductForNavigation(variant);
+                      }}
                       onClick={() => {
                         if (!isSelected) {
                           if (onSelectColorVariant) {
