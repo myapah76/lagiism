@@ -23,7 +23,7 @@ export const DEFAULT_FOOTER_CONTACT = {
   location: 'TP. HỒ CHÍ MINH, VIỆT NAM',
   hotline: 'HOTLINE / ZALO: 0356 074 280',
   hours: '09:00 – 21:00 DAILY',
-  email: 'myapah7605@gmail.com',
+  email: '',
 } as const;
 
 export const Footer: React.FC<FooterProps> = ({ settings, categories = [] }) => {
