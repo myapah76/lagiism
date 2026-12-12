@@ -30,8 +30,8 @@ public record SaveProductRequest(
         String coordinates,
         String badgeText,
         boolean active,
-        boolean outOfStock,
-        boolean preOrder,
+        Boolean outOfStock,
+        Boolean preOrder,
         Integer preOrderDays,
         int sortOrder,
         String dropCode

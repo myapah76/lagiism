@@ -28,7 +28,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const [backImgError, setBackImgError] = useState(false);
   const cardRef = useRef<HTMLElement | null>(null);
   const viewportPrefetchedRef = useRef(false);
-  const interactionPreloadedRef = useRef(false);
 
   const activeProduct =
     variants.find((v) => v.id === selectedVariantId) || product;
@@ -77,11 +76,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     return () => observer.disconnect();
   }, [activeProduct]);
 
-  // Desktop hover + Mobile touchStart: prefetch full ProductDetailResponse + gallery images
+  // Desktop hover + Mobile touchStart: prefetch full ProductDetailResponse + gallery images for active color
   const handlePrefetchIntent = () => {
-    if (interactionPreloadedRef.current) return;
-    interactionPreloadedRef.current = true;
-    prefetchProductForNavigation(activeProduct);
+    void prefetchProductForNavigation(activeProduct);
   };
 
   const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -101,7 +98,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     setSelectedVariantId(variant.id);
     setShowFrontPreview(true);
     cacheSingleProduct(variant);
-    preloadImageOnce(variant.image);
+    void prefetchProductForNavigation(variant);
   };
 
   return (
@@ -221,6 +218,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 <button
                   key={variant.id}
                   type="button"
+                  onMouseEnter={() => void prefetchProductForNavigation(variant)}
+                  onFocus={() => void prefetchProductForNavigation(variant)}
                   onClick={(e) => handleSelectColor(e, variant)}
                   aria-label={`Select color option for ${variant.name}`}
                   aria-pressed={isSelected}
