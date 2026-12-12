@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { GOOGLE_CLIENT_ID } from '../../../constants/api';
 import { useAuthStore } from '../../../stores/auth.store';
 
 declare global {
@@ -36,7 +37,7 @@ export function UserAuthPage({ initialMode = 'LOGIN' }: UserAuthPageProps) {
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
+  const googleClientId = GOOGLE_CLIENT_ID;
 
   useEffect(() => {
     setMode(initialMode);
