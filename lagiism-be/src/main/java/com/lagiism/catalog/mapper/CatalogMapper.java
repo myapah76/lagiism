@@ -153,9 +153,10 @@ public class CatalogMapper {
         product.setCoordinates(req.coordinates());
         product.setBadgeText(req.badgeText());
         product.setActive(req.active());
-        product.setOutOfStock(req.outOfStock());
-        product.setPreOrder(req.preOrder());
-        product.setPreOrderDays(req.preOrder() && req.preOrderDays() != null && req.preOrderDays() > 0
+        product.setOutOfStock(Boolean.TRUE.equals(req.outOfStock()));
+        boolean isPreOrder = Boolean.TRUE.equals(req.preOrder());
+        product.setPreOrder(isPreOrder);
+        product.setPreOrderDays(isPreOrder && req.preOrderDays() != null && req.preOrderDays() > 0
                 ? req.preOrderDays()
                 : null);
         product.setSortOrder(req.sortOrder());
