@@ -222,19 +222,13 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                     </div>
                   )}
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left font-mono text-[11px] border-collapse">
+                    <table className="w-full table-fixed text-left font-mono text-[11px] border-collapse">
                       <thead>
                         <tr className="text-[#555555] uppercase">
                           {activeSizeGuide.columns.map((col, colIdx) => (
                             <th
                               key={colIdx}
-                              className={`py-1.5 font-normal ${
-                                colIdx === 0
-                                  ? 'pr-2'
-                                  : colIdx === activeSizeGuide.columns.length - 1
-                                    ? 'pl-2 text-right'
-                                    : 'px-2'
-                              }`}
+                              className="py-1.5 pr-3 font-normal text-left"
                             >
                               {col}
                             </th>
@@ -250,13 +244,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                             {activeSizeGuide.columns.map((_, colIdx) => (
                               <td
                                 key={colIdx}
-                                className={`py-1.5 font-normal ${
-                                  colIdx === 0
-                                    ? 'pr-2 text-black'
-                                    : colIdx === activeSizeGuide.columns.length - 1
-                                      ? 'pl-2 text-right text-[#444444]'
-                                      : 'px-2 text-black'
-                                }`}
+                                className="py-1.5 pr-3 font-normal text-left text-black"
                               >
                                 {row[colIdx] || '—'}
                               </td>
