@@ -909,7 +909,7 @@ export function CheckoutPage() {
                           </p>
                         )}
                         {item.preOrder && (
-                          <span className="bg-[#9E3E24] text-white px-1.5 py-0.5 font-mono text-[9px] uppercase">
+                          <span className="bg-black text-white px-1.5 py-0.5 font-mono text-[9px] uppercase">
                             PRE-ORDER
                           </span>
                         )}

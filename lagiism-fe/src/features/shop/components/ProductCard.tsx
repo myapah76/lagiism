@@ -160,7 +160,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             OUT OF STOCK
           </span>
         ) : activeProduct.preOrder ? (
-          <span className="pointer-events-none absolute top-3 left-3 bg-[#9E3E24] text-white px-2.5 py-1 font-mono text-[10px] font-normal uppercase tracking-[0.08em] border-0 rounded-none">
+          <span className="pointer-events-none absolute top-3 left-3 bg-black text-white px-2.5 py-1 font-mono text-[10px] font-normal uppercase tracking-[0.08em] border-0 rounded-none">
             PRE-ORDER
           </span>
         ) : null}
