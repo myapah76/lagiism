@@ -22,6 +22,7 @@ import com.lagiism.voucher.dto.VoucherCheckItemRequest;
 import com.lagiism.voucher.service.VoucherService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -279,6 +280,14 @@ public class UserProfileServiceImpl implements UserProfileService {
             order.setPaymentStatus("PAID");
             order.setPaidAt(Instant.now());
         }
+        if ("CANCELLED".equals(nextStatus) && !"PAID".equalsIgnoreCase(order.getPaymentStatus())) {
+            if (order.getPayosOrderCode() != null) {
+                payOsService.cancelPaymentLink(order.getPayosOrderCode(), "Order cancelled by admin");
+            }
+            if (isTransferPayment(order.getPaymentMethod())) {
+                order.setPaymentStatus("CANCELLED");
+            }
+        }
         Order saved = orderRepository.save(order);
         auditLogService.record(actorEmail, "ORDER_STATUS_UPDATED", "ORDER", saved.getOrderCode(),
                 "Status updated to " + saved.getStatus());
@@ -293,18 +302,60 @@ public class UserProfileServiceImpl implements UserProfileService {
     @Transactional
     public void markOrderPaidByPayosCode(long payosOrderCode) {
         orderRepository.findByPayosOrderCode(payosOrderCode).ifPresent(order -> {
-            if (!"PAID".equalsIgnoreCase(order.getPaymentStatus())) {
-                order.setPaymentStatus("PAID");
-                order.setPaidAt(Instant.now());
-                if ("PENDING".equalsIgnoreCase(order.getStatus())) {
-                    order.setStatus("CONFIRMED");
-                }
-                Order saved = orderRepository.save(order);
-                auditLogService.record("payos-webhook", "ORDER_PAID", "ORDER", saved.getOrderCode(),
-                        "PayOS payment confirmed for orderCode=" + payosOrderCode);
-                emailService.sendOrderCreatedEmail(saved, buildOrderDetailUrl(saved));
+            if ("PAID".equalsIgnoreCase(order.getPaymentStatus())) {
+                return;
             }
+            boolean isCancelledOrder = "CANCELLED".equalsIgnoreCase(order.getStatus());
+            boolean isInactivePayment = "EXPIRED".equalsIgnoreCase(order.getPaymentStatus())
+                    || "CANCELLED".equalsIgnoreCase(order.getPaymentStatus());
+            boolean isPastExpiry = order.getPayosExpiredAt() != null
+                    && Instant.now().isAfter(order.getPayosExpiredAt().plusSeconds(30));
+
+            if (isCancelledOrder || isInactivePayment || isPastExpiry) {
+                if ("PENDING".equalsIgnoreCase(order.getPaymentStatus())) {
+                    order.setPaymentStatus("EXPIRED");
+                    orderRepository.save(order);
+                }
+                auditLogService.record(
+                        "payos-webhook",
+                        "ORDER_LATE_PAYMENT_REJECTED",
+                        "ORDER",
+                        order.getOrderCode(),
+                        "Late PayOS payment received after QR expiry/cancellation for payosOrderCode="
+                                + payosOrderCode + " (status=" + order.getStatus()
+                                + ", paymentStatus=" + order.getPaymentStatus() + ")"
+                );
+                return;
+            }
+
+            order.setPaymentStatus("PAID");
+            order.setPaidAt(Instant.now());
+            if ("PENDING".equalsIgnoreCase(order.getStatus())) {
+                order.setStatus("CONFIRMED");
+            }
+            Order saved = orderRepository.save(order);
+            auditLogService.record("payos-webhook", "ORDER_PAID", "ORDER", saved.getOrderCode(),
+                    "PayOS payment confirmed for orderCode=" + payosOrderCode);
+            emailService.sendOrderCreatedEmail(saved, buildOrderDetailUrl(saved));
         });
+    }
+
+    @Scheduled(fixedDelayString = "${app.payos.expiry-sweep-ms:60000}")
+    @Transactional
+    public int expireOverduePaymentQrs() {
+        List<Order> overdue = orderRepository.findAllByPaymentStatusAndPayosExpiredAtBefore("PENDING", Instant.now());
+        int expiredCount = 0;
+        for (Order order : overdue) {
+            if (order.getPayosOrderCode() != null) {
+                payOsService.cancelPaymentLink(order.getPayosOrderCode(), "QR expired after 20 minutes");
+            }
+            order.setPaymentStatus("EXPIRED");
+            orderRepository.save(order);
+            auditLogService.record("system-scheduler", "ORDER_QR_EXPIRED", "ORDER", order.getOrderCode(),
+                    "Payment QR expired after 20 minutes and PayOS link was cancelled");
+            expiredCount++;
+        }
+        return expiredCount;
     }
 
     @Transactional
@@ -326,6 +377,9 @@ public class UserProfileServiceImpl implements UserProfileService {
         }
         if (!isTransferPayment(order.getPaymentMethod())) {
             throw new BadRequestException("Order does not use bank transfer payment");
+        }
+        if (order.getPayosOrderCode() != null) {
+            payOsService.cancelPaymentLink(order.getPayosOrderCode(), "Replaced by new QR");
         }
         payOsService.createPaymentLink(order).ifPresentOrElse(link -> {
             order.setPayosOrderCode(link.payosOrderCode());
@@ -358,6 +412,9 @@ public class UserProfileServiceImpl implements UserProfileService {
         if ("PAID".equalsIgnoreCase(order.getPaymentStatus())) {
             throw new BadRequestException("Cannot cancel an order that has already been paid");
         }
+        if (order.getPayosOrderCode() != null) {
+            payOsService.cancelPaymentLink(order.getPayosOrderCode(), "Order cancelled by customer");
+        }
         order.setStatus("CANCELLED");
         order.setPaymentStatus("CANCELLED");
         Order saved = orderRepository.save(order);
@@ -376,8 +433,52 @@ public class UserProfileServiceImpl implements UserProfileService {
         return mapper.toOrderDto(synced);
     }
 
+    @Transactional
+    public OrderDto markOrderPaidByAdmin(Long orderId, MarkOrderPaidRequest request, String actorEmail) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + orderId));
+        if ("CANCELLED".equalsIgnoreCase(order.getStatus())) {
+            throw new BadRequestException("Cannot mark a cancelled order as paid");
+        }
+        String proofUrl = request.paymentProofImageUrl() != null ? request.paymentProofImageUrl().trim() : "";
+        if (proofUrl.isBlank() || (!proofUrl.startsWith("http://") && !proofUrl.startsWith("https://"))) {
+            throw new BadRequestException("A valid payment proof image URL is required");
+        }
+        String proofPublicId = request.paymentProofPublicId() != null && !request.paymentProofPublicId().isBlank()
+                ? request.paymentProofPublicId().trim()
+                : null;
+
+        boolean alreadyPaid = "PAID".equalsIgnoreCase(order.getPaymentStatus());
+        order.setPaymentProofImageUrl(proofUrl);
+        order.setPaymentProofPublicId(proofPublicId);
+
+        if (!alreadyPaid) {
+            if (order.getPayosOrderCode() != null) {
+                payOsService.cancelPaymentLink(order.getPayosOrderCode(), "Marked as PAID manually by admin");
+            }
+            order.setPaymentStatus("PAID");
+            order.setPaidAt(Instant.now());
+            if ("PENDING".equalsIgnoreCase(order.getStatus())) {
+                order.setStatus("CONFIRMED");
+            }
+        }
+
+        Order saved = orderRepository.save(order);
+        auditLogService.record(actorEmail, "ORDER_MARKED_PAID_BY_ADMIN", "ORDER", saved.getOrderCode(),
+                "Manually marked PAID by admin with proof: " + proofUrl);
+        if (!alreadyPaid) {
+            emailService.sendOrderCreatedEmail(saved, buildOrderDetailUrl(saved));
+        }
+        return mapper.toOrderDto(saved);
+    }
+
     private Order syncOrderPaymentInternal(Order order, boolean generateIfMissing) {
         if ("PAID".equalsIgnoreCase(order.getPaymentStatus())) {
+            return order;
+        }
+        if ("CANCELLED".equalsIgnoreCase(order.getStatus())
+                || "CANCELLED".equalsIgnoreCase(order.getPaymentStatus())
+                || "EXPIRED".equalsIgnoreCase(order.getPaymentStatus())) {
             return order;
         }
         if (!isTransferPayment(order.getPaymentMethod())) {
@@ -397,6 +498,14 @@ public class UserProfileServiceImpl implements UserProfileService {
                 return orderRepository.save(order);
             }
             return order;
+        }
+        if (order.getPayosExpiredAt() != null && Instant.now().isAfter(order.getPayosExpiredAt())) {
+            payOsService.cancelPaymentLink(order.getPayosOrderCode(), "QR expired after 20 minutes");
+            order.setPaymentStatus("EXPIRED");
+            Order saved = orderRepository.save(order);
+            auditLogService.record("system", "ORDER_QR_EXPIRED", "ORDER", saved.getOrderCode(),
+                    "Payment QR expired during sync and PayOS link was cancelled");
+            return saved;
         }
         boolean[] transitionedToPaid = {false};
         payOsService.fetchPaymentStatus(order.getPayosOrderCode()).ifPresent(payosStatus -> {

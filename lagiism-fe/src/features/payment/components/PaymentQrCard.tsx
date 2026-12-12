@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { Clock, RefreshCw } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { adminService } from '../../../services/admin.service';
 import { userService } from '../../../services/user.service';
@@ -58,6 +58,7 @@ export function PaymentQrCard({
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(() =>
     computeRemainingSeconds(order.payosExpiredAt)
   );
+  const autoExpiredSyncRef = useRef<string | null>(null);
 
   const paymentStatus = (order.paymentStatus || 'PENDING').toUpperCase();
   const isTimerExpired = remainingSeconds !== null && remainingSeconds <= 0;
@@ -80,6 +81,32 @@ export function PaymentQrCard({
     }, 1000);
     return () => window.clearInterval(timer);
   }, [order.payosExpiredAt, order.payosOrderCode, paymentStatus, pending]);
+
+  // Immediately notify backend when the 20-minute countdown hits 00:00 so PayOS link is cancelled right away
+  useEffect(() => {
+    if (!pending || !isTimerExpired || paymentStatus === 'EXPIRED') return;
+    const key = `${order.orderCode}-${order.payosOrderCode || ''}`;
+    if (autoExpiredSyncRef.current === key) return;
+    autoExpiredSyncRef.current = key;
+    const syncCall =
+      mode === 'admin'
+        ? adminService.syncOrderPayment(order.id)
+        : userService.syncOrderPayment(order.orderCode);
+    syncCall
+      .then((updated) => onOrderUpdated?.(updated))
+      .catch(() => {
+        // Backend scheduler also sweeps overdue QRs every 60s
+      });
+  }, [
+    mode,
+    pending,
+    isTimerExpired,
+    paymentStatus,
+    order.id,
+    order.orderCode,
+    order.payosOrderCode,
+    onOrderUpdated,
+  ]);
 
   // Auto-poll payment status every 5s in customer mode while PENDING
   useEffect(() => {
@@ -189,7 +216,8 @@ export function PaymentQrCard({
             MÃ QR THANH TOÁN ĐÃ HẾT HẠN
           </p>
           <p className="text-xs text-[#555555] leading-relaxed">
-            Bạn có thể tạo lại mã QR mới để tiếp tục thanh toán hoặc hủy đơn hàng này.
+            Mã QR cũ đã bị vô hiệu hóa để tránh chuyển khoản nhầm. Bạn có thể tạo lại mã QR mới
+            (hiệu lực 20 phút) hoặc hủy đơn hàng này.
           </p>
           <div className="space-y-2 pt-1">
             <button
@@ -215,7 +243,7 @@ export function PaymentQrCard({
         </div>
       ) : order.payosQrCode ? (
         <div className="flex flex-col items-center space-y-4">
-          {/* Recipient, Account Info & Live 10-Minute Countdown */}
+          {/* Recipient, Account Info & Live 20-Minute Countdown */}
           <div className="w-full space-y-1.5 text-xs">
             {remainingSeconds !== null && (
               <div className="flex items-baseline justify-between gap-3 bg-[#F5F5F5] px-3 py-2 border-0 rounded-none">
@@ -271,6 +299,10 @@ export function PaymentQrCard({
               includeMargin={false}
             />
           </div>
+
+          <p className="text-[11px] text-[#6E6D68] text-center leading-snug">
+            Mã QR chỉ có hiệu lực trong 20 phút. Vui lòng không chuyển khoản bằng mã đã hết hạn.
+          </p>
 
           {/* Primary Confirm Button Directly Below QR */}
           <div className="w-full space-y-2">

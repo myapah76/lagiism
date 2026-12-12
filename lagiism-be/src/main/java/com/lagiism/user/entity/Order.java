@@ -68,6 +68,12 @@ public class Order {
     @Column(name = "paid_at")
     private Instant paidAt;
 
+    @Column(name = "payment_proof_image_url", columnDefinition = "TEXT")
+    private String paymentProofImageUrl;
+
+    @Column(name = "payment_proof_public_id", length = 255)
+    private String paymentProofPublicId;
+
     @Column(name = "total_vnd", nullable = false)
     private long totalVnd;
 

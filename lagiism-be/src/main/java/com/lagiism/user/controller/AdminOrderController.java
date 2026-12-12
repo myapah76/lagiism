@@ -2,6 +2,7 @@ package com.lagiism.user.controller;
 
 import com.lagiism.shared.ApiResponse;
 import com.lagiism.user.dto.AdminCreateOrderRequest;
+import com.lagiism.user.dto.MarkOrderPaidRequest;
 import com.lagiism.user.dto.OrderDto;
 import com.lagiism.user.dto.UpdateOrderCustomerInfoRequest;
 import com.lagiism.user.dto.UpdateOrderStatusRequest;
@@ -65,5 +66,13 @@ public class AdminOrderController {
     public ApiResponse<OrderDto> syncPayment(@PathVariable Long id, Authentication authentication) {
         return ApiResponse.ok("Payment synced",
                 userProfileService.syncOrGeneratePayosAdmin(id, authentication.getName()));
+    }
+
+    @PostMapping("/{id}/payment/mark-paid")
+    public ApiResponse<OrderDto> markPaymentPaid(@PathVariable Long id,
+                                                 @Valid @RequestBody MarkOrderPaidRequest request,
+                                                 Authentication authentication) {
+        return ApiResponse.ok("Order marked as paid",
+                userProfileService.markOrderPaidByAdmin(id, request, authentication.getName()));
     }
 }

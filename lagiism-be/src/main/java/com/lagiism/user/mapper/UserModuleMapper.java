@@ -56,6 +56,8 @@ public class UserModuleMapper {
                 order.getPayosBankBin(),
                 order.getPayosExpiredAt(),
                 order.getPaidAt(),
+                order.getPaymentProofImageUrl(),
+                order.getPaymentProofPublicId(),
                 order.getTotalVnd(),
                 order.getVoucherCode(),
                 order.getDiscountVnd(),

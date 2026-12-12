@@ -26,6 +26,7 @@ interface AddressAutocompleteProps {
   id?: string;
   value: VnLocation | null;
   disabled?: boolean;
+  required?: boolean;
   onSelect: (location: VnLocation | null) => void;
 }
 
@@ -145,6 +146,7 @@ export const AddressAutocomplete: React.FC<AddressAutocompleteProps> = ({
   id = 'co-region',
   value,
   disabled = false,
+  required = true,
   onSelect,
 }) => {
   const [provinces, setProvinces] = useState<ProvinceItem[]>(() => cachedProvinces || []);
@@ -262,7 +264,7 @@ export const AddressAutocomplete: React.FC<AddressAutocompleteProps> = ({
             aria-expanded={provinceOpen}
             aria-autocomplete="list"
             autoComplete="off"
-            required
+            required={required}
             disabled={disabled}
             value={provinceQuery}
             placeholder="Chọn Tỉnh / Thành phố"
@@ -374,7 +376,7 @@ export const AddressAutocomplete: React.FC<AddressAutocompleteProps> = ({
             aria-expanded={wardOpen}
             aria-autocomplete="list"
             autoComplete="off"
-            required
+            required={required}
             disabled={disabled || !selectedProvince}
             value={wardQuery}
             placeholder={
