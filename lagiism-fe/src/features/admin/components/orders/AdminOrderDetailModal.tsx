@@ -108,7 +108,41 @@ export function AdminOrderDetailModal({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [order, pendingConfirmStatus, pendingConfirmCustomerSave, onClose]);
+  }, [order, pendingConfirmMarkPaid, pendingConfirmStatus, pendingConfirmCustomerSave, onClose]);
+
+  // Allow Ctrl+V / Cmd+V pasting a payment proof screenshot directly when the Mark Paid alert is open
+  useEffect(() => {
+    if (!order || !pendingConfirmMarkPaid || !isAdmin) return;
+    const onPaste = (e: ClipboardEvent) => {
+      if (uploadingProof || markingPaid) return;
+      const clipboard = e.clipboardData;
+      if (!clipboard) return;
+
+      let pastedFile: File | null = null;
+      if (clipboard.items) {
+        for (let i = 0; i < clipboard.items.length; i++) {
+          const item = clipboard.items[i];
+          if (item.kind === 'file' && item.type.startsWith('image/')) {
+            pastedFile = item.getAsFile();
+            break;
+          }
+        }
+      }
+      if (!pastedFile && clipboard.files && clipboard.files.length > 0) {
+        const first = clipboard.files[0];
+        if (first.type.startsWith('image/')) {
+          pastedFile = first;
+        }
+      }
+
+      if (pastedFile) {
+        e.preventDefault();
+        void handleUploadProofFile(pastedFile);
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [order, pendingConfirmMarkPaid, isAdmin, uploadingProof, markingPaid, proofPublicId]);
 
   if (!order) return null;
 
@@ -934,10 +968,10 @@ export function AdminOrderDetailModal({
                   <span className="font-mono text-[11px] font-bold uppercase text-black">
                     {uploadingProof
                       ? 'UPLOADING PAYMENT PROOF...'
-                      : 'DRAG & DROP RECEIPT IMAGE OR CLICK TO UPLOAD'}
+                      : 'PASTE (CTRL+V), DRAG & DROP, OR CLICK TO UPLOAD'}
                   </span>
                   <span className="font-mono text-[10px] text-[#6E6D68]">
-                    Required before confirming YES (JPG, PNG, WEBP)
+                    Required before confirming YES (JPG, PNG, WEBP · Clipboard paste supported)
                   </span>
                   <input
                     type="file"
