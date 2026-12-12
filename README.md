@@ -111,7 +111,7 @@ Key variables in `.env.example`:
 - **Auth & Security:** `JWT_SECRET`, `JWT_ACCESS_EXPIRATION_MS`, `JWT_REFRESH_EXPIRATION_MS`, `ENCRYPTION_KEY`, `CORS_ALLOWED_ORIGINS`, `GOOGLE_CLIENT_ID`, `VITE_GOOGLE_CLIENT_ID`
 - **Admin Bootstrap:** `ADMIN_EMAIL`, `ADMIN_PASSWORD` (seeded on startup only if no admin exists)
 - **Media (optional env fallback; can also be configured in Admin UI):** `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
-- **Payments (PayOS):** `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`, `PAYOS_RETURN_URL`, `PAYOS_CANCEL_URL`
+- **Payments (PayOS):** `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`, `PAYOS_RETURN_URL`, `PAYOS_CANCEL_URL`, `PAYOS_QR_EXPIRY_SECONDS` (default `1200` / 20 minutes)
 - **Frontend:** `FRONTEND_URL`, `VITE_API_BASE_URL` (defaults to `http://localhost:8080/api` in dev)
 
 ### 2. Start Backend, PostgreSQL & Redis
@@ -151,7 +151,7 @@ All REST endpoints return the unified `ApiResponse<T>` envelope (`{ success, mes
 | **Public** | `GET /api/public/health`, `GET /api/public/homepage`, `GET /api/public/catalog/products`, `GET /api/public/catalog/categories`, `GET /api/public/catalog/drops`, `GET /api/public/catalog/new-arrivals`, `GET /api/v1/locations/autocomplete`, `POST /api/public/orders`, `GET /api/public/orders/{orderCode}?token=...`, `POST /api/public/orders/{orderCode}/cancel?token=...`, `POST /api/public/payments/payos/webhook`, `POST /api/public/payments/payos/{orderCode}/sync`, `POST /api/public/payments/payos/{orderCode}/recreate` |
 | **User** | `GET/PUT /api/user/profile`, `GET/POST /api/user/orders` |
 | **Admin** | `/api/admin/cms/*`, `/api/admin/catalog/products`, `/api/admin/catalog/categories`, `/api/admin/accounts`, `/api/admin/orders` (+ `/{id}/status`, `/{id}/tracking`, `/{id}/customer-info`, `/{id}/payment/sync`), `/api/admin/platforms`, `/api/admin/audit-logs`, `/api/admin/smtp`, `/api/admin/cloudinary`, `/api/admin/media/upload`, `/api/admin/database/*` |
-| **Admin** | `/api/admin/cms/*`, `/api/admin/catalog/products`, `/api/admin/catalog/categories`, `/api/admin/catalog/drops` (+ `/{id}/new-arrival`), `/api/admin/accounts`, `/api/admin/orders` (+ `/{id}/status`, `/{id}/tracking`, `/{id}/customer-info`, `/{id}/payment/sync`), `/api/admin/platforms`, `/api/admin/audit-logs`, `/api/admin/smtp`, `/api/admin/cloudinary`, `/api/admin/media/upload`, `/api/admin/database/*` |
+| **Admin** | `/api/admin/cms/*`, `/api/admin/catalog/products`, `/api/admin/catalog/categories`, `/api/admin/catalog/drops` (+ `/{id}/new-arrival`), `/api/admin/accounts`, `/api/admin/orders` (+ `/{id}/status`, `/{id}/tracking`, `/{id}/customer-info`, `/{id}/payment/sync`, `/{id}/payment/mark-paid` [ADMIN-only, requires proof image]), `/api/admin/vouchers`, `/api/admin/platforms`, `/api/admin/audit-logs`, `/api/admin/smtp`, `/api/admin/cloudinary`, `/api/admin/media/upload`, `/api/admin/database/*` |
 
 ---
 
@@ -177,6 +177,8 @@ Migrations live in `lagiism-be/src/main/resources/db/migration/` (`V1` through `
 - `V20`: PayOS beneficiary account fields (`payos_account_name`, `payos_account_number`, `payos_bank_bin`) on `orders`
 - `V21`: PayOS 10-minute QR expiration timestamp (`payos_expired_at`) on `orders`
 - `V22`: Collection lookbook images & per-look product tags (`lookbook_images_json`) on `drops`
+- `V23`: Vouchers (`vouchers` + `COMBO100K` seed), product pre-order flags, and order delivery/voucher fields
+- `V24`: Order manual payment proof image fields (`payment_proof_image_url`, `payment_proof_public_id`) on `orders`
 
 ---
 

@@ -20,6 +20,8 @@ public record OrderDto(
         String payosBankBin,
         Instant payosExpiredAt,
         Instant paidAt,
+        String paymentProofImageUrl,
+        String paymentProofPublicId,
         long totalVnd,
         String voucherCode,
         long discountVnd,

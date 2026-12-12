@@ -16,6 +16,7 @@ public class PayOsProperties {
     private String baseUrl = "https://api-merchant.payos.vn";
     private String returnUrl = "http://localhost:5173/profile?tab=HISTORY";
     private String cancelUrl = "http://localhost:5173/profile?tab=HISTORY";
+    private long qrExpirySeconds = 1200L;
 
     public boolean isConfigured() {
         return clientId != null && !clientId.isBlank()

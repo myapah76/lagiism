@@ -85,6 +85,7 @@ app:
     base-url: ${PAYOS_BASE_URL:https://api-merchant.payos.vn}
     return-url: ${PAYOS_RETURN_URL:http://localhost:5173/profile?tab=HISTORY}
     cancel-url: ${PAYOS_CANCEL_URL:http://localhost:5173/profile?tab=HISTORY}
+    qr-expiry-seconds: ${PAYOS_QR_EXPIRY_SECONDS:1200}
   goong:
     api-key: ${GOONG_API_KEY:}
     base-url: ${GOONG_BASE_URL:https://rsapi.goong.io}

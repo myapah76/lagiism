@@ -10,5 +10,6 @@ public interface PayOsService {
     boolean isConfigured();
     Optional<PayOsPaymentLinkResult> createPaymentLink(Order order);
     Optional<String> fetchPaymentStatus(long payosOrderCode);
+    boolean cancelPaymentLink(long payosOrderCode, String reason);
     boolean verifyWebhookSignature(JsonNode dataNode, String providedSignature);
 }

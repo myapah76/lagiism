@@ -55,7 +55,8 @@ public class PayOsServiceImpl implements PayOsService {
 
         long payosOrderCode = generatePayOsOrderCode();
         long amount = order.getTotalVnd();
-        Instant expiresAt = Instant.now().plusSeconds(600);
+        long expirySeconds = Math.max(60L, properties.getQrExpirySeconds());
+        Instant expiresAt = Instant.now().plusSeconds(expirySeconds);
         // PayOS limits description to 25 chars for non-linked bank accounts
         String description = sanitizeDescription(order.getOrderCode());
         String returnUrl = properties.getReturnUrl();
@@ -154,6 +155,41 @@ public class PayOsServiceImpl implements PayOsService {
         } catch (Exception e) {
             log.error("PayOS status check error for {}: {}", payosOrderCode, e.getMessage());
             return Optional.empty();
+        }
+    }
+
+    @Override
+    public boolean cancelPaymentLink(long payosOrderCode, String reason) {
+        if (!properties.isConfigured() || payosOrderCode <= 0) {
+            return false;
+        }
+        try {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("cancellationReason",
+                    (reason != null && !reason.isBlank()) ? reason.trim() : "Payment QR expired or cancelled");
+            String jsonBody = objectMapper.writeValueAsString(body);
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(properties.getBaseUrl() + "/v2/payment-requests/" + payosOrderCode + "/cancel"))
+                    .timeout(Duration.ofSeconds(15))
+                    .header("Content-Type", "application/json")
+                    .header("x-client-id", properties.getClientId().trim())
+                    .header("x-api-key", properties.getApiKey().trim())
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonBody, StandardCharsets.UTF_8))
+                    .build();
+
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            JsonNode root = objectMapper.readTree(response.body());
+            String code = root.path("code").asString("");
+            if (response.statusCode() >= 200 && response.statusCode() < 300 && "00".equals(code)) {
+                log.info("Cancelled PayOS payment link {} (reason={})", payosOrderCode, reason);
+                return true;
+            }
+            log.warn("PayOS cancelPaymentLink for {} returned HTTP {}, code={}, desc={}",
+                    payosOrderCode, response.statusCode(), code, root.path("desc").asString(""));
+            return false;
+        } catch (Exception e) {
+            log.error("PayOS cancelPaymentLink error for {}: {}", payosOrderCode, e.getMessage());
+            return false;
         }
     }
 
