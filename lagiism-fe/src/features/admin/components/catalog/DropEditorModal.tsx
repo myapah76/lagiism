@@ -56,6 +56,8 @@ export function DropEditorModal({
           ? initialDrop.lookbookImages.map((item) => ({
               imageUrl: item.imageUrl,
               productSlugs: Array.isArray(item.productSlugs) ? [...item.productSlugs] : [],
+              layout:
+                item.layout === 'FULL' || item.layout === 'HALF' ? item.layout : undefined,
             }))
           : []
       );
@@ -120,6 +122,21 @@ export function DropEditorModal({
     });
   };
 
+  const detectImageLayout = (file: File): Promise<'FULL' | 'HALF'> =>
+    new Promise((resolve) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        resolve(img.naturalWidth > img.naturalHeight ? 'FULL' : 'HALF');
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve('HALF');
+      };
+      img.src = url;
+    });
+
   const uploadLookbookFiles = async (files: FileList | File[]) => {
     const validFiles = Array.from(files).filter((f) => f.type.startsWith('image/'));
     if (validFiles.length === 0) {
@@ -131,8 +148,11 @@ export function DropEditorModal({
     try {
       const uploadedItems: DropLookbookItemDto[] = [];
       for (const file of validFiles) {
-        const uploaded = await adminService.uploadImage(file, 'lookbook');
-        uploadedItems.push({ imageUrl: uploaded.secureUrl, productSlugs: [] });
+        const [layout, uploaded] = await Promise.all([
+          detectImageLayout(file),
+          adminService.uploadImage(file, 'lookbook'),
+        ]);
+        uploadedItems.push({ imageUrl: uploaded.secureUrl, productSlugs: [], layout });
       }
       setLookbookImages((prev) => [...prev, ...uploadedItems]);
     } catch (err) {
@@ -176,6 +196,12 @@ export function DropEditorModal({
             : [...item.productSlugs, normalized],
         };
       })
+    );
+  };
+
+  const setLookbookLayout = (lookIdx: number, layout: 'FULL' | 'HALF') => {
+    setLookbookImages((prev) =>
+      prev.map((item, idx) => (idx === lookIdx ? { ...item, layout } : item))
     );
   };
 
@@ -465,13 +491,23 @@ export function DropEditorModal({
                         look.productSlugs.includes(p.slug.toLowerCase())
                     );
                     const tagList = taggableProducts.length > 0 ? taggableProducts : products;
+                    const currentLayout: 'FULL' | 'HALF' =
+                      look.layout === 'FULL' || look.layout === 'HALF'
+                        ? look.layout
+                        : lookIdx % 3 === 0
+                        ? 'FULL'
+                        : 'HALF';
                     return (
                       <div
                         key={`${look.imageUrl}-${lookIdx}`}
                         className="border border-[#D4D2CA] bg-[#FAF9F6] p-3 grid grid-cols-1 sm:grid-cols-12 gap-3 items-start"
                       >
                         <div className="sm:col-span-4 space-y-2">
-                          <div className="relative aspect-[4/5] bg-[#EAE8E1] overflow-hidden border border-[#D4D2CA]">
+                          <div
+                            className={`relative bg-[#EAE8E1] overflow-hidden border border-[#D4D2CA] ${
+                              currentLayout === 'FULL' ? 'aspect-[16/10]' : 'aspect-[4/5]'
+                            }`}
+                          >
                             <img
                               src={look.imageUrl}
                               alt={`Look ${lookIdx + 1}`}
@@ -479,7 +515,7 @@ export function DropEditorModal({
                               className="w-full h-full object-cover"
                             />
                             <span className="absolute top-1.5 left-1.5 bg-black/80 text-white px-2 py-0.5 font-mono text-[9px] uppercase">
-                              LOOK {String(lookIdx + 1).padStart(2, '0')}
+                              LOOK {String(lookIdx + 1).padStart(2, '0')} · {currentLayout === 'FULL' ? 'FULL' : '2/ROW'}
                             </span>
                           </div>
                           <div className="flex items-center justify-between gap-1">
@@ -515,29 +551,63 @@ export function DropEditorModal({
                           </div>
                         </div>
 
-                        <div className="sm:col-span-8 space-y-2">
-                          <p className="font-mono text-[10px] font-bold uppercase text-[#555555]">
-                            TAG PRODUCTS WORN IN THIS LOOK ({look.productSlugs.length} SELECTED)
-                          </p>
-                          <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">
-                            {tagList.map((p) => {
-                              const isTagged = look.productSlugs.includes(p.slug.toLowerCase());
-                              return (
-                                <button
-                                  key={p.id}
-                                  type="button"
-                                  onClick={() => toggleLookbookProductTag(lookIdx, p.slug)}
-                                  className={`px-2.5 py-1 border font-mono text-[10px] uppercase cursor-pointer transition-colors ${
-                                    isTagged
-                                      ? 'bg-black text-white border-black'
-                                      : 'bg-white text-black border-[#CCCCCC] hover:border-black'
-                                  }`}
-                                >
-                                  {isTagged ? '✓ ' : '+ '}
-                                  {p.name}
-                                </button>
-                              );
-                            })}
+                        <div className="sm:col-span-8 space-y-3">
+                          <div>
+                            <p className="font-mono text-[10px] font-bold uppercase text-[#555555] mb-1.5">
+                              IMAGE LAYOUT
+                            </p>
+                            <div className="inline-flex border border-black">
+                              <button
+                                type="button"
+                                onClick={() => setLookbookLayout(lookIdx, 'FULL')}
+                                aria-pressed={currentLayout === 'FULL'}
+                                className={`px-3 py-1.5 font-mono text-[10px] font-bold uppercase cursor-pointer transition-colors ${
+                                  currentLayout === 'FULL'
+                                    ? 'bg-black text-white'
+                                    : 'bg-white text-black hover:bg-[#EAE8E1]'
+                                }`}
+                              >
+                                FULL (1 / ROW)
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setLookbookLayout(lookIdx, 'HALF')}
+                                aria-pressed={currentLayout === 'HALF'}
+                                className={`px-3 py-1.5 font-mono text-[10px] font-bold uppercase border-l border-black cursor-pointer transition-colors ${
+                                  currentLayout === 'HALF'
+                                    ? 'bg-black text-white'
+                                    : 'bg-white text-black hover:bg-[#EAE8E1]'
+                                }`}
+                              >
+                                PORTRAIT (2 / ROW)
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="space-y-2">
+                            <p className="font-mono text-[10px] font-bold uppercase text-[#555555]">
+                              TAG PRODUCTS WORN IN THIS LOOK ({look.productSlugs.length} SELECTED)
+                            </p>
+                            <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">
+                              {tagList.map((p) => {
+                                const isTagged = look.productSlugs.includes(p.slug.toLowerCase());
+                                return (
+                                  <button
+                                    key={p.id}
+                                    type="button"
+                                    onClick={() => toggleLookbookProductTag(lookIdx, p.slug)}
+                                    className={`px-2.5 py-1 border font-mono text-[10px] uppercase cursor-pointer transition-colors ${
+                                      isTagged
+                                        ? 'bg-black text-white border-black'
+                                        : 'bg-white text-black border-[#CCCCCC] hover:border-black'
+                                    }`}
+                                  >
+                                    {isTagged ? '✓ ' : '+ '}
+                                    {p.name}
+                                  </button>
+                                );
+                              })}
+                            </div>
                           </div>
                         </div>
                       </div>

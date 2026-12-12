@@ -164,6 +164,7 @@ export interface CategoryDto {
 export interface DropLookbookItemDto {
   imageUrl: string;
   productSlugs: string[];
+  layout?: 'FULL' | 'HALF';
 }
 
 export interface DropCollectionDto {
