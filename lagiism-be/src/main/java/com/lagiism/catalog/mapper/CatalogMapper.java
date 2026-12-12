@@ -240,6 +240,14 @@ public class CatalogMapper {
         drop.setLookbookImagesJson(serializeLookbookImages(req.lookbookImages()));
     }
 
+    private String normalizeLookbookLayout(String layout) {
+        if (layout == null || layout.isBlank()) {
+            return null;
+        }
+        String normalized = layout.trim().toUpperCase();
+        return ("FULL".equals(normalized) || "HALF".equals(normalized)) ? normalized : null;
+    }
+
     private List<DropLookbookItemDto> parseLookbookImages(String json) {
         if (json == null || json.isBlank()) {
             return Collections.emptyList();
@@ -260,7 +268,8 @@ public class CatalogMapper {
                                             .filter(s -> s != null && !s.isBlank())
                                             .map(s -> s.trim().toLowerCase())
                                             .distinct()
-                                            .toList()
+                                            .toList(),
+                            normalizeLookbookLayout(item.layout())
                     ))
                     .toList();
         } catch (Exception e) {
@@ -282,7 +291,8 @@ public class CatalogMapper {
                                         .filter(s -> s != null && !s.isBlank())
                                         .map(s -> s.trim().toLowerCase())
                                         .distinct()
-                                        .toList()
+                                        .toList(),
+                        normalizeLookbookLayout(item.layout())
                 ))
                 .toList();
         if (cleaned.isEmpty()) {
