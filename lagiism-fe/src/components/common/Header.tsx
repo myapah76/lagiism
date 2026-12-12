@@ -307,9 +307,14 @@ export const Header: React.FC<HeaderProps> = ({
               setMobileMenuOpen(false);
               onNavigate('HOME');
             }}
-            className="absolute left-1/2 -translate-x-1/2 min-h-[44px] inline-flex items-center text-base md:text-lg font-normal tracking-[-0.04em] uppercase text-[#0E0E0E] whitespace-nowrap cursor-pointer"
+            aria-label={BRAND_INFO.name}
+            className="absolute left-1/2 -translate-x-1/2 min-h-[44px] inline-flex items-center justify-center cursor-pointer"
           >
-            {BRAND_INFO.name}
+            <img
+              src="/images/lagiism-logo.png"
+              alt={BRAND_INFO.name}
+              className="h-[15px] md:h-[17px] w-auto object-contain block"
+            />
           </button>
 
           {/* Right Utility Actions: ACCOUNT & BAG (N) */}

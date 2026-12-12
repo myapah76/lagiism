@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
 const SITE_ORIGIN = 'https://lagiism.com';
-const DEFAULT_IMAGE = `${SITE_ORIGIN}/favicon-192x192.png`;
+const DEFAULT_IMAGE = `${SITE_ORIGIN}/og-logo.png?v=2`;
 const PRODUCT_LD_SCRIPT_ID = '__LAGIISM_PRODUCT_LD__';
 
 export interface ProductSeoSchema {
