@@ -1,8 +1,9 @@
 import axios from 'axios';
-import { AlertTriangle, ExternalLink, Pencil, Truck, X } from 'lucide-react';
-import { FormEvent, useEffect, useState } from 'react';
+import { AlertTriangle, CheckCircle2, ExternalLink, ImagePlus, Pencil, Truck, X } from 'lucide-react';
+import { DragEvent, FormEvent, useEffect, useState } from 'react';
 import { PaymentQrCard } from '../../../payment/components/PaymentQrCard';
 import { adminService } from '../../../../services/admin.service';
+import { useAuthStore } from '../../../../stores/auth.store';
 import { OrderDto } from '../../../../types/api';
 import { getOrderStatusBadgeClass } from '../../../../utils/orderStatus';
 import { getPlatformColorTheme } from '../../../../utils/platformColors';
@@ -27,6 +28,10 @@ export function AdminOrderDetailModal({
   onClose,
   onUpdated,
 }: AdminOrderDetailModalProps) {
+  const currentUser = useAuthStore((s) => s.user);
+  const isAdmin =
+    currentUser?.role === 'ADMIN' || (currentUser?.roles || []).includes('ADMIN');
+
   const [shippingCode, setShippingCode] = useState('');
   const [trackingUrl, setTrackingUrl] = useState('');
   const [savingTracking, setSavingTracking] = useState(false);
@@ -41,6 +46,13 @@ export function AdminOrderDetailModal({
   const [savingCustomerInfo, setSavingCustomerInfo] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [pendingConfirmStatus, setPendingConfirmStatus] = useState<string | null>(null);
+  const [pendingConfirmMarkPaid, setPendingConfirmMarkPaid] = useState(false);
+  const [proofImageUrl, setProofImageUrl] = useState('');
+  const [proofPublicId, setProofPublicId] = useState('');
+  const [uploadingProof, setUploadingProof] = useState(false);
+  const [draggingProof, setDraggingProof] = useState(false);
+  const [markingPaid, setMarkingPaid] = useState(false);
+  const [proofUploadError, setProofUploadError] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [localNotice, setLocalNotice] = useState<string | null>(null);
 
@@ -57,6 +69,10 @@ export function AdminOrderDetailModal({
     setEditingCustomerInfo(false);
     setPendingConfirmCustomerSave(false);
     setPendingConfirmStatus(null);
+    setPendingConfirmMarkPaid(false);
+    setProofImageUrl('');
+    setProofPublicId('');
+    setProofUploadError(null);
     setLocalError(null);
     setLocalNotice(null);
   }, [
@@ -76,7 +92,9 @@ export function AdminOrderDetailModal({
     document.body.style.overflow = 'hidden';
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (pendingConfirmCustomerSave) {
+        if (pendingConfirmMarkPaid) {
+          setPendingConfirmMarkPaid(false);
+        } else if (pendingConfirmCustomerSave) {
           setPendingConfirmCustomerSave(false);
         } else if (pendingConfirmStatus) {
           setPendingConfirmStatus(null);
@@ -205,6 +223,71 @@ export function AdminOrderDetailModal({
       );
     } finally {
       setSavingCustomerInfo(false);
+    }
+  };
+
+  const handleUploadProofFile = async (file: File | null | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setProofUploadError('Please upload an image file (JPG, PNG, WEBP).');
+      return;
+    }
+    setUploadingProof(true);
+    setProofUploadError(null);
+    try {
+      const uploaded = await adminService.uploadImage(
+        file,
+        'payment-proofs',
+        proofPublicId || undefined
+      );
+      setProofImageUrl(uploaded.secureUrl);
+      setProofPublicId(uploaded.publicId);
+    } catch (err) {
+      setProofUploadError(
+        axios.isAxiosError(err)
+          ? err.response?.data?.message || 'Failed to upload payment proof image.'
+          : 'Failed to upload payment proof image.'
+      );
+    } finally {
+      setUploadingProof(false);
+    }
+  };
+
+  const handleProofDrop = (e: DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    setDraggingProof(false);
+    const file = e.dataTransfer.files?.[0];
+    void handleUploadProofFile(file);
+  };
+
+  const executeMarkAsPaid = async () => {
+    if (!proofImageUrl.trim()) {
+      setProofUploadError('Payment proof image is required before confirming.');
+      return;
+    }
+    setMarkingPaid(true);
+    setProofUploadError(null);
+    setLocalError(null);
+    setLocalNotice(null);
+    try {
+      const updated = await adminService.markOrderPaid(order.id, {
+        paymentProofImageUrl: proofImageUrl.trim(),
+        paymentProofPublicId: proofPublicId.trim() || undefined,
+      });
+      setPendingConfirmMarkPaid(false);
+      setProofImageUrl('');
+      setProofPublicId('');
+      const msg = `Order ${updated.orderCode} manually marked as PAID with payment proof.`;
+      setLocalNotice(msg);
+      onUpdated(updated, msg);
+    } catch (err) {
+      setProofUploadError(
+        axios.isAxiosError(err)
+          ? err.response?.data?.message || 'Failed to mark order as PAID.'
+          : 'Failed to mark order as PAID.'
+      );
+    } finally {
+      setMarkingPaid(false);
     }
   };
 
@@ -450,7 +533,44 @@ export function AdminOrderDetailModal({
                   {order.paymentStatus}
                 </span>
               )}
+              {isAdmin &&
+                (order.paymentStatus || 'PENDING').toUpperCase() !== 'PAID' &&
+                currentStatus !== 'CANCELLED' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProofImageUrl(order.paymentProofImageUrl || '');
+                      setProofPublicId(order.paymentProofPublicId || '');
+                      setProofUploadError(null);
+                      setPendingConfirmMarkPaid(true);
+                    }}
+                    className="inline-flex items-center gap-1 border border-black bg-black text-white px-2 py-0.5 text-[10px] font-bold uppercase hover:bg-[#222222] cursor-pointer transition-colors"
+                  >
+                    <CheckCircle2 size={11} aria-hidden="true" />
+                    <span>MARK PAID</span>
+                  </button>
+                )}
             </p>
+            {order.paymentProofImageUrl && (
+              <div className="pt-2 space-y-1">
+                <p className="text-[10px] uppercase text-[#555555]">PAYMENT PROOF:</p>
+                <a
+                  href={order.paymentProofImageUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 border border-black bg-[#FAFAFA] p-1.5 hover:bg-[#EFEFEF] transition-colors"
+                >
+                  <img
+                    src={order.paymentProofImageUrl}
+                    alt={`Payment proof for ${order.orderCode}`}
+                    className="w-12 h-12 object-cover border border-black/20"
+                  />
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase underline">
+                    VIEW PROOF <ExternalLink size={10} aria-hidden="true" />
+                  </span>
+                </a>
+              </div>
+            )}
             {order.note && (
               <p className="pt-1 font-sans text-xs text-[#333333]">
                 <span className="font-mono text-[10px] text-[#555555] uppercase">NOTE: </span>
@@ -733,6 +853,128 @@ export function AdminOrderDetailModal({
                 className="bg-black text-white px-5 py-2 font-mono text-xs font-bold uppercase hover:bg-[#222222] cursor-pointer disabled:opacity-50"
               >
                 {savingCustomerInfo ? 'SAVING...' : 'CONFIRM & SAVE'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Admin-Only Manual Mark as PAID Confirmation Alert (YES on Left, OFF on Right + Mandatory Payment Proof Image) */}
+      {pendingConfirmMarkPaid && isAdmin && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-md bg-white text-black border-2 border-black p-6 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle
+                size={20}
+                className="text-[#9E3E24] shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              <div className="space-y-1.5">
+                <h4 className="font-mono text-sm font-black uppercase">
+                  CONFIRM MANUAL PAYMENT (PAID)
+                </h4>
+                <p className="text-xs text-[#333333] leading-relaxed">
+                  Are you sure you want to mark{' '}
+                  <strong className="font-mono">{order.orderCode}</strong> ({formatVND(order.totalVnd)})
+                  as <strong className="font-mono">PAID</strong>? Any pending QR will be cancelled
+                  and a confirmation email will be sent.
+                </p>
+              </div>
+            </div>
+
+            {/* Mandatory Payment Proof Image Upload */}
+            <div className="space-y-2">
+              <p className="font-mono text-[10px] font-bold uppercase text-[#333333]">
+                PAYMENT PROOF IMAGE <span className="text-red-700">*</span>
+              </p>
+
+              {proofImageUrl ? (
+                <div className="border border-black bg-[#FAFAFA] p-2.5 space-y-2">
+                  <img
+                    src={proofImageUrl}
+                    alt="Uploaded payment proof"
+                    className="w-full max-h-48 object-contain bg-white border border-black/15"
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] text-green-800 uppercase">
+                      PROOF ATTACHED
+                    </span>
+                    <button
+                      type="button"
+                      disabled={uploadingProof || markingPaid}
+                      onClick={() => {
+                        setProofImageUrl('');
+                        setProofPublicId('');
+                      }}
+                      className="font-mono text-[10px] font-bold uppercase underline text-red-700 cursor-pointer"
+                    >
+                      REMOVE / CHANGE
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <label
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDraggingProof(true);
+                  }}
+                  onDragLeave={() => setDraggingProof(false)}
+                  onDrop={handleProofDrop}
+                  className={`flex flex-col items-center justify-center gap-2 border-2 border-dashed p-5 text-center cursor-pointer transition-colors ${
+                    draggingProof
+                      ? 'border-black bg-[#EAE8E1]'
+                      : 'border-black/40 bg-[#FAFAFA] hover:border-black'
+                  }`}
+                >
+                  <ImagePlus size={20} className="text-[#555555]" aria-hidden="true" />
+                  <span className="font-mono text-[11px] font-bold uppercase text-black">
+                    {uploadingProof
+                      ? 'UPLOADING PAYMENT PROOF...'
+                      : 'DRAG & DROP RECEIPT IMAGE OR CLICK TO UPLOAD'}
+                  </span>
+                  <span className="font-mono text-[10px] text-[#6E6D68]">
+                    Required before confirming YES (JPG, PNG, WEBP)
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploadingProof || markingPaid}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      void handleUploadProofFile(file);
+                      e.target.value = '';
+                    }}
+                    className="hidden"
+                  />
+                </label>
+              )}
+
+              {proofUploadError && (
+                <p className="font-mono text-[11px] text-red-700">{proofUploadError}</p>
+              )}
+            </div>
+
+            {/* YES on LEFT, OFF on RIGHT */}
+            <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#E0E0E0]">
+              <button
+                type="button"
+                disabled={markingPaid || uploadingProof || !proofImageUrl.trim()}
+                onClick={executeMarkAsPaid}
+                className="bg-black text-white px-5 py-2.5 font-mono text-xs font-bold uppercase hover:bg-[#222222] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {markingPaid ? 'MARKING PAID...' : 'YES, MARK PAID'}
+              </button>
+              <button
+                type="button"
+                disabled={markingPaid || uploadingProof}
+                onClick={() => setPendingConfirmMarkPaid(false)}
+                className="border border-black bg-white text-black px-5 py-2.5 font-mono text-xs font-bold uppercase hover:bg-[#F4F4F4] cursor-pointer disabled:opacity-50"
+              >
+                OFF
               </button>
             </div>
           </div>

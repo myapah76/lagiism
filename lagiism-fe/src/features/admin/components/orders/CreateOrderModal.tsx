@@ -1,9 +1,11 @@
 import axios from 'axios';
 import { AlertTriangle, Plus, Search, Trash2, X } from 'lucide-react';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
+import worldCountries from 'world-countries';
 import { adminService } from '../../../../services/admin.service';
 import { AccountDto, OrderDto, ProductDto } from '../../../../types/api';
 import { formatVND } from '../../../../utils/storeLogic';
+import { AddressAutocomplete, VnLocation } from '../../../checkout/components/AddressAutocomplete';
 
 interface DraftOrderItem {
   productId: number;
@@ -30,6 +32,18 @@ export function CreateOrderModal({
   onClose,
   onCreated,
 }: CreateOrderModalProps) {
+  const countryOptions = useMemo(() => {
+    const mapped = worldCountries
+      .map((c) => ({
+        code: c.cca2,
+        name: c.name.common,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const vn = mapped.find((c) => c.code === 'VN');
+    const rest = mapped.filter((c) => c.code !== 'VN');
+    return vn ? [vn, ...rest] : mapped;
+  }, []);
+
   const [customerMode, setCustomerMode] = useState<'USER' | 'GUEST'>('GUEST');
   const [selectedUserId, setSelectedUserId] = useState<string>('');
   const [userSearchQuery, setUserSearchQuery] = useState('');
@@ -37,13 +51,20 @@ export function CreateOrderModal({
   const [paymentMethod, setPaymentMethod] = useState<'BANK' | 'COD'>('BANK');
   const [recipientName, setRecipientName] = useState('');
   const [recipientPhone, setRecipientPhone] = useState('');
+  const [countryId, setCountryId] = useState<string>('VN');
+  const [selectedLocation, setSelectedLocation] = useState<VnLocation | null>(null);
+  const [savedUserCity, setSavedUserCity] = useState('');
+  const [intlRegion, setIntlRegion] = useState('');
+  const [addressResetKey, setAddressResetKey] = useState(0);
   const [shippingAddress, setShippingAddress] = useState('');
-  const [shippingCity, setShippingCity] = useState('');
   const [note, setNote] = useState('');
   const [draftItems, setDraftItems] = useState<DraftOrderItem[]>([]);
   const [itemSearchQuery, setItemSearchQuery] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const isVietnam = countryId === 'VN';
+  const activeCountry = countryOptions.find((c) => c.code === countryId);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -54,8 +75,11 @@ export function CreateOrderModal({
       setPaymentMethod('BANK');
       setRecipientName(preselectedUser.fullName || '');
       setRecipientPhone(preselectedUser.phone || '');
+      setCountryId('VN');
+      setSelectedLocation(null);
+      setSavedUserCity(preselectedUser.defaultCity || '');
+      setIntlRegion('');
       setShippingAddress(preselectedUser.defaultAddress || '');
-      setShippingCity(preselectedUser.defaultCity || '');
       setNote('');
     } else {
       setCustomerMode('GUEST');
@@ -64,10 +88,14 @@ export function CreateOrderModal({
       setPaymentMethod('BANK');
       setRecipientName('');
       setRecipientPhone('');
+      setCountryId('VN');
+      setSelectedLocation(null);
+      setSavedUserCity('');
+      setIntlRegion('');
       setShippingAddress('');
-      setShippingCity('');
       setNote('');
     }
+    setAddressResetKey((k) => k + 1);
     setUserSearchQuery('');
     setItemSearchQuery('');
     setDraftItems([]);
@@ -142,9 +170,21 @@ export function CreateOrderModal({
     if (acc) {
       setRecipientName(acc.fullName || '');
       setRecipientPhone(acc.phone || '');
+      setCountryId('VN');
+      setSelectedLocation(null);
+      setSavedUserCity(acc.defaultCity || '');
+      setIntlRegion('');
+      setAddressResetKey((k) => k + 1);
       setShippingAddress(acc.defaultAddress || '');
-      setShippingCity(acc.defaultCity || '');
     }
+  };
+
+  const handleCountryChange = (code: string) => {
+    setCountryId(code);
+    setSelectedLocation(null);
+    setSavedUserCity('');
+    setIntlRegion('');
+    setAddressResetKey((k) => k + 1);
   };
 
   const handleAddProductToDraft = (product: ProductDto) => {
@@ -169,6 +209,20 @@ export function CreateOrderModal({
       setError('Please select a size for every item before creating the order.');
       return;
     }
+
+    if (isVietnam && !selectedLocation && !savedUserCity.trim()) {
+      setError('Vui lòng chọn Tỉnh/Thành phố & Phường/Xã.');
+      return;
+    }
+
+    if (!isVietnam && !intlRegion.trim()) {
+      setError('Vui lòng nhập Thành phố / Bang / Mã bưu điện.');
+      return;
+    }
+
+    const finalShippingCity = isVietnam
+      ? selectedLocation?.label || savedUserCity.trim() || undefined
+      : `${intlRegion.trim()}, ${activeCountry?.name || countryId}`;
 
     const mappedItems = draftItems
       .map((di) => {
@@ -195,7 +249,7 @@ export function CreateOrderModal({
         recipientName: recipientName.trim(),
         recipientPhone: recipientPhone.trim(),
         shippingAddress: shippingAddress.trim(),
-        shippingCity: shippingCity.trim() || undefined,
+        shippingCity: finalShippingCity,
         note: note.trim() || undefined,
         items: mappedItems,
       });
@@ -402,25 +456,107 @@ export function CreateOrderModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="sm:col-span-2">
-              <label className="block font-mono text-[10px] uppercase mb-1">Shipping Address</label>
-              <input
-                required
-                value={shippingAddress}
-                onChange={(e) => setShippingAddress(e.target.value)}
-                className="w-full border border-black px-2.5 py-2 text-xs"
-              />
-            </div>
+          <div className="space-y-3">
+            {/* Global Country Selector (same as CheckoutPage) */}
             <div>
-              <label className="block font-mono text-[10px] uppercase mb-1">City / Province</label>
-              <input
-                value={shippingCity}
-                onChange={(e) => setShippingCity(e.target.value)}
-                placeholder="TP.HCM"
-                className="w-full border border-black px-2.5 py-2 text-xs"
-              />
+              <label
+                htmlFor="admin-co-country"
+                className="block font-mono text-[10px] font-bold uppercase tracking-[0.05em] text-[#333333] mb-1.5"
+              >
+                Quốc gia / Khu vực <span className="text-red-700">*</span>
+              </label>
+              <select
+                id="admin-co-country"
+                value={countryId}
+                onChange={(e) => handleCountryChange(e.target.value)}
+                className="w-full rounded-none shadow-none border-0 bg-[#F5F5F5] focus:bg-[#EFEFEF] px-3.5 py-2.5 text-sm font-medium text-[#111111] focus:outline-none cursor-pointer transition-colors"
+              >
+                {countryOptions.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.code === 'VN' ? 'Vietnam (Việt Nam)' : `${c.name} (${c.code})`}
+                  </option>
+                ))}
+              </select>
             </div>
+
+            {isVietnam ? (
+              <>
+                <div className="space-y-1.5">
+                  <AddressAutocomplete
+                    key={addressResetKey}
+                    id="admin-co-region"
+                    value={selectedLocation}
+                    required={!savedUserCity.trim()}
+                    onSelect={(loc) => {
+                      setSelectedLocation(loc);
+                      if (loc) setSavedUserCity('');
+                    }}
+                  />
+                  {savedUserCity.trim() && !selectedLocation && (
+                    <p className="font-mono text-[10px] text-[#555555]">
+                      Khu vực đã lưu: <span className="text-black font-bold">{savedUserCity}</span>{' '}
+                      (chọn Tỉnh/TP &amp; Phường/Xã ở trên nếu muốn thay đổi)
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="admin-co-street"
+                    className="block font-mono text-[10px] font-bold uppercase tracking-[0.05em] text-[#333333] mb-1.5"
+                  >
+                    Địa chỉ, tên đường <span className="text-red-700">*</span>
+                  </label>
+                  <input
+                    id="admin-co-street"
+                    type="text"
+                    required
+                    value={shippingAddress}
+                    onChange={(e) => setShippingAddress(e.target.value)}
+                    placeholder="Nhập số nhà, tên đường (vd: 86 Thống Nhất)..."
+                    className="w-full rounded-none shadow-none border-0 bg-[#F5F5F5] focus:bg-[#EFEFEF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6E6D68] focus:outline-none transition-colors"
+                  />
+                </div>
+              </>
+            ) : (
+              <>
+                <div>
+                  <label
+                    htmlFor="admin-co-street"
+                    className="block font-mono text-[10px] font-bold uppercase tracking-[0.05em] text-[#333333] mb-1.5"
+                  >
+                    Địa chỉ, tên đường / Street Address <span className="text-red-700">*</span>
+                  </label>
+                  <input
+                    id="admin-co-street"
+                    type="text"
+                    required
+                    value={shippingAddress}
+                    onChange={(e) => setShippingAddress(e.target.value)}
+                    placeholder="Street address, apartment, suite..."
+                    className="w-full rounded-none shadow-none border-0 bg-[#F5F5F5] focus:bg-[#EFEFEF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6E6D68] focus:outline-none transition-colors"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="admin-co-intl-region"
+                    className="block font-mono text-[10px] font-bold uppercase tracking-[0.05em] text-[#333333] mb-1.5"
+                  >
+                    Thành phố / Bang / Mã bưu điện <span className="text-red-700">*</span>
+                  </label>
+                  <input
+                    id="admin-co-intl-region"
+                    type="text"
+                    required
+                    value={intlRegion}
+                    onChange={(e) => setIntlRegion(e.target.value)}
+                    placeholder="City, State/Province, Postal Code"
+                    className="w-full rounded-none shadow-none border-0 bg-[#F5F5F5] focus:bg-[#EFEFEF] px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6E6D68] focus:outline-none transition-colors"
+                  />
+                </div>
+              </>
+            )}
           </div>
 
           <div className="border border-black p-3 space-y-3 bg-[#FAFAFA]">

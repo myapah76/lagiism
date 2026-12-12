@@ -75,6 +75,13 @@ export const adminService = {
     return apiPost<OrderDto>(`${API_ENDPOINTS.ADMIN.ORDERS}/${orderId}/payment/sync`);
   },
 
+  markOrderPaid(
+    orderId: number,
+    payload: { paymentProofImageUrl: string; paymentProofPublicId?: string }
+  ): Promise<OrderDto> {
+    return apiPost<OrderDto>(`${API_ENDPOINTS.ADMIN.ORDERS}/${orderId}/payment/mark-paid`, payload);
+  },
+
   listPlatforms(): Promise<OrderPlatformDto[]> {
     return apiGet<OrderPlatformDto[]>(API_ENDPOINTS.ADMIN.PLATFORMS);
   },

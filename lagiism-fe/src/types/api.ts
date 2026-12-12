@@ -53,6 +53,8 @@ export interface OrderDto {
   payosBankBin?: string | null;
   payosExpiredAt?: string | null;
   paidAt?: string | null;
+  paymentProofImageUrl?: string | null;
+  paymentProofPublicId?: string | null;
   totalVnd: number;
   voucherCode?: string | null;
   discountVnd?: number;
