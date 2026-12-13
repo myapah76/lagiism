@@ -47,6 +47,9 @@ public class EmailServiceImpl implements EmailService {
     @Value("${app.frontend-url:http://localhost:5173}")
     private String frontendUrl;
 
+    @Value("${app.mail.order-paid-notify-email:lagiism@gmail.com}")
+    private String orderPaidNotifyEmail;
+
     @Transactional(readOnly = true)
     public Optional<SmtpConfigDto> getConfig() {
         return smtpConfigRepository.findTopByOrderByIdAsc().map(smtpConfigMapper::toDto);
@@ -150,6 +153,42 @@ public class EmailServiceImpl implements EmailService {
             log.info("Sent order-created email to {} for order {}", toEmail, order.getOrderCode());
         } catch (Exception e) {
             log.error("Failed to send order-created email to {} for order {}: {}", toEmail, order.getOrderCode(), e.getMessage());
+        }
+    }
+
+    @Override
+    public void sendAdminOrderPaidNotification(Order order, String orderDetailUrl) {
+        if (order == null || orderPaidNotifyEmail == null || orderPaidNotifyEmail.isBlank()) {
+            return;
+        }
+        Optional<SmtpConfig> configOpt = smtpConfigRepository.findTopByOrderByIdAsc();
+        if (configOpt.isEmpty() || !configOpt.get().isEnabled()) {
+            log.warn("SMTP is not configured or disabled; skipping admin paid notification for {}", order.getOrderCode());
+            return;
+        }
+
+        SmtpConfig config = configOpt.get();
+        JavaMailSenderImpl mailSender = buildMailSender(config);
+        String customLogoUrl = resolvePublicLogoUrl();
+        Context ctx = buildOrderEmailContext(order, orderDetailUrl, customLogoUrl);
+        String htmlBody = templateEngine.process("email/order-created", ctx);
+
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, MimeMessageHelper.MULTIPART_MODE_RELATED, StandardCharsets.UTF_8.name());
+            helper.setFrom(config.getFromEmail(), config.getFromName());
+            helper.setTo(orderPaidNotifyEmail.trim());
+            String recipientLabel = order.getRecipientName() != null && !order.getRecipientName().isBlank()
+                    ? " — " + order.getRecipientName().trim()
+                    : "";
+            helper.setSubject("[LAGIISM] Đơn hàng mới đã thanh toán #" + order.getOrderCode() + recipientLabel);
+            helper.setText(htmlBody, true);
+            attachInlineLogoIfNeeded(helper, customLogoUrl);
+            mailSender.send(message);
+            log.info("Sent admin paid-order notification to {} for order {}", orderPaidNotifyEmail.trim(), order.getOrderCode());
+        } catch (Exception e) {
+            log.error("Failed to send admin paid-order notification to {} for order {}: {}",
+                    orderPaidNotifyEmail.trim(), order.getOrderCode(), e.getMessage());
         }
     }
 

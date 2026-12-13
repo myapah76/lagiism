@@ -13,6 +13,7 @@ public interface EmailService {
     void sendPasswordResetOtp(String toEmail, String otpCode, int expiryMinutes);
     String renderOrderConfirmationHtml(Order order, String orderDetailUrl);
     void sendOrderCreatedEmail(Order order, String orderDetailUrl);
+    void sendAdminOrderPaidNotification(Order order, String orderDetailUrl);
     String renderOrderCancelledHtml(Order order);
     void sendOrderCancelledEmail(Order order);
     void sendOrderCompletedEmail(Order order);

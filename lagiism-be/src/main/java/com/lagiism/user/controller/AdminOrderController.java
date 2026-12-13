@@ -75,4 +75,10 @@ public class AdminOrderController {
         return ApiResponse.ok("Order marked as paid",
                 userProfileService.markOrderPaidByAdmin(id, request, authentication.getName()));
     }
+
+    @DeleteMapping("/{id}")
+    public ApiResponse<Void> deleteOrder(@PathVariable Long id, Authentication authentication) {
+        userProfileService.deleteOrderByAdmin(id, authentication.getName());
+        return ApiResponse.ok("Order permanently deleted", null);
+    }
 }
