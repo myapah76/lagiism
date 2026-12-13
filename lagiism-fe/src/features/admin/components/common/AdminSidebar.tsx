@@ -10,6 +10,7 @@ export type AdminTab =
   | 'CMS'
   | 'CMS_ABOUT'
   | 'CMS_FOOTER'
+  | 'CMS_POLICIES'
   | 'CMS_SIZE_GUIDES'
   | 'CMS_SHOP_THE_SET'
   | 'ACCOUNTS'
@@ -243,6 +244,7 @@ export function AdminSidebar({
                 activeTab === 'CMS' ||
                 activeTab === 'CMS_ABOUT' ||
                 activeTab === 'CMS_FOOTER' ||
+                activeTab === 'CMS_POLICIES' ||
                 activeTab === 'CMS_SIZE_GUIDES' ||
                 activeTab === 'CMS_SHOP_THE_SET'
                   ? 'bg-black text-white border-black'
@@ -293,6 +295,17 @@ export function AdminSidebar({
                   }`}
                 >
                   FOOTER &amp; CONTACT
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onGoToTab('CMS_POLICIES')}
+                  className={`text-left px-3 py-1.5 font-mono text-[11px] uppercase border cursor-pointer transition-colors ${
+                    activeTab === 'CMS_POLICIES'
+                      ? 'bg-black text-white border-black font-bold'
+                      : 'bg-[#F4F4F4] text-black border-[#E0E0E0] hover:border-black'
+                  }`}
+                >
+                  POLICIES
                 </button>
                 <button
                   type="button"
