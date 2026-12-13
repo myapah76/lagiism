@@ -33,6 +33,11 @@ const PolicyPage = lazy(() =>
     default: m.PolicyPage,
   }))
 );
+const VouchersPage = lazy(() =>
+  import('../../features/vouchers/pages/VouchersPage').then((m) => ({
+    default: m.VouchersPage,
+  }))
+);
 
 export function AppRoutes() {
   return (
@@ -49,6 +54,7 @@ export function AppRoutes() {
           <Route path="/about" element={<StorefrontApp />} />
           <Route path="/profile" element={<StorefrontApp />} />
           <Route path="/checkout" element={<CheckoutPage />} />
+          <Route path="/vouchers" element={<VouchersPage />} />
           <Route path="/policies/:slug" element={<PolicyPage />} />
           <Route path="/order/:orderCode" element={<OrderDetailPage />} />
           <Route path="/login" element={<UserAuthPage initialMode="LOGIN" />} />

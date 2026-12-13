@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Product, SizeOption } from '../../../types/store';
@@ -37,6 +37,8 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
     product.sizes.includes('2') ? '2' : product.sizes[0] || '2'
   );
   const [showSizeGuide, setShowSizeGuide] = useState(false);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const mobileGalleryRef = useRef<HTMLDivElement | null>(null);
 
   const activeSizeGuide = useMemo(
     () => findSizeGuideForCategory(sizeGuides, product.category),
@@ -63,6 +65,10 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   useEffect(() => {
     window.scrollTo({ top: 0 });
     setSelectedSize(product.sizes.includes('2') ? '2' : product.sizes[0] || '2');
+    setActiveImageIndex(0);
+    if (mobileGalleryRef.current) {
+      mobileGalleryRef.current.scrollTo({ left: 0 });
+    }
   }, [product.id, product.sizes]);
 
   // Seed related products into client cache & preload their view 1 hero images
@@ -100,20 +106,65 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
 
       {/* Edge-to-Edge Zero-Gap 2-Column Editorial Split */}
       <div className="w-full grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-0 border-0 rounded-none items-start">
-        {/* Left: Free-Scrolling Full-Bleed Stacked Gallery (No Scroll Snap, No Inner Scroll Container) */}
-        <div className="w-full flex flex-col gap-0 border-0 rounded-none bg-[#F4F4F4]">
-          {images.map((src, idx) => (
-            <img
-              key={`${src}-slide-${idx}`}
-              src={src}
-              alt={`${product.name} view ${idx + 1}`}
-              loading={idx === 0 ? 'eager' : 'lazy'}
-              decoding={idx === 0 ? 'sync' : 'async'}
-              fetchPriority={idx === 0 ? 'high' : 'auto'}
-              referrerPolicy="no-referrer"
-              className="w-full h-auto block object-cover border-0 rounded-none"
-            />
-          ))}
+        {/* Left: Horizontal Swipe Carousel on Mobile (< lg), Full-Bleed Vertical Stack on Desktop (lg+) */}
+        <div className="w-full relative border-0 rounded-none bg-[#F4F4F4]">
+          <div
+            ref={mobileGalleryRef}
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              if (el.clientWidth > 0) {
+                const idx = Math.round(el.scrollLeft / el.clientWidth);
+                setActiveImageIndex(Math.min(Math.max(idx, 0), Math.max(images.length - 1, 0)));
+              }
+            }}
+            className="w-full flex flex-row overflow-x-auto snap-x snap-mandatory scroll-smooth lg:flex-col lg:overflow-visible lg:snap-none gap-0 border-0 rounded-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {images.map((src, idx) => (
+              <div
+                key={`${src}-slide-${idx}`}
+                className="w-full shrink-0 snap-start lg:shrink lg:snap-align-none"
+              >
+                <img
+                  src={src}
+                  alt={`${product.name} view ${idx + 1}`}
+                  loading={idx === 0 ? 'eager' : 'lazy'}
+                  decoding={idx === 0 ? 'sync' : 'async'}
+                  fetchPriority={idx === 0 ? 'high' : 'auto'}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-auto block object-cover border-0 rounded-none"
+                />
+              </div>
+            ))}
+          </div>
+
+          {images.length > 1 && (
+            <div className="lg:hidden flex items-center justify-between px-4 py-2.5 bg-[#F4F3EF]">
+              <div className="flex items-center gap-1.5">
+                {images.map((_, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    aria-label={`View image ${idx + 1}`}
+                    onClick={() => {
+                      setActiveImageIndex(idx);
+                      if (mobileGalleryRef.current) {
+                        mobileGalleryRef.current.scrollTo({
+                          left: idx * mobileGalleryRef.current.clientWidth,
+                          behavior: 'smooth',
+                        });
+                      }
+                    }}
+                    className={`h-1 transition-all cursor-pointer border-0 rounded-none ${
+                      activeImageIndex === idx ? 'w-5 bg-[#111111]' : 'w-2 bg-[#C8C5BC]'
+                    }`}
+                  />
+                ))}
+              </div>
+              <span className="font-mono text-[10px] font-normal uppercase tracking-[0.08em] text-[#555555]">
+                {activeImageIndex + 1} / {images.length}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Right: Sticky Product Panel */}
@@ -319,13 +370,13 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
         </div>
       </div>
 
-      {/* Related Archive Items (Borderless) */}
+      {/* Related Archive Items (Horizontal Swipe on Mobile, 4-Col Grid on Desktop) */}
       {relatedProducts.length > 0 && (
         <div className="w-full px-4 md:px-6 mt-14 border-0 rounded-none">
-          <h2 className="text-lg font-black uppercase tracking-[-0.02em] pb-3 border-0 rounded-none">
+          <h2 className="text-lg font-normal uppercase tracking-[0.04em] pb-3 border-0 rounded-none">
             YOU MAY LIKE
           </h2>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-4 border-0 rounded-none">
+          <div className="flex flex-row overflow-x-auto snap-x snap-mandatory gap-3 pb-2 lg:grid lg:grid-cols-4 lg:gap-4 lg:overflow-visible lg:snap-none mt-4 border-0 rounded-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {relatedProducts.slice(0, 4).map((item) => (
               <Link
                 key={item.id}
@@ -340,7 +391,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                   cacheSingleProduct(item);
                   onSelectProduct(item);
                 }}
-                className="border-0 rounded-none bg-transparent text-left cursor-pointer group block"
+                className="w-[68vw] sm:w-[44vw] shrink-0 snap-start lg:w-auto lg:shrink border-0 rounded-none bg-transparent text-left cursor-pointer group block"
               >
                 <div className="aspect-[3/4] bg-[#EAE8E1] overflow-hidden border-0 rounded-none">
                   <img

@@ -22,6 +22,7 @@ import {
 import { AdminAccountsPanel } from '../components/accounts/AdminAccountsPanel';
 import { AdminCatalogPanel } from '../components/catalog/AdminCatalogPanel';
 import { AdminCmsPanel } from '../components/cms/AdminCmsPanel';
+import { AdminPoliciesPanel } from '../components/cms/AdminPoliciesPanel';
 import { AdminShopTheSetPanel } from '../components/cms/AdminShopTheSetPanel';
 import { AdminSidebar, AdminTab } from '../components/common/AdminSidebar';
 import { AdminDatabasePanel } from '../components/database/AdminDatabasePanel';
@@ -42,6 +43,7 @@ const ADMIN_TAB_ROUTES: Record<AdminTab, string> = {
   CMS: '/admin/cms',
   CMS_ABOUT: '/admin/cms/about',
   CMS_FOOTER: '/admin/cms/footer',
+  CMS_POLICIES: '/admin/cms/policies',
   CMS_SIZE_GUIDES: '/admin/cms/size-guides',
   CMS_SHOP_THE_SET: '/admin/cms/shop-the-set',
   SMTP: '/admin/integrations/smtp',
@@ -80,6 +82,9 @@ function parseAdminRoute(pathname: string): {
   }
   if (normalized === '/admin/cms/footer') {
     return { tab: 'CMS_FOOTER', catalogSection: 'PRODUCTS' };
+  }
+  if (normalized === '/admin/cms/policies') {
+    return { tab: 'CMS_POLICIES', catalogSection: 'PRODUCTS' };
   }
   if (normalized === '/admin/cms/size-guides') {
     return { tab: 'CMS_SIZE_GUIDES', catalogSection: 'PRODUCTS' };
@@ -120,6 +125,7 @@ export function AdminDashboardPage() {
     activeTab === 'CMS' ||
     activeTab === 'CMS_ABOUT' ||
     activeTab === 'CMS_FOOTER' ||
+    activeTab === 'CMS_POLICIES' ||
     activeTab === 'CMS_SIZE_GUIDES' ||
     activeTab === 'CMS_SHOP_THE_SET';
   const [cmsMenuOpen, setCmsMenuOpen] = useState(isCmsTab);
@@ -387,6 +393,10 @@ export function AdminDashboardPage() {
 
         {activeTab === 'CMS_FOOTER' && (
           <AdminCmsPanel homepage={homepage} onRefresh={loadHomepage} section="FOOTER" />
+        )}
+
+        {activeTab === 'CMS_POLICIES' && (
+          <AdminPoliciesPanel homepage={homepage} onRefresh={loadHomepage} />
         )}
 
         {activeTab === 'CMS_SIZE_GUIDES' && (

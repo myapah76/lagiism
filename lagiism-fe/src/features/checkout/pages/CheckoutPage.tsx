@@ -979,9 +979,17 @@ export function CheckoutPage() {
 
                   {publicVouchers.length > 0 && (
                     <div className="space-y-2 pt-1">
-                      <p className="text-[10px] uppercase tracking-[0.06em] text-[#6E6D68]">
-                        Ưu đãi dành cho bạn
-                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[10px] uppercase tracking-[0.06em] text-[#6E6D68]">
+                          Ưu đãi dành cho bạn
+                        </p>
+                        <Link
+                          to="/vouchers"
+                          className="text-[10px] uppercase tracking-[0.06em] text-[#111111] underline underline-offset-4 hover:text-[#9E3E24] transition-colors"
+                        >
+                          Xem chi tiết ưu đãi
+                        </Link>
+                      </div>
                       {publicVouchers.map((v) => {
                         const missingCats = (v.requiredCategories || []).filter(
                           (cat) => !presentCategories.has(cat.toUpperCase())
@@ -995,7 +1003,7 @@ export function CheckoutPage() {
                         return (
                           <div
                             key={v.id}
-                            className={`p-3 border flex items-start justify-between gap-3 ${
+                            className={`p-3 border flex items-center justify-between gap-3 ${
                               isApplied
                                 ? 'border-emerald-700 bg-emerald-50/60'
                                 : isEligible
@@ -1003,7 +1011,7 @@ export function CheckoutPage() {
                                   : 'border-black/10 bg-[#F5F5F5]/70'
                             }`}
                           >
-                            <div className="space-y-1 min-w-0">
+                            <div className="space-y-0.5 min-w-0">
                               <div className="flex items-center gap-2 flex-wrap">
                                 <span className="font-mono text-[11px] font-bold uppercase text-[#111111]">
                                   {v.code}
@@ -1014,19 +1022,7 @@ export function CheckoutPage() {
                                     : `-${formatVND(v.discountValue)}`}
                                 </span>
                               </div>
-                              <p className="text-xs text-[#111111]">{v.title}</p>
-                              {v.description && (
-                                <p className="text-[11px] text-[#555555] leading-snug">
-                                  {v.description}
-                                </p>
-                              )}
-                              {!isEligible && (
-                                <p className="text-[10px] text-[#9E3E24]">
-                                  {missingCats.length > 0
-                                    ? `Cần thêm ít nhất 1 sản phẩm: ${missingCats.join(', ')}`
-                                    : `Cần thêm ${formatVND(v.minOrderVnd - itemsSubtotal)} để đạt đơn tối thiểu`}
-                                </p>
-                              )}
+                              <p className="text-xs text-[#111111] truncate">{v.title}</p>
                             </div>
 
                             <button
