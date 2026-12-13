@@ -55,6 +55,7 @@ export const Footer: React.FC<FooterProps> = ({ settings, categories = [] }) => 
       { label: 'Home', to: '/' },
       { label: 'Shop All', to: '/shop' },
       ...liveCategoryLinks,
+      { label: 'Vouchers', to: '/vouchers' },
       { label: 'About LAGIISM', to: '/about' },
     ];
   }, [categories]);
