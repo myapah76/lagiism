@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { AlertTriangle, CheckCircle2, ExternalLink, ImagePlus, Pencil, Truck, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ExternalLink, ImagePlus, Pencil, Trash2, Truck, X } from 'lucide-react';
 import { DragEvent, FormEvent, useEffect, useState } from 'react';
 import { PaymentQrCard } from '../../../payment/components/PaymentQrCard';
 import { adminService } from '../../../../services/admin.service';
@@ -21,12 +21,14 @@ interface AdminOrderDetailModalProps {
   order: OrderDto | null;
   onClose: () => void;
   onUpdated: (updated: OrderDto, message: string) => void;
+  onDeleted?: (orderId: number, orderCode: string) => void;
 }
 
 export function AdminOrderDetailModal({
   order,
   onClose,
   onUpdated,
+  onDeleted,
 }: AdminOrderDetailModalProps) {
   const currentUser = useAuthStore((s) => s.user);
   const isAdmin =
@@ -53,6 +55,10 @@ export function AdminOrderDetailModal({
   const [draggingProof, setDraggingProof] = useState(false);
   const [markingPaid, setMarkingPaid] = useState(false);
   const [proofUploadError, setProofUploadError] = useState<string | null>(null);
+  const [pendingConfirmDelete, setPendingConfirmDelete] = useState(false);
+  const [deleteConfirmInput, setDeleteConfirmInput] = useState('');
+  const [deletingOrder, setDeletingOrder] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [localNotice, setLocalNotice] = useState<string | null>(null);
 
@@ -73,6 +79,9 @@ export function AdminOrderDetailModal({
     setProofImageUrl('');
     setProofPublicId('');
     setProofUploadError(null);
+    setPendingConfirmDelete(false);
+    setDeleteConfirmInput('');
+    setDeleteError(null);
     setLocalError(null);
     setLocalNotice(null);
   }, [
@@ -92,7 +101,9 @@ export function AdminOrderDetailModal({
     document.body.style.overflow = 'hidden';
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (pendingConfirmMarkPaid) {
+        if (pendingConfirmDelete) {
+          setPendingConfirmDelete(false);
+        } else if (pendingConfirmMarkPaid) {
           setPendingConfirmMarkPaid(false);
         } else if (pendingConfirmCustomerSave) {
           setPendingConfirmCustomerSave(false);
@@ -108,7 +119,7 @@ export function AdminOrderDetailModal({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [order, pendingConfirmMarkPaid, pendingConfirmStatus, pendingConfirmCustomerSave, onClose]);
+  }, [order, pendingConfirmDelete, pendingConfirmMarkPaid, pendingConfirmStatus, pendingConfirmCustomerSave, onClose]);
 
   // Allow Ctrl+V / Cmd+V pasting a payment proof screenshot directly when the Mark Paid alert is open
   useEffect(() => {
@@ -322,6 +333,33 @@ export function AdminOrderDetailModal({
       );
     } finally {
       setMarkingPaid(false);
+    }
+  };
+
+  const executeDeleteOrder = async () => {
+    if (deleteConfirmInput.trim().toUpperCase() !== order.orderCode.toUpperCase()) {
+      setDeleteError(`Please type "${order.orderCode}" exactly to confirm permanent deletion.`);
+      return;
+    }
+    setDeletingOrder(true);
+    setDeleteError(null);
+    try {
+      await adminService.deleteOrder(order.id);
+      setPendingConfirmDelete(false);
+      setDeleteConfirmInput('');
+      if (onDeleted) {
+        onDeleted(order.id, order.orderCode);
+      } else {
+        onClose();
+      }
+    } catch (err) {
+      setDeleteError(
+        axios.isAxiosError(err)
+          ? err.response?.data?.message || 'Failed to delete order.'
+          : 'Failed to delete order.'
+      );
+    } finally {
+      setDeletingOrder(false);
     }
   };
 
@@ -749,16 +787,34 @@ export function AdminOrderDetailModal({
               })}
             </div>
 
-            {currentStatus !== 'CANCELLED' && (
-              <button
-                type="button"
-                disabled={updatingStatus}
-                onClick={() => handleRequestStatusChange('CANCELLED')}
-                className="px-4 py-2 font-mono text-[11px] font-bold uppercase border border-red-700 text-red-700 bg-white hover:bg-red-700 hover:text-white transition-colors cursor-pointer"
-              >
-                CANCEL ORDER
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {currentStatus !== 'CANCELLED' && (
+                <button
+                  type="button"
+                  disabled={updatingStatus}
+                  onClick={() => handleRequestStatusChange('CANCELLED')}
+                  className="px-4 py-2 font-mono text-[11px] font-bold uppercase border border-red-700 text-red-700 bg-white hover:bg-red-700 hover:text-white transition-colors cursor-pointer"
+                >
+                  CANCEL ORDER
+                </button>
+              )}
+
+              {isAdmin && (
+                <button
+                  type="button"
+                  disabled={updatingStatus || deletingOrder}
+                  onClick={() => {
+                    setDeleteConfirmInput('');
+                    setDeleteError(null);
+                    setPendingConfirmDelete(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 font-mono text-[11px] font-bold uppercase border-2 border-red-700 bg-red-700 text-white hover:bg-red-800 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <Trash2 size={12} aria-hidden="true" />
+                  <span>DELETE ORDER</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -1010,6 +1066,99 @@ export function AdminOrderDetailModal({
               >
                 OFF
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* HIGH-ALERT Permanent Order Deletion Modal (Admin-Only, requires typing exact Order Code) */}
+      {pendingConfirmDelete && isAdmin && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-md bg-white text-black border-2 border-red-700 shadow-2xl overflow-hidden">
+            {/* High-Alert Red Banner Header */}
+            <div className="bg-red-700 text-white px-5 py-3.5 flex items-center gap-2.5">
+              <AlertTriangle size={20} className="shrink-0" aria-hidden="true" />
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-red-100">
+                  HIGH ALERT // IRREVERSIBLE DATABASE ACTION
+                </p>
+                <h4 className="font-mono text-sm font-black uppercase tracking-[0.02em]">
+                  PERMANENTLY DELETE ORDER
+                </h4>
+              </div>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <p className="text-xs text-[#222222] leading-relaxed">
+                You are about to <strong className="text-red-700 uppercase">permanently erase</strong>{' '}
+                order <strong className="font-mono">{order.orderCode}</strong> and all of its line
+                items from the database. This action <strong>cannot be undone</strong>.
+              </p>
+
+              <div className="border border-red-200 bg-red-50 px-3.5 py-2.5 space-y-1 font-mono text-[11px] text-red-950">
+                <p>
+                  <span className="text-red-700">ORDER:</span> <strong>{order.orderCode}</strong>
+                </p>
+                <p>
+                  <span className="text-red-700">CUSTOMER:</span> {order.recipientName} (
+                  {order.recipientPhone})
+                </p>
+                <p>
+                  <span className="text-red-700">TOTAL:</span> {formatVND(order.totalVnd)} ·{' '}
+                  {order.status} / {order.paymentStatus || 'PENDING'}
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="delete-order-confirm-code"
+                  className="block font-mono text-[10px] font-bold uppercase text-[#333333]"
+                >
+                  TYPE <span className="text-red-700">{order.orderCode}</span> TO CONFIRM:
+                </label>
+                <input
+                  id="delete-order-confirm-code"
+                  type="text"
+                  autoComplete="off"
+                  value={deleteConfirmInput}
+                  onChange={(e) => {
+                    setDeleteConfirmInput(e.target.value);
+                    if (deleteError) setDeleteError(null);
+                  }}
+                  placeholder={order.orderCode}
+                  className="w-full border-2 border-red-700/60 focus:border-red-700 bg-[#FAFAFA] px-3 py-2 font-mono text-xs uppercase text-black focus:outline-none"
+                />
+                {deleteError && (
+                  <p className="font-mono text-[11px] text-red-700">{deleteError}</p>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#E0E0E0]">
+                <button
+                  type="button"
+                  disabled={deletingOrder}
+                  onClick={() => setPendingConfirmDelete(false)}
+                  className="border border-black bg-white text-black px-4 py-2.5 font-mono text-xs font-bold uppercase hover:bg-[#F4F4F4] cursor-pointer disabled:opacity-50"
+                >
+                  CANCEL
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    deletingOrder ||
+                    deleteConfirmInput.trim().toUpperCase() !== order.orderCode.toUpperCase()
+                  }
+                  onClick={executeDeleteOrder}
+                  className="inline-flex items-center gap-1.5 bg-red-700 text-white px-5 py-2.5 font-mono text-xs font-bold uppercase hover:bg-red-800 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <Trash2 size={13} aria-hidden="true" />
+                  <span>{deletingOrder ? 'DELETING...' : 'DELETE PERMANENTLY'}</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

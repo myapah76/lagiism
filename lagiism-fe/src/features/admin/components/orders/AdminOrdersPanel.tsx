@@ -617,6 +617,11 @@ export function AdminOrdersPanel({
           setNotice(msg);
           onRefresh();
         }}
+        onDeleted={(_orderId, orderCode) => {
+          setSelectedOrderId(null);
+          setNotice(`Order ${orderCode} permanently deleted.`);
+          onRefresh();
+        }}
       />
 
       <CreateOrderModal

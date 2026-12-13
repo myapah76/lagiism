@@ -82,6 +82,10 @@ export const adminService = {
     return apiPost<OrderDto>(`${API_ENDPOINTS.ADMIN.ORDERS}/${orderId}/payment/mark-paid`, payload);
   },
 
+  deleteOrder(orderId: number): Promise<void> {
+    return apiDelete(`${API_ENDPOINTS.ADMIN.ORDERS}/${orderId}`);
+  },
+
   listPlatforms(): Promise<OrderPlatformDto[]> {
     return apiGet<OrderPlatformDto[]>(API_ENDPOINTS.ADMIN.PLATFORMS);
   },
