@@ -129,6 +129,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/me", "/api/auth/logout", "/api/auth/change-password").authenticated()
                         .requestMatchers("/api/user/**").hasAnyRole("USER", "STAFF", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/admin/orders/*/payment/mark-paid").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/admin/orders/*").hasRole("ADMIN")
                         .requestMatchers("/api/admin/**").hasAnyRole("ADMIN", "STAFF")
                         .anyRequest().authenticated()
                 )

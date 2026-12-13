@@ -275,10 +275,12 @@ public class UserProfileServiceImpl implements UserProfileService {
         String previousStatus = order.getStatus();
         String nextStatus = normalizeStatus(request.status());
         order.setStatus(nextStatus);
+        boolean codTransitionedToPaid = false;
         if ("DELIVERED".equals(nextStatus) && "COD".equalsIgnoreCase(order.getPaymentMethod())
                 && !"PAID".equalsIgnoreCase(order.getPaymentStatus())) {
             order.setPaymentStatus("PAID");
             order.setPaidAt(Instant.now());
+            codTransitionedToPaid = true;
         }
         if ("CANCELLED".equals(nextStatus) && !"PAID".equalsIgnoreCase(order.getPaymentStatus())) {
             if (order.getPayosOrderCode() != null) {
@@ -295,6 +297,9 @@ public class UserProfileServiceImpl implements UserProfileService {
             emailService.sendOrderCreatedEmail(saved, buildOrderDetailUrl(saved));
         } else if ("CANCELLED".equals(nextStatus) && !"CANCELLED".equalsIgnoreCase(previousStatus)) {
             emailService.sendOrderCancelledEmail(saved);
+        }
+        if (codTransitionedToPaid) {
+            emailService.sendAdminOrderPaidNotification(saved, buildOrderDetailUrl(saved));
         }
         return mapper.toOrderDto(saved);
     }
@@ -336,7 +341,9 @@ public class UserProfileServiceImpl implements UserProfileService {
             Order saved = orderRepository.save(order);
             auditLogService.record("payos-webhook", "ORDER_PAID", "ORDER", saved.getOrderCode(),
                     "PayOS payment confirmed for orderCode=" + payosOrderCode);
-            emailService.sendOrderCreatedEmail(saved, buildOrderDetailUrl(saved));
+            String detailUrl = buildOrderDetailUrl(saved);
+            emailService.sendOrderCreatedEmail(saved, detailUrl);
+            emailService.sendAdminOrderPaidNotification(saved, detailUrl);
         });
     }
 
@@ -467,9 +474,27 @@ public class UserProfileServiceImpl implements UserProfileService {
         auditLogService.record(actorEmail, "ORDER_MARKED_PAID_BY_ADMIN", "ORDER", saved.getOrderCode(),
                 "Manually marked PAID by admin with proof: " + proofUrl);
         if (!alreadyPaid) {
-            emailService.sendOrderCreatedEmail(saved, buildOrderDetailUrl(saved));
+            String detailUrl = buildOrderDetailUrl(saved);
+            emailService.sendOrderCreatedEmail(saved, detailUrl);
+            emailService.sendAdminOrderPaidNotification(saved, detailUrl);
         }
         return mapper.toOrderDto(saved);
+    }
+
+    @Transactional
+    public void deleteOrderByAdmin(Long orderId, String actorEmail) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + orderId));
+        if (!"PAID".equalsIgnoreCase(order.getPaymentStatus()) && order.getPayosOrderCode() != null) {
+            payOsService.cancelPaymentLink(order.getPayosOrderCode(), "Order permanently deleted by admin");
+        }
+        String code = order.getOrderCode();
+        String summary = "Deleted order " + code + " (status=" + order.getStatus()
+                + ", paymentStatus=" + order.getPaymentStatus()
+                + ", recipient=" + order.getRecipientName()
+                + ", totalVnd=" + order.getTotalVnd() + ")";
+        orderRepository.delete(order);
+        auditLogService.record(actorEmail, "ORDER_DELETED_BY_ADMIN", "ORDER", code, summary);
     }
 
     private Order syncOrderPaymentInternal(Order order, boolean generateIfMissing) {
@@ -522,7 +547,9 @@ public class UserProfileServiceImpl implements UserProfileService {
         });
         Order saved = orderRepository.save(order);
         if (transitionedToPaid[0]) {
-            emailService.sendOrderCreatedEmail(saved, buildOrderDetailUrl(saved));
+            String detailUrl = buildOrderDetailUrl(saved);
+            emailService.sendOrderCreatedEmail(saved, detailUrl);
+            emailService.sendAdminOrderPaidNotification(saved, detailUrl);
         }
         return saved;
     }

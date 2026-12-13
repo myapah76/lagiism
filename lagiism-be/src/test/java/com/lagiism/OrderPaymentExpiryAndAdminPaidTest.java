@@ -103,6 +103,7 @@ class OrderPaymentExpiryAndAdminPaidTest {
                 contains("123456789")
         );
         verify(emailService, never()).sendOrderCreatedEmail(any(), any());
+        verify(emailService, never()).sendAdminOrderPaidNotification(any(), any());
     }
 
     @Test
@@ -206,5 +207,37 @@ class OrderPaymentExpiryAndAdminPaidTest {
                 contains("proof.jpg")
         );
         verify(emailService).sendOrderCreatedEmail(eq(order), anyString());
+        verify(emailService).sendAdminOrderPaidNotification(eq(order), anyString());
+    }
+
+    @Test
+    void deleteOrderByAdminCancelsPendingQrDeletesOrderAndLogsAudit() {
+        Order order = Order.builder()
+                .id(5L)
+                .orderCode("LG-20261213-0005")
+                .status("CANCELLED")
+                .paymentMethod("BANK")
+                .paymentStatus("EXPIRED")
+                .payosOrderCode(777888999L)
+                .totalVnd(600_000L)
+                .recipientName("Test Delete")
+                .recipientPhone("0901234567")
+                .shippingAddress("86 Thong Nhat")
+                .items(new ArrayList<>())
+                .build();
+
+        when(orderRepository.findById(5L)).thenReturn(Optional.of(order));
+
+        service.deleteOrderByAdmin(5L, "admin@lagiism.com");
+
+        verify(payOsService).cancelPaymentLink(eq(777888999L), contains("deleted by admin"));
+        verify(orderRepository).delete(order);
+        verify(auditLogService).record(
+                eq("admin@lagiism.com"),
+                eq("ORDER_DELETED_BY_ADMIN"),
+                eq("ORDER"),
+                eq("LG-20261213-0005"),
+                contains("600000")
+        );
     }
 }

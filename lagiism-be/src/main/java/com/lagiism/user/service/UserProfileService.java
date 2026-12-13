@@ -21,6 +21,7 @@ public interface UserProfileService {
     OrderDto cancelUnpaidOrder(String orderCode, String token);
     OrderDto syncOrGeneratePayosAdmin(Long orderId, String actorEmail);
     OrderDto markOrderPaidByAdmin(Long orderId, MarkOrderPaidRequest request, String actorEmail);
+    void deleteOrderByAdmin(Long orderId, String actorEmail);
     int expireOverduePaymentQrs();
     OrderDto updateOrderTracking(Long orderId, UpdateOrderTrackingRequest request, String actorEmail);
     OrderDto updateOrderCustomerInfo(Long orderId, UpdateOrderCustomerInfoRequest request, String actorEmail);

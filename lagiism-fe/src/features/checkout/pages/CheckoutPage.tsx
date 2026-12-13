@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { ArrowLeft, CheckCircle2, Clock, Lock, ShoppingBag, Tag, Truck } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Clock, Lock, Minus, Plus, ShoppingBag, Tag, Trash2, Truck } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import worldCountries from 'world-countries';
@@ -21,11 +21,7 @@ import { computeDeliveryEstimate } from '../../../utils/deliveryEstimate';
 import { calculateBagSubtotal, formatVND } from '../../../utils/storeLogic';
 import { AddressAutocomplete, VnLocation } from '../components/AddressAutocomplete';
 
-type ShippingMethodId =
-  | 'HCM_STANDARD'
-  | 'HCM_EXPRESS'
-  | 'NATIONWIDE_STANDARD'
-  | 'INTERNATIONAL_EXPRESS';
+type ShippingMethodId = 'NATIONWIDE_STANDARD' | 'INTERNATIONAL_EXPRESS';
 
 interface ShippingOption {
   id: ShippingMethodId;
@@ -33,21 +29,6 @@ interface ShippingOption {
   subtitle: string;
   feeVnd: number;
 }
-
-const HCM_SHIPPING_OPTIONS: ShippingOption[] = [
-  {
-    id: 'HCM_STANDARD',
-    label: 'Giao hàng tiêu chuẩn (Nội thành TP.HCM)',
-    subtitle: 'Dự kiến 1–2 ngày làm việc',
-    feeVnd: 25_000,
-  },
-  {
-    id: 'HCM_EXPRESS',
-    label: 'Giao hàng hỏa tốc (Nội thành TP.HCM)',
-    subtitle: 'Giao nhanh trong ngày (2–4 giờ)',
-    feeVnd: 40_000,
-  },
-];
 
 const NATIONWIDE_SHIPPING_OPTIONS: ShippingOption[] = [
   {
@@ -98,7 +79,7 @@ export function CheckoutPage() {
   const [wardId, setWardId] = useState<string | null>(null);
   const [intlRegion, setIntlRegion] = useState('');
 
-  const [shippingMethod, setShippingMethod] = useState<ShippingMethodId>('HCM_STANDARD');
+  const [shippingMethod, setShippingMethod] = useState<ShippingMethodId>('NATIONWIDE_STANDARD');
   const [freeShippingEnabled, setFreeShippingEnabled] = useState<boolean>(false);
   const [lockedShippingFee, setLockedShippingFee] = useState<number>(0);
   const [orderNote, setOrderNote] = useState('');
@@ -176,7 +157,7 @@ export function CheckoutPage() {
     setFormError('');
     if (nextCountry === 'VN') {
       setIntlRegion('');
-      setShippingMethod('HCM_STANDARD');
+      setShippingMethod('NATIONWIDE_STANDARD');
     } else {
       setSelectedLocation(null);
       setProvinceId(null);
@@ -193,11 +174,7 @@ export function CheckoutPage() {
     setWardId(loc ? String(loc.wCode) : null);
     if (formError) setFormError('');
     if (!loc) return;
-    if (loc.pCode === 79) {
-      setShippingMethod((prev) => (prev === 'HCM_EXPRESS' ? 'HCM_EXPRESS' : 'HCM_STANDARD'));
-    } else {
-      setShippingMethod('NATIONWIDE_STANDARD');
-    }
+    setShippingMethod('NATIONWIDE_STANDARD');
   };
 
   const clearFieldError = (field: string) => {
@@ -254,16 +231,12 @@ export function CheckoutPage() {
     ? []
     : !isVietnam
       ? INTERNATIONAL_SHIPPING_OPTIONS
-      : provinceId === '79'
-        ? HCM_SHIPPING_OPTIONS
-        : NATIONWIDE_SHIPPING_OPTIONS;
+      : NATIONWIDE_SHIPPING_OPTIONS;
 
   const shippingOptions: ShippingOption[] = baseShippingOptions.map((opt) => {
     let subtitle = opt.subtitle;
-    if (opt.id === 'NATIONWIDE_STANDARD' || opt.id === 'HCM_STANDARD') {
+    if (opt.id === 'NATIONWIDE_STANDARD') {
       subtitle = `Dự kiến ${deliveryEstimate.labelVi}`;
-    } else if (opt.id === 'HCM_EXPRESS' && deliveryEstimate.hasPreOrder) {
-      subtitle = `Giao hỏa tốc sau khi hoàn thiện Pre-Order (+${deliveryEstimate.extraDays} ngày)`;
     } else if (opt.id === 'INTERNATIONAL_EXPRESS' && deliveryEstimate.hasPreOrder) {
       subtitle = `Estimated ${deliveryEstimate.labelEn}`;
     }
@@ -355,9 +328,7 @@ export function CheckoutPage() {
     } else if (!/^[0-9+\-\s().]{8,20}$/.test(cleanPhone)) {
       errs.recipientPhone = 'Số điện thoại không hợp lệ (cần 8–20 chữ số).';
     }
-    if (!trimmedEmail && !user) {
-      errs.recipientEmail = 'Vui lòng nhập email để nhận xác nhận và theo dõi đơn hàng.';
-    } else if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       errs.recipientEmail = 'Địa chỉ email không đúng định dạng (vd: ten@domain.com).';
     }
     if (!streetAddress.trim()) {
@@ -439,6 +410,36 @@ export function CheckoutPage() {
       }
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleUpdateBagQuantity = (itemKey: string, delta: number) => {
+    if (confirmedOrder) return;
+    setBagItems((prev) => {
+      const next = prev
+        .map((item) =>
+          item.key === itemKey ? { ...item, quantity: item.quantity + delta } : item
+        )
+        .filter((item) => item.quantity > 0);
+      savePersistedBag(next);
+      return next;
+    });
+    if (appliedVoucher) {
+      setAppliedVoucher(null);
+      setVoucherMessage(null);
+    }
+  };
+
+  const handleRemoveBagItem = (itemKey: string) => {
+    if (confirmedOrder) return;
+    setBagItems((prev) => {
+      const next = prev.filter((item) => item.key !== itemKey);
+      savePersistedBag(next);
+      return next;
+    });
+    if (appliedVoucher) {
+      setAppliedVoucher(null);
+      setVoucherMessage(null);
     }
   };
 
@@ -611,17 +612,13 @@ export function CheckoutPage() {
                         htmlFor="co-email"
                         className="block text-[10px] font-bold uppercase tracking-[0.05em] text-[#333333] mb-1.5"
                       >
-                        Email {!user && <span className="text-red-700">*</span>}
-                        {user && (
-                          <span className="font-normal text-[#6E6D68]"> (Khuyến khích)</span>
-                        )}
+                        Email <span className="font-normal text-[#6E6D68]">(Không bắt buộc)</span>
                       </label>
                       <input
                         id="co-email"
                         name="checkout_customer_email"
                         type="email"
                         autoComplete="off"
-                        required={!user}
                         disabled={Boolean(confirmedOrder)}
                         value={email}
                         onChange={(e) => {
@@ -629,7 +626,7 @@ export function CheckoutPage() {
                           clearFieldError('recipientEmail');
                           if (formError) setFormError('');
                         }}
-                        placeholder="Nhập email để theo dõi đơn hàng"
+                        placeholder="Nhập email để theo dõi đơn hàng (không bắt buộc)"
                         className={`w-full rounded-none shadow-none px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#6E6D68] focus:outline-none disabled:opacity-70 transition-colors ${
                           fieldErrors.recipientEmail
                             ? 'border border-red-700 bg-red-50/50'
@@ -917,6 +914,40 @@ export function CheckoutPage() {
                       <p className="text-xs font-bold uppercase text-[#111111] leading-snug mt-0.5 line-clamp-2">
                         {item.name}
                       </p>
+                      {!confirmedOrder && (
+                        <div className="mt-2 flex items-center gap-3">
+                          <div className="inline-flex items-center bg-[#F5F5F5]">
+                            <button
+                              type="button"
+                              aria-label={`Giảm số lượng ${item.name}`}
+                              onClick={() => handleUpdateBagQuantity(item.key, -1)}
+                              className="w-6 h-6 flex items-center justify-center text-[#111111] hover:bg-[#EAEAEA] cursor-pointer transition-colors"
+                            >
+                              <Minus size={11} aria-hidden="true" />
+                            </button>
+                            <span className="w-7 text-center font-mono text-[11px] text-[#111111]">
+                              {item.quantity}
+                            </span>
+                            <button
+                              type="button"
+                              aria-label={`Tăng số lượng ${item.name}`}
+                              onClick={() => handleUpdateBagQuantity(item.key, 1)}
+                              className="w-6 h-6 flex items-center justify-center text-[#111111] hover:bg-[#EAEAEA] cursor-pointer transition-colors"
+                            >
+                              <Plus size={11} aria-hidden="true" />
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            aria-label={`Xóa ${item.name}`}
+                            onClick={() => handleRemoveBagItem(item.key)}
+                            className="inline-flex items-center gap-1 text-[10px] uppercase text-[#6E6D68] hover:text-red-700 cursor-pointer transition-colors"
+                          >
+                            <Trash2 size={11} aria-hidden="true" />
+                            <span>Xóa</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
 
                     <span className="text-xs font-bold text-[#111111] shrink-0">
