@@ -1,6 +1,6 @@
 import { ArrowLeft, Check, Copy, Tag } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Footer } from '../../../components/common/Footer';
 import { useDocumentSeo } from '../../../hooks/useDocumentSeo';
 import { voucherService } from '../../../services/voucher.service';
@@ -15,6 +15,8 @@ function formatDateVi(iso?: string | null): string | null {
 }
 
 export function VouchersPage() {
+  const [searchParams] = useSearchParams();
+  const fromCheckout = searchParams.get('from') === 'checkout';
   const [vouchers, setVouchers] = useState<VoucherDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
@@ -71,11 +73,11 @@ export function VouchersPage() {
               />
             </Link>
             <Link
-              to="/shop"
+              to={fromCheckout ? '/checkout' : '/shop'}
               className="inline-flex items-center gap-2 font-mono text-[11px] font-normal uppercase tracking-[0.08em] text-[#555555] hover:text-[#111111] transition-colors"
             >
               <ArrowLeft size={14} aria-hidden="true" />
-              <span>BACK TO STORE</span>
+              <span>{fromCheckout ? 'BACK TO CHECKOUT' : 'BACK TO STORE'}</span>
             </Link>
           </div>
         </header>

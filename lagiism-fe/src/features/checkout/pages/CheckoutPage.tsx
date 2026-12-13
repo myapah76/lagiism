@@ -984,7 +984,7 @@ export function CheckoutPage() {
                           Ưu đãi dành cho bạn
                         </p>
                         <Link
-                          to="/vouchers"
+                          to="/vouchers?from=checkout"
                           className="text-[10px] uppercase tracking-[0.06em] text-[#111111] underline underline-offset-4 hover:text-[#9E3E24] transition-colors"
                         >
                           Xem chi tiết ưu đãi
