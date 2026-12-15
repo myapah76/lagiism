@@ -55,6 +55,7 @@ export interface OrderDto {
   paidAt?: string | null;
   paymentProofImageUrl?: string | null;
   paymentProofPublicId?: string | null;
+  paymentProofImageUrls?: string[] | null;
   totalVnd: number;
   voucherCode?: string | null;
   discountVnd?: number;

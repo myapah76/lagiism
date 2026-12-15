@@ -1,9 +1,16 @@
 import axios from 'axios';
-import { AlertTriangle, Plus, Search, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Plus, Search, Tag, Trash2, X } from 'lucide-react';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import worldCountries from 'world-countries';
 import { adminService } from '../../../../services/admin.service';
-import { AccountDto, OrderDto, ProductDto } from '../../../../types/api';
+import { voucherService } from '../../../../services/voucher.service';
+import {
+  AccountDto,
+  OrderDto,
+  ProductDto,
+  VoucherCheckResponse,
+  VoucherDto,
+} from '../../../../types/api';
 import { formatVND } from '../../../../utils/storeLogic';
 import { AddressAutocomplete, VnLocation } from '../../../checkout/components/AddressAutocomplete';
 
@@ -60,6 +67,13 @@ export function CreateOrderModal({
   const [note, setNote] = useState('');
   const [draftItems, setDraftItems] = useState<DraftOrderItem[]>([]);
   const [itemSearchQuery, setItemSearchQuery] = useState('');
+  const [availableVouchers, setAvailableVouchers] = useState<VoucherDto[]>([]);
+  const [voucherInput, setVoucherInput] = useState('');
+  const [checkingVoucher, setCheckingVoucher] = useState(false);
+  const [appliedVoucher, setAppliedVoucher] = useState<VoucherCheckResponse | null>(null);
+  const [voucherMessage, setVoucherMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(
+    null
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -99,8 +113,27 @@ export function CreateOrderModal({
     setUserSearchQuery('');
     setItemSearchQuery('');
     setDraftItems([]);
+    setVoucherInput('');
+    setAppliedVoucher(null);
+    setVoucherMessage(null);
     setError(null);
   }, [isOpen, preselectedUser, platforms]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    voucherService
+      .listAdminVouchers()
+      .then((list) => {
+        if (active) setAvailableVouchers(list.filter((v) => v.active));
+      })
+      .catch(() => {
+        if (active) setAvailableVouchers([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -162,6 +195,9 @@ export function CreateOrderModal({
     }, 0);
   }, [draftItems, products]);
 
+  const appliedDiscountVnd = appliedVoucher?.valid ? appliedVoucher.discountVnd : 0;
+  const finalTotal = Math.max(0, draftTotal - appliedDiscountVnd);
+
   if (!isOpen) return null;
 
   const handleSelectUserDropdown = (userIdStr: string) => {
@@ -189,6 +225,66 @@ export function CreateOrderModal({
 
   const handleAddProductToDraft = (product: ProductDto) => {
     setDraftItems((prev) => [...prev, { productId: product.id, size: '', quantity: 1 }]);
+    if (appliedVoucher) {
+      setAppliedVoucher(null);
+      setVoucherMessage(null);
+    }
+  };
+
+  const handleApplyVoucher = async (codeToCheck: string) => {
+    const trimmed = codeToCheck.trim().toUpperCase();
+    if (!trimmed) {
+      setVoucherMessage({ type: 'err', text: 'Enter a voucher code.' });
+      return;
+    }
+    if (draftItems.length === 0) {
+      setVoucherMessage({ type: 'err', text: 'Add at least one product before applying a voucher.' });
+      return;
+    }
+    setVoucherInput(trimmed);
+    setCheckingVoucher(true);
+    setVoucherMessage(null);
+    try {
+      const itemsPayload = draftItems
+        .map((di) => {
+          const p = products.find((prod) => prod.id === di.productId);
+          if (!p) return null;
+          return {
+            productSlug: p.slug,
+            unitPriceVnd: p.priceVnd,
+            quantity: di.quantity,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+
+      const res = await voucherService.checkVoucher({
+        code: trimmed,
+        items: itemsPayload,
+      });
+      if (res.valid) {
+        setAppliedVoucher(res);
+        setVoucherMessage({
+          type: 'ok',
+          text: `${res.code}: -${formatVND(res.discountVnd)} applied.`,
+        });
+      } else {
+        setAppliedVoucher(null);
+        setVoucherMessage({
+          type: 'err',
+          text: res.message || 'Voucher is not eligible for these items.',
+        });
+      }
+    } catch (err) {
+      setAppliedVoucher(null);
+      setVoucherMessage({
+        type: 'err',
+        text: axios.isAxiosError(err)
+          ? err.response?.data?.message || 'Unable to verify voucher.'
+          : 'Unable to verify voucher.',
+      });
+    } finally {
+      setCheckingVoucher(false);
+    }
   };
 
   const handleCreateOrder = async (e: FormEvent) => {
@@ -250,6 +346,7 @@ export function CreateOrderModal({
         recipientPhone: recipientPhone.trim(),
         shippingAddress: shippingAddress.trim(),
         shippingCity: finalShippingCity,
+        voucherCode: appliedVoucher?.valid ? appliedVoucher.code : undefined,
         note: note.trim() || undefined,
         items: mappedItems,
       });
@@ -673,23 +770,31 @@ export function CreateOrderModal({
                         type="number"
                         min={1}
                         value={item.quantity}
-                        onChange={(e) =>
+                        onChange={(e) => {
                           setDraftItems((prev) =>
                             prev.map((row, i) =>
                               i === idx
                                 ? { ...row, quantity: Math.max(1, Number(e.target.value)) }
                                 : row
                             )
-                          )
-                        }
+                          );
+                          if (appliedVoucher) {
+                            setAppliedVoucher(null);
+                            setVoucherMessage(null);
+                          }
+                        }}
                         aria-label="Item quantity"
                         className="col-span-2 border border-black bg-white px-1.5 py-1 font-mono text-xs"
                       />
                       <button
                         type="button"
-                        onClick={() =>
-                          setDraftItems((prev) => prev.filter((_, i) => i !== idx))
-                        }
+                        onClick={() => {
+                          setDraftItems((prev) => prev.filter((_, i) => i !== idx));
+                          if (appliedVoucher) {
+                            setAppliedVoucher(null);
+                            setVoucherMessage(null);
+                          }
+                        }}
                         aria-label="Remove item"
                         className="col-span-2 flex justify-center p-1.5 border border-black bg-white hover:bg-black hover:text-white cursor-pointer"
                       >
@@ -699,6 +804,87 @@ export function CreateOrderModal({
                   );
                 })}
               </div>
+            )}
+          </div>
+
+          {/* Optional Voucher Selection */}
+          <div className="border border-black p-3 space-y-2.5 bg-[#FAFAFA]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase">
+                <Tag size={12} aria-hidden="true" />
+                <span>VOUCHER (OPTIONAL)</span>
+              </span>
+              {appliedVoucher?.valid && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAppliedVoucher(null);
+                    setVoucherInput('');
+                    setVoucherMessage(null);
+                  }}
+                  className="font-mono text-[10px] font-bold uppercase underline text-red-700 cursor-pointer"
+                >
+                  REMOVE VOUCHER
+                </button>
+              )}
+            </div>
+
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={voucherInput}
+                onChange={(e) => setVoucherInput(e.target.value.toUpperCase())}
+                placeholder="ENTER VOUCHER CODE (E.G. COMBO100K)..."
+                aria-label="Voucher code"
+                className="flex-1 border border-black bg-white px-2.5 py-2 font-mono text-xs uppercase text-black placeholder:text-[#767676]"
+              />
+              <button
+                type="button"
+                disabled={checkingVoucher}
+                onClick={() => handleApplyVoucher(voucherInput)}
+                className="bg-black text-white px-4 py-2 font-mono text-[11px] font-bold uppercase hover:bg-[#222222] cursor-pointer disabled:opacity-50"
+              >
+                {checkingVoucher ? '...' : 'APPLY'}
+              </button>
+            </div>
+
+            {availableVouchers.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {availableVouchers.map((v) => {
+                  const isApplied =
+                    appliedVoucher?.valid &&
+                    appliedVoucher.code.toUpperCase() === v.code.toUpperCase();
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      disabled={checkingVoucher}
+                      onClick={() => handleApplyVoucher(v.code)}
+                      className={`px-2.5 py-1 border font-mono text-[10px] font-bold uppercase cursor-pointer transition-colors ${
+                        isApplied
+                          ? 'border-emerald-700 bg-emerald-700 text-white'
+                          : 'border-black/40 bg-white text-black hover:border-black'
+                      }`}
+                    >
+                      {v.code} (
+                      {v.discountType === 'PERCENT'
+                        ? `-${v.discountValue}%`
+                        : `-${formatVND(v.discountValue)}`}
+                      )
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {voucherMessage && (
+              <p
+                className={`font-mono text-[11px] ${
+                  voucherMessage.type === 'ok' ? 'text-emerald-800' : 'text-red-700'
+                }`}
+              >
+                {voucherMessage.text}
+              </p>
             )}
           </div>
 
@@ -728,7 +914,15 @@ export function CreateOrderModal({
           )}
 
           <div className="flex items-center justify-between pt-2 border-t border-black">
-            <div className="font-mono text-sm font-bold">TOTAL: {formatVND(draftTotal)}</div>
+            <div className="font-mono text-sm font-bold space-y-0.5">
+              {appliedDiscountVnd > 0 && (
+                <div className="text-[10px] font-normal text-emerald-800">
+                  SUBTOTAL: {formatVND(draftTotal)} · VOUCHER ({appliedVoucher?.code}): -
+                  {formatVND(appliedDiscountVnd)}
+                </div>
+              )}
+              <div>TOTAL: {formatVND(finalTotal)}</div>
+            </div>
             <div className="flex gap-2">
               <button
                 type="button"

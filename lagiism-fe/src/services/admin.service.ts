@@ -77,7 +77,11 @@ export const adminService = {
 
   markOrderPaid(
     orderId: number,
-    payload: { paymentProofImageUrl: string; paymentProofPublicId?: string }
+    payload: {
+      paymentProofImageUrl?: string;
+      paymentProofPublicId?: string;
+      paymentProofImageUrls: string[];
+    }
   ): Promise<OrderDto> {
     return apiPost<OrderDto>(`${API_ENDPOINTS.ADMIN.ORDERS}/${orderId}/payment/mark-paid`, payload);
   },

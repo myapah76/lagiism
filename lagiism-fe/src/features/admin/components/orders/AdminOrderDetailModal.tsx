@@ -49,8 +49,7 @@ export function AdminOrderDetailModal({
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [pendingConfirmStatus, setPendingConfirmStatus] = useState<string | null>(null);
   const [pendingConfirmMarkPaid, setPendingConfirmMarkPaid] = useState(false);
-  const [proofImageUrl, setProofImageUrl] = useState('');
-  const [proofPublicId, setProofPublicId] = useState('');
+  const [proofImages, setProofImages] = useState<Array<{ url: string; publicId?: string }>>([]);
   const [uploadingProof, setUploadingProof] = useState(false);
   const [draggingProof, setDraggingProof] = useState(false);
   const [markingPaid, setMarkingPaid] = useState(false);
@@ -76,8 +75,7 @@ export function AdminOrderDetailModal({
     setPendingConfirmCustomerSave(false);
     setPendingConfirmStatus(null);
     setPendingConfirmMarkPaid(false);
-    setProofImageUrl('');
-    setProofPublicId('');
+    setProofImages([]);
     setProofUploadError(null);
     setPendingConfirmDelete(false);
     setDeleteConfirmInput('');
@@ -148,12 +146,12 @@ export function AdminOrderDetailModal({
 
       if (pastedFile) {
         e.preventDefault();
-        void handleUploadProofFile(pastedFile);
+        void handleUploadProofFiles([pastedFile]);
       }
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [order, pendingConfirmMarkPaid, isAdmin, uploadingProof, markingPaid, proofPublicId]);
+  }, [order, pendingConfirmMarkPaid, isAdmin, uploadingProof, markingPaid]);
 
   if (!order) return null;
 
@@ -271,22 +269,22 @@ export function AdminOrderDetailModal({
     }
   };
 
-  const handleUploadProofFile = async (file: File | null | undefined) => {
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setProofUploadError('Please upload an image file (JPG, PNG, WEBP).');
+  const handleUploadProofFiles = async (inputFiles: FileList | File[] | null | undefined) => {
+    if (!inputFiles || inputFiles.length === 0) return;
+    const files = Array.from(inputFiles).filter((f) => f.type.startsWith('image/'));
+    if (files.length === 0) {
+      setProofUploadError('Please upload image files (JPG, PNG, WEBP).');
       return;
     }
     setUploadingProof(true);
     setProofUploadError(null);
     try {
-      const uploaded = await adminService.uploadImage(
-        file,
-        'payment-proofs',
-        proofPublicId || undefined
-      );
-      setProofImageUrl(uploaded.secureUrl);
-      setProofPublicId(uploaded.publicId);
+      const uploadedItems: Array<{ url: string; publicId?: string }> = [];
+      for (const file of files) {
+        const uploaded = await adminService.uploadImage(file, 'payment-proofs');
+        uploadedItems.push({ url: uploaded.secureUrl, publicId: uploaded.publicId });
+      }
+      setProofImages((prev) => [...prev, ...uploadedItems]);
     } catch (err) {
       setProofUploadError(
         axios.isAxiosError(err)
@@ -301,13 +299,25 @@ export function AdminOrderDetailModal({
   const handleProofDrop = (e: DragEvent<HTMLLabelElement>) => {
     e.preventDefault();
     setDraggingProof(false);
-    const file = e.dataTransfer.files?.[0];
-    void handleUploadProofFile(file);
+    void handleUploadProofFiles(e.dataTransfer.files);
+  };
+
+  const openMarkPaidModal = () => {
+    const existingUrls =
+      order.paymentProofImageUrls && order.paymentProofImageUrls.length > 0
+        ? order.paymentProofImageUrls
+        : order.paymentProofImageUrl
+          ? [order.paymentProofImageUrl]
+          : [];
+    setProofImages(existingUrls.map((url) => ({ url })));
+    setProofUploadError(null);
+    setPendingConfirmMarkPaid(true);
   };
 
   const executeMarkAsPaid = async () => {
-    if (!proofImageUrl.trim()) {
-      setProofUploadError('Payment proof image is required before confirming.');
+    const urls = proofImages.map((img) => img.url.trim()).filter(Boolean);
+    if (urls.length === 0) {
+      setProofUploadError('At least 1 payment proof image is required before confirming.');
       return;
     }
     setMarkingPaid(true);
@@ -316,13 +326,13 @@ export function AdminOrderDetailModal({
     setLocalNotice(null);
     try {
       const updated = await adminService.markOrderPaid(order.id, {
-        paymentProofImageUrl: proofImageUrl.trim(),
-        paymentProofPublicId: proofPublicId.trim() || undefined,
+        paymentProofImageUrl: urls[0],
+        paymentProofPublicId: proofImages[0]?.publicId || undefined,
+        paymentProofImageUrls: urls,
       });
       setPendingConfirmMarkPaid(false);
-      setProofImageUrl('');
-      setProofPublicId('');
-      const msg = `Order ${updated.orderCode} manually marked as PAID with payment proof.`;
+      setProofImages([]);
+      const msg = `Order ${updated.orderCode} manually marked as PAID (${urls.length} proof image${urls.length > 1 ? 's' : ''}).`;
       setLocalNotice(msg);
       onUpdated(updated, msg);
     } catch (err) {
@@ -610,39 +620,50 @@ export function AdminOrderDetailModal({
                 currentStatus !== 'CANCELLED' && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setProofImageUrl(order.paymentProofImageUrl || '');
-                      setProofPublicId(order.paymentProofPublicId || '');
-                      setProofUploadError(null);
-                      setPendingConfirmMarkPaid(true);
-                    }}
-                    className="inline-flex items-center gap-1 border border-black bg-black text-white px-2 py-0.5 text-[10px] font-bold uppercase hover:bg-[#222222] cursor-pointer transition-colors"
+                    onClick={openMarkPaidModal}
+                    className="inline-flex items-center gap-1 border border-emerald-800 bg-emerald-700 text-white px-2 py-0.5 text-[10px] font-bold uppercase hover:bg-emerald-800 cursor-pointer transition-colors"
                   >
                     <CheckCircle2 size={11} aria-hidden="true" />
                     <span>MARK PAID</span>
                   </button>
                 )}
             </p>
-            {order.paymentProofImageUrl && (
-              <div className="pt-2 space-y-1">
-                <p className="text-[10px] uppercase text-[#555555]">PAYMENT PROOF:</p>
-                <a
-                  href={order.paymentProofImageUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 border border-black bg-[#FAFAFA] p-1.5 hover:bg-[#EFEFEF] transition-colors"
-                >
-                  <img
-                    src={order.paymentProofImageUrl}
-                    alt={`Payment proof for ${order.orderCode}`}
-                    className="w-12 h-12 object-cover border border-black/20"
-                  />
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase underline">
-                    VIEW PROOF <ExternalLink size={10} aria-hidden="true" />
-                  </span>
-                </a>
-              </div>
-            )}
+            {(() => {
+              const savedProofs =
+                order.paymentProofImageUrls && order.paymentProofImageUrls.length > 0
+                  ? order.paymentProofImageUrls
+                  : order.paymentProofImageUrl
+                    ? [order.paymentProofImageUrl]
+                    : [];
+              if (savedProofs.length === 0) return null;
+              return (
+                <div className="pt-2 space-y-1.5">
+                  <p className="text-[10px] uppercase text-[#555555]">
+                    PAYMENT PROOF ({savedProofs.length}):
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {savedProofs.map((url, idx) => (
+                      <a
+                        key={`${url}-${idx}`}
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 border border-black bg-[#FAFAFA] p-1 hover:bg-[#EFEFEF] transition-colors"
+                      >
+                        <img
+                          src={url}
+                          alt={`Payment proof ${idx + 1} for ${order.orderCode}`}
+                          className="w-11 h-11 object-cover border border-black/20"
+                        />
+                        <span className="inline-flex items-center gap-1 pr-1 text-[10px] font-bold uppercase underline">
+                          #{idx + 1} <ExternalLink size={10} aria-hidden="true" />
+                        </span>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
             {order.note && (
               <p className="pt-1 font-sans text-xs text-[#333333]">
                 <span className="font-mono text-[10px] text-[#555555] uppercase">NOTE: </span>
@@ -663,6 +684,31 @@ export function AdminOrderDetailModal({
             )
           }
         />
+
+        {/* Prominent Admin-Only Manual Payment Confirmation CTA right under QR */}
+        {isAdmin &&
+          (order.paymentStatus || 'PENDING').toUpperCase() !== 'PAID' &&
+          currentStatus !== 'CANCELLED' && (
+            <div className="border-2 border-emerald-700 bg-emerald-50/70 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-emerald-900">
+                  ADMIN MANUAL PAYMENT CONFIRMATION
+                </p>
+                <p className="text-xs text-[#222222] mt-0.5">
+                  Already received transfer? Confirm payment as <strong>PAID</strong> by attaching
+                  1 or more receipt images.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={openMarkPaidModal}
+                className="inline-flex items-center justify-center gap-2 bg-emerald-700 text-white px-5 py-3 font-mono text-xs font-bold uppercase tracking-[0.06em] hover:bg-emerald-800 cursor-pointer shrink-0 transition-colors"
+              >
+                <CheckCircle2 size={15} aria-hidden="true" />
+                <span>CONFIRM PAYMENT (UPLOAD PROOF)</span>
+              </button>
+            </div>
+          )}
 
         {/* Order Items */}
         <div className="border border-black">
@@ -976,72 +1022,86 @@ export function AdminOrderDetailModal({
               </div>
             </div>
 
-            {/* Mandatory Payment Proof Image Upload */}
-            <div className="space-y-2">
-              <p className="font-mono text-[10px] font-bold uppercase text-[#333333]">
-                PAYMENT PROOF IMAGE <span className="text-red-700">*</span>
-              </p>
+            {/* Mandatory Payment Proof Image Upload (1..N images) */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-mono text-[10px] font-bold uppercase text-[#333333]">
+                  PAYMENT PROOF IMAGES ({proofImages.length}) <span className="text-red-700">*</span>
+                </p>
+                {proofImages.length > 0 && (
+                  <span className="font-mono text-[10px] text-emerald-800 uppercase">
+                    {proofImages.length} ATTACHED (CAN ADD MORE)
+                  </span>
+                )}
+              </div>
 
-              {proofImageUrl ? (
-                <div className="border border-black bg-[#FAFAFA] p-2.5 space-y-2">
-                  <img
-                    src={proofImageUrl}
-                    alt="Uploaded payment proof"
-                    className="w-full max-h-48 object-contain bg-white border border-black/15"
-                  />
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] text-green-800 uppercase">
-                      PROOF ATTACHED
-                    </span>
-                    <button
-                      type="button"
-                      disabled={uploadingProof || markingPaid}
-                      onClick={() => {
-                        setProofImageUrl('');
-                        setProofPublicId('');
-                      }}
-                      className="font-mono text-[10px] font-bold uppercase underline text-red-700 cursor-pointer"
+              {proofImages.length > 0 && (
+                <div className="grid grid-cols-3 gap-2 max-h-44 overflow-y-auto border border-black/20 bg-[#FAFAFA] p-2">
+                  {proofImages.map((img, idx) => (
+                    <div
+                      key={`${img.url}-${idx}`}
+                      className="relative border border-black/30 bg-white group"
                     >
-                      REMOVE / CHANGE
-                    </button>
-                  </div>
+                      <img
+                        src={img.url}
+                        alt={`Payment proof ${idx + 1}`}
+                        className="w-full h-24 object-cover block"
+                      />
+                      <span className="absolute bottom-1 left-1 bg-black/75 text-white px-1.5 py-0.5 font-mono text-[9px]">
+                        #{idx + 1}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={uploadingProof || markingPaid}
+                        aria-label={`Remove proof image ${idx + 1}`}
+                        onClick={() =>
+                          setProofImages((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="absolute top-1 right-1 bg-red-700 text-white p-0.5 hover:bg-red-800 cursor-pointer disabled:opacity-50"
+                      >
+                        <X size={11} aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
                 </div>
-              ) : (
-                <label
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setDraggingProof(true);
-                  }}
-                  onDragLeave={() => setDraggingProof(false)}
-                  onDrop={handleProofDrop}
-                  className={`flex flex-col items-center justify-center gap-2 border-2 border-dashed p-5 text-center cursor-pointer transition-colors ${
-                    draggingProof
-                      ? 'border-black bg-[#EAE8E1]'
-                      : 'border-black/40 bg-[#FAFAFA] hover:border-black'
-                  }`}
-                >
-                  <ImagePlus size={20} className="text-[#555555]" aria-hidden="true" />
-                  <span className="font-mono text-[11px] font-bold uppercase text-black">
-                    {uploadingProof
-                      ? 'UPLOADING PAYMENT PROOF...'
-                      : 'PASTE (CTRL+V), DRAG & DROP, OR CLICK TO UPLOAD'}
-                  </span>
-                  <span className="font-mono text-[10px] text-[#6E6D68]">
-                    Required before confirming YES (JPG, PNG, WEBP · Clipboard paste supported)
-                  </span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    disabled={uploadingProof || markingPaid}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      void handleUploadProofFile(file);
-                      e.target.value = '';
-                    }}
-                    className="hidden"
-                  />
-                </label>
               )}
+
+              <label
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDraggingProof(true);
+                }}
+                onDragLeave={() => setDraggingProof(false)}
+                onDrop={handleProofDrop}
+                className={`flex flex-col items-center justify-center gap-1.5 border-2 border-dashed p-4 text-center cursor-pointer transition-colors ${
+                  draggingProof
+                    ? 'border-black bg-[#EAE8E1]'
+                    : 'border-black/40 bg-[#FAFAFA] hover:border-black'
+                }`}
+              >
+                <ImagePlus size={18} className="text-[#555555]" aria-hidden="true" />
+                <span className="font-mono text-[11px] font-bold uppercase text-black">
+                  {uploadingProof
+                    ? 'UPLOADING PAYMENT PROOF...'
+                    : proofImages.length > 0
+                      ? 'PASTE (CTRL+V), DRAG & DROP, OR CLICK TO ADD MORE'
+                      : 'PASTE (CTRL+V), DRAG & DROP, OR CLICK TO UPLOAD'}
+                </span>
+                <span className="font-mono text-[10px] text-[#6E6D68]">
+                  Attach 1 or more receipt images (JPG, PNG, WEBP · Multi-select &amp; Ctrl+V)
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  disabled={uploadingProof || markingPaid}
+                  onChange={(e) => {
+                    void handleUploadProofFiles(e.target.files);
+                    e.target.value = '';
+                  }}
+                  className="hidden"
+                />
+              </label>
 
               {proofUploadError && (
                 <p className="font-mono text-[11px] text-red-700">{proofUploadError}</p>
@@ -1052,11 +1112,15 @@ export function AdminOrderDetailModal({
             <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#E0E0E0]">
               <button
                 type="button"
-                disabled={markingPaid || uploadingProof || !proofImageUrl.trim()}
+                disabled={markingPaid || uploadingProof || proofImages.length === 0}
                 onClick={executeMarkAsPaid}
                 className="bg-black text-white px-5 py-2.5 font-mono text-xs font-bold uppercase hover:bg-[#222222] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                {markingPaid ? 'MARKING PAID...' : 'YES, MARK PAID'}
+                {markingPaid
+                  ? 'MARKING PAID...'
+                  : proofImages.length > 1
+                    ? `YES, MARK PAID (${proofImages.length})`
+                    : 'YES, MARK PAID'}
               </button>
               <button
                 type="button"
