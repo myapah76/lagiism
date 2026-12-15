@@ -255,7 +255,7 @@ public class UserProfileServiceImpl implements UserProfileService {
                 request.shippingCity(),
                 request.note(),
                 0L,
-                null,
+                request.voucherCode(),
                 request.items()
         );
 
@@ -447,17 +447,36 @@ public class UserProfileServiceImpl implements UserProfileService {
         if ("CANCELLED".equalsIgnoreCase(order.getStatus())) {
             throw new BadRequestException("Cannot mark a cancelled order as paid");
         }
-        String proofUrl = request.paymentProofImageUrl() != null ? request.paymentProofImageUrl().trim() : "";
-        if (proofUrl.isBlank() || (!proofUrl.startsWith("http://") && !proofUrl.startsWith("https://"))) {
-            throw new BadRequestException("A valid payment proof image URL is required");
+        java.util.LinkedHashSet<String> validProofUrls = new java.util.LinkedHashSet<>();
+        if (request.paymentProofImageUrls() != null) {
+            for (String rawUrl : request.paymentProofImageUrls()) {
+                if (rawUrl != null) {
+                    String trimmed = rawUrl.trim();
+                    if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+                        validProofUrls.add(trimmed);
+                    }
+                }
+            }
         }
+        if (request.paymentProofImageUrl() != null) {
+            String trimmed = request.paymentProofImageUrl().trim();
+            if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+                validProofUrls.add(trimmed);
+            }
+        }
+        if (validProofUrls.isEmpty()) {
+            throw new BadRequestException("At least one valid payment proof image URL is required");
+        }
+        String firstProofUrl = validProofUrls.iterator().next();
+        String serializedProofUrls = String.join("\n", validProofUrls);
         String proofPublicId = request.paymentProofPublicId() != null && !request.paymentProofPublicId().isBlank()
                 ? request.paymentProofPublicId().trim()
                 : null;
 
         boolean alreadyPaid = "PAID".equalsIgnoreCase(order.getPaymentStatus());
-        order.setPaymentProofImageUrl(proofUrl);
+        order.setPaymentProofImageUrl(firstProofUrl);
         order.setPaymentProofPublicId(proofPublicId);
+        order.setPaymentProofImageUrls(serializedProofUrls);
 
         if (!alreadyPaid) {
             if (order.getPayosOrderCode() != null) {
@@ -472,7 +491,7 @@ public class UserProfileServiceImpl implements UserProfileService {
 
         Order saved = orderRepository.save(order);
         auditLogService.record(actorEmail, "ORDER_MARKED_PAID_BY_ADMIN", "ORDER", saved.getOrderCode(),
-                "Manually marked PAID by admin with proof: " + proofUrl);
+                "Manually marked PAID by admin with " + validProofUrls.size() + " proof image(s): " + firstProofUrl);
         if (!alreadyPaid) {
             String detailUrl = buildOrderDetailUrl(saved);
             emailService.sendOrderCreatedEmail(saved, detailUrl);

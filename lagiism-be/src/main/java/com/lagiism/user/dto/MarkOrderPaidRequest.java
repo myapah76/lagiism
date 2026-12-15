@@ -1,9 +1,9 @@
 package com.lagiism.user.dto;
 
-import jakarta.validation.constraints.NotBlank;
+import java.util.List;
 
 public record MarkOrderPaidRequest(
-        @NotBlank(message = "Payment proof image is required")
         String paymentProofImageUrl,
-        String paymentProofPublicId
+        String paymentProofPublicId,
+        List<String> paymentProofImageUrls
 ) {}
