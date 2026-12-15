@@ -185,18 +185,29 @@ class OrderPaymentExpiryAndAdminPaidTest {
         when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
 
         assertThatThrownBy(() -> service.markOrderPaidByAdmin(
-                4L, new MarkOrderPaidRequest("   ", null), "admin@lagiism.com"))
+                4L, new MarkOrderPaidRequest("   ", null, List.of()), "admin@lagiism.com"))
                 .isInstanceOf(BadRequestException.class);
 
         OrderDto paid = service.markOrderPaidByAdmin(
                 4L,
-                new MarkOrderPaidRequest("https://res.cloudinary.com/demo/image/upload/proof.jpg", "lagiism/payment-proofs/p1"),
+                new MarkOrderPaidRequest(
+                        "https://res.cloudinary.com/demo/image/upload/proof1.jpg",
+                        "lagiism/payment-proofs/p1",
+                        List.of(
+                                "https://res.cloudinary.com/demo/image/upload/proof1.jpg",
+                                "https://res.cloudinary.com/demo/image/upload/proof2.jpg"
+                        )
+                ),
                 "admin@lagiism.com"
         );
 
         assertThat(paid.paymentStatus()).isEqualTo("PAID");
         assertThat(paid.status()).isEqualTo("CONFIRMED");
-        assertThat(paid.paymentProofImageUrl()).isEqualTo("https://res.cloudinary.com/demo/image/upload/proof.jpg");
+        assertThat(paid.paymentProofImageUrl()).isEqualTo("https://res.cloudinary.com/demo/image/upload/proof1.jpg");
+        assertThat(paid.paymentProofImageUrls()).containsExactly(
+                "https://res.cloudinary.com/demo/image/upload/proof1.jpg",
+                "https://res.cloudinary.com/demo/image/upload/proof2.jpg"
+        );
         assertThat(paid.paymentProofPublicId()).isEqualTo("lagiism/payment-proofs/p1");
         verify(payOsService).cancelPaymentLink(eq(555666777L), contains("manually by admin"));
         verify(auditLogService).record(
@@ -204,7 +215,7 @@ class OrderPaymentExpiryAndAdminPaidTest {
                 eq("ORDER_MARKED_PAID_BY_ADMIN"),
                 eq("ORDER"),
                 eq("LG-20261212-0004"),
-                contains("proof.jpg")
+                contains("proof1.jpg")
         );
         verify(emailService).sendOrderCreatedEmail(eq(order), anyString());
         verify(emailService).sendAdminOrderPaidNotification(eq(order), anyString());
