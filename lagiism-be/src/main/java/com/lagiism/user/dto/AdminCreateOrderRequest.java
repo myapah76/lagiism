@@ -20,6 +20,7 @@ public record AdminCreateOrderRequest(
         String recipientEmail,
         @NotBlank String shippingAddress,
         String shippingCity,
+        String voucherCode,
         String note,
         @NotEmpty List<@Valid CreateOrderItemRequest> items
 ) {}

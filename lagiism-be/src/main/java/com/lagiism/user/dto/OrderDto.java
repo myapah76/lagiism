@@ -22,6 +22,7 @@ public record OrderDto(
         Instant paidAt,
         String paymentProofImageUrl,
         String paymentProofPublicId,
+        List<String> paymentProofImageUrls,
         long totalVnd,
         String voucherCode,
         long discountVnd,

@@ -6,6 +6,8 @@ import com.lagiism.user.entity.Order;
 import com.lagiism.user.entity.OrderItem;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 @Component
@@ -58,6 +60,7 @@ public class UserModuleMapper {
                 order.getPaidAt(),
                 order.getPaymentProofImageUrl(),
                 order.getPaymentProofPublicId(),
+                parseProofUrls(order.getPaymentProofImageUrls(), order.getPaymentProofImageUrl()),
                 order.getTotalVnd(),
                 order.getVoucherCode(),
                 order.getDiscountVnd(),
@@ -101,6 +104,22 @@ public class UserModuleMapper {
                 .quantity(req.quantity())
                 .imageUrl(req.imageUrl())
                 .build();
+    }
+
+    private List<String> parseProofUrls(String serialized, String singleFallback) {
+        LinkedHashSet<String> urls = new LinkedHashSet<>();
+        if (serialized != null && !serialized.isBlank()) {
+            for (String line : serialized.split("\\R")) {
+                String trimmed = line.trim();
+                if (!trimmed.isEmpty()) {
+                    urls.add(trimmed);
+                }
+            }
+        }
+        if (urls.isEmpty() && singleFallback != null && !singleFallback.isBlank()) {
+            urls.add(singleFallback.trim());
+        }
+        return new ArrayList<>(urls);
     }
 
     private String normalizeNullable(String val) {

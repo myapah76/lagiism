@@ -181,6 +181,7 @@ Migrations live in `lagiism-be/src/main/resources/db/migration/` (`V1` through `
 - `V22`: Collection lookbook images & per-look product tags (`lookbook_images_json`) on `drops`
 - `V23`: Vouchers (`vouchers` + `COMBO100K` seed), product pre-order flags, and order delivery/voucher fields
 - `V24`: Order manual payment proof image fields (`payment_proof_image_url`, `payment_proof_public_id`) on `orders`
+- `V25`: Multi-image manual payment proof storage (`payment_proof_image_urls`) on `orders`
 
 ---
 

@@ -74,6 +74,9 @@ public class Order {
     @Column(name = "payment_proof_public_id", length = 255)
     private String paymentProofPublicId;
 
+    @Column(name = "payment_proof_image_urls", columnDefinition = "TEXT")
+    private String paymentProofImageUrls;
+
     @Column(name = "total_vnd", nullable = false)
     private long totalVnd;
 

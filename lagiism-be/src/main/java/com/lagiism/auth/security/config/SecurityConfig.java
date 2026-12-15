@@ -122,6 +122,7 @@ public class SecurityConfig {
                                 "/api/auth/reset-password",
                                 "/actuator/health",
                                 "/actuator/info",
+                                "/robots.txt",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
                                 "/v3/api-docs/**"
