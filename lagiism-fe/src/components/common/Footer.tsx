@@ -43,11 +43,20 @@ export const Footer: React.FC<FooterProps> = ({ settings, categories = [] }) => 
     ].filter(Boolean);
   }, [settings]);
   const shopLinks = useMemo(() => {
+    const formatCategoryLabel = (raw: string) => {
+      const trimmed = raw.trim();
+      if (!trimmed) return trimmed;
+      if (trimmed === trimmed.toUpperCase()) {
+        return trimmed.toLowerCase().replace(/(^|\s)\S/g, (ch) => ch.toUpperCase());
+      }
+      return trimmed;
+    };
+
     const liveCategoryLinks = categories
       .filter((c) => c.active !== false && c.code?.trim())
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
       .map((c) => ({
-        label: c.title?.trim() || c.code.trim(),
+        label: formatCategoryLabel(c.title?.trim() || c.code.trim()),
         to: `/shop?category=${encodeURIComponent(c.code.trim().toLowerCase())}`,
       }));
 
@@ -55,7 +64,6 @@ export const Footer: React.FC<FooterProps> = ({ settings, categories = [] }) => 
       { label: 'Home', to: '/' },
       { label: 'Shop All', to: '/shop' },
       ...liveCategoryLinks,
-      { label: 'Vouchers', to: '/vouchers' },
       { label: 'About LAGIISM', to: '/about' },
     ];
   }, [categories]);
