@@ -8,7 +8,7 @@ import {
 export const BRAND_INFO = {
   name: 'LAGIISM',
   established: 'EST. 2027',
-  locations: 'LA GI, BÌNH THUẬN & TP.HCM',
+  locations: 'LAGI, BÌNH THUẬN & TP.HCM',
   coordinates: '10°39\'40"N 107°46\'22"E',
   dropLabel: 'DROP 01 // NEW COLLECTION',
   heroImage: '/images/hero-banner.jpg',
@@ -30,13 +30,13 @@ export const PRODUCTS: Product[] = [
     secondaryImage: '/images/hero-banner.jpg',
     glbModelSlot: '/models/lg_boxy_washed_tee.glb',
     description:
-      'Dropped-shoulder boxy silhouette enzyme-washed to replicate sun-bleached La Gi coastal concrete. Cut from dense 280GSM combed Vietnamese cotton with reinforced rib collar.',
+      'Dropped-shoulder boxy silhouette enzyme-washed to replicate sun-bleached LAGI coastal concrete. Cut from dense 280GSM combed Vietnamese cotton with reinforced rib collar.',
     specs: {
       sku: 'LG-D01-T01',
       gsm: '280 GSM HEAVY JERSEY',
       fabric: '100% ENZYME-WASHED COTTON',
       fit: 'ARCHITECTURAL BOXY / CROPPED',
-      origin: 'LA GI — TP.HCM, VN',
+      origin: 'LAGI — TP.HCM, VN',
       coordinates: '10°39\'40"N 107°46\'22"E',
     },
   },
@@ -60,7 +60,7 @@ export const PRODUCTS: Product[] = [
       gsm: '310 GSM INTERLOCK KNIT',
       fabric: '100% PIGMENT-DYED COTTON',
       fit: 'OVERSIZED / DROPPED SLEEVE',
-      origin: 'LA GI — TP.HCM, VN',
+      origin: 'LAGI — TP.HCM, VN',
       coordinates: '10°39\'40"N 107°46\'22"E',
     },
   },
@@ -156,7 +156,7 @@ export const PRODUCTS: Product[] = [
       gsm: '240 GSM RIPSTOP NYLON',
       fabric: '100% DWR COATED NYLON',
       fit: 'CROPPED BOXY SHELL',
-      origin: 'LA GI — TP.HCM, VN',
+      origin: 'LAGI — TP.HCM, VN',
       coordinates: '10°39\'40"N 107°46\'22"E',
     },
   },
@@ -204,7 +204,7 @@ export const PRODUCTS: Product[] = [
       gsm: '18 OZ WAXED CANVAS',
       fabric: '100% PARAFFIN COTTON CANVAS',
       fit: 'ONE SIZE (42 × 38 × 14 CM)',
-      origin: 'LA GI — TP.HCM, VN',
+      origin: 'LAGI — TP.HCM, VN',
       coordinates: '10°39\'40"N 107°46\'22"E',
     },
   },
@@ -268,18 +268,18 @@ export const PRESET_SETS: PresetSet[] = [
 ];
 
 export const ABOUT_STORY = {
-  headline: 'LA GI COASTAL GRIT MEETS SAIGON ASPHALT',
-  subhead: 'LAGIISM — EST. 2027 | LA GI, BÌNH THUẬN & TP.HCM',
+  headline: 'LAGI COASTAL GRIT MEETS SAIGON ASPHALT',
+  subhead: 'LAGIISM — EST. 2027 | LAGI, BÌNH THUẬN & TP.HCM',
   coordinates: '10°39\'40"N 107°46\'22"E  //  10°46\'37"N 106°42\'03"E',
   paragraphs: [
-    'Founded in 2027 between the salt-corroded concrete seawalls of La Gi, Bình Thuận and the dense midnight asphalt of Ho Chi Minh City, LAGIISM constructs stripped-back streetwear uniforms engineered for heat, monsoon, and abrasion.',
+    'Founded in 2027 between the salt-corroded concrete seawalls of LAGI, Bình Thuận and the dense midnight asphalt of Ho Chi Minh City, LAGIISM constructs stripped-back streetwear uniforms engineered for heat, monsoon, and abrasion.',
     'Every garment rejects decorative excess. Cuts are architectural and boxy, calibrated from 280GSM sun-washed jersey, 500GSM French terry, and unwashed 14oz selvedge denim sourced and finished across Southern Vietnam.',
     'Drop 01 documents the physical tension between coastal stillness and urban motion—delivered as modular tops, wide-silhouette trousers, and weather-sealed shells.',
   ],
   lookbookShots: [
     {
       id: 'lb-01',
-      caption: 'LOOK 01 — LA GI CONCRETE BREAKWATER // DROP 01 CAMPAIGN',
+      caption: 'LOOK 01 — LAGI CONCRETE BREAKWATER // DROP 01 CAMPAIGN',
       coordinates: '10°39\'40"N 107°46\'22"E',
       image: '/images/hero-banner.jpg',
     },
