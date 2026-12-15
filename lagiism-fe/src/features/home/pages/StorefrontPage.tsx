@@ -615,7 +615,7 @@ export function StorefrontApp() {
     }
 
     return {
-      title: 'LAGIISM — DROP 01 // LA GI — TP.HCM',
+      title: 'LAGIISM — Official Streetwear Store',
       description:
         'LAGIISM Est. 2027 | La Gi, Bình Thuận & TP.HCM. Independent Vietnamese streetwear label crafting enzyme-washed tees and artisanal denim.',
       canonicalPath: '/',
