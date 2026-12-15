@@ -294,9 +294,11 @@ export function StorefrontApp() {
     homepage?.hero?.subheadline || `${BRAND_INFO.established} | ${BRAND_INFO.locations}`;
   const cmsHeroImage = homepage?.hero?.imageUrl;
   const heroImage =
-    cmsHeroImage && cmsHeroImage !== '/src/assets/images/hero_campaign_lagi_1795607741441.jpg'
+    cmsHeroImage &&
+    cmsHeroImage !== '/src/assets/images/hero_campaign_lagi_1795607741441.jpg' &&
+    cmsHeroImage !== '/images/hero-banner.jpg'
       ? cmsHeroImage
-      : BRAND_INFO.heroImage;
+      : '';
 
   const rawPrimaryCta = homepage?.hero?.primaryCtaLabel?.trim() || '';
   const primaryCta =
@@ -546,8 +548,8 @@ export function StorefrontApp() {
     if (activeView === 'COLLECTIONS') {
       const matchedDrop = collectionCode
         ? publicDrops.find(
-            (d) => d.code.trim().toLowerCase() === collectionCode.trim().toLowerCase()
-          )
+          (d) => d.code.trim().toLowerCase() === collectionCode.trim().toLowerCase()
+        )
         : null;
       if (matchedDrop) {
         return {
@@ -576,7 +578,7 @@ export function StorefrontApp() {
       return {
         title: 'About LAGIISM — Born From The Coast, Built For The Streets',
         description:
-          'Founded in 2027, LAGIISM is an independent Vietnamese streetwear label rooted in La Gi, Bình Thuận and shaped by Ho Chi Minh City street culture.',
+          'Founded in 2027, LAGIISM is an independent Vietnamese streetwear label rooted in Lagi, Bình Thuận and shaped by Ho Chi Minh City street culture.',
         canonicalPath: '/about',
         imageUrl: heroImage || undefined,
         ogType: 'website' as const,
@@ -617,7 +619,7 @@ export function StorefrontApp() {
     return {
       title: 'LAGIISM — Official Streetwear Store',
       description:
-        'LAGIISM Est. 2027 | La Gi, Bình Thuận & TP.HCM. Independent Vietnamese streetwear label crafting enzyme-washed tees and artisanal denim.',
+        'LAGIISM — Vietnamese streetwear brand from Lagi, Bình Thuận & Ho Chi Minh City. Handcrafted washed tees, artisanal denim, and limited drops.',
       canonicalPath: '/',
       imageUrl: heroImage || undefined,
       ogType: 'website' as const,
@@ -743,19 +745,19 @@ export function StorefrontApp() {
               (p) => p.name
             ).map((f) => f.primary);
             return (
-            <ProductDetailView
-              product={selectedProduct}
-              sizeGuides={sizeGuides}
-              colorVariants={detailColorVariants}
-              relatedProducts={detailRelated}
-              onBack={() =>
-                window.history.length > 1 ? navigate(-1) : navigate('/shop')
-              }
-              onAddToBag={handleQuickAdd}
-              onBuyNow={handleBuyNow}
-              onSelectProduct={handleSelectProduct}
-              onSelectColorVariant={handleSelectColorVariant}
-            />
+              <ProductDetailView
+                product={selectedProduct}
+                sizeGuides={sizeGuides}
+                colorVariants={detailColorVariants}
+                relatedProducts={detailRelated}
+                onBack={() =>
+                  window.history.length > 1 ? navigate(-1) : navigate('/shop')
+                }
+                onAddToBag={handleQuickAdd}
+                onBuyNow={handleBuyNow}
+                onSelectProduct={handleSelectProduct}
+                onSelectColorVariant={handleSelectColorVariant}
+              />
             );
           })() : (
             <div className="min-h-[60vh] pt-28 pb-20 px-6 flex flex-col items-center justify-center text-center gap-4">
