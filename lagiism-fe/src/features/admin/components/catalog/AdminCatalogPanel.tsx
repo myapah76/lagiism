@@ -317,7 +317,15 @@ export function AdminCatalogPanel({
                     const p =
                       family.variants.find((v) => v.id === selectedId) || family.primary;
                     return (
-                    <tr key={family.key}>
+                    <tr
+                      key={family.key}
+                      onClick={() => {
+                        setEditingProduct(p);
+                        setError(null);
+                        setShowProductModal(true);
+                      }}
+                      className="hover:bg-[#F4F3EF] cursor-pointer transition-colors"
+                    >
                       <td className="border border-black p-2.5 font-mono whitespace-nowrap">
                         {p.sku}
                       </td>
@@ -330,12 +338,13 @@ export function AdminCatalogPanel({
                               <button
                                 key={variant.id}
                                 type="button"
-                                onClick={() =>
+                                onClick={(e) => {
+                                  e.stopPropagation();
                                   setSelectedVariantByFamily((prev) => ({
                                     ...prev,
                                     [family.key]: variant.id,
-                                  }))
-                                }
+                                  }));
+                                }}
                                 title={`${variant.sku} · ${variant.name} (${variant.colorHex})`}
                                 aria-label={`Select color ${variant.colorName || variant.colorHex} for ${variant.name}`}
                                 aria-pressed={isSelected}
@@ -386,13 +395,14 @@ export function AdminCatalogPanel({
                         <div className="flex flex-wrap items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() =>
+                            onClick={(e) => {
+                              e.stopPropagation();
                               setPendingProductToggle({
                                 product: p,
                                 kind: 'active',
                                 nextValue: !p.active,
-                              })
-                            }
+                              });
+                            }}
                             title="Click to show/hide on storefront"
                             className={`px-2 py-0.5 border text-[10px] font-bold uppercase cursor-pointer transition-colors ${
                               p.active
@@ -404,13 +414,14 @@ export function AdminCatalogPanel({
                           </button>
                           <button
                             type="button"
-                            onClick={() =>
+                            onClick={(e) => {
+                              e.stopPropagation();
                               setPendingProductToggle({
                                 product: p,
                                 kind: 'outOfStock',
                                 nextValue: !Boolean(p.outOfStock),
-                              })
-                            }
+                              });
+                            }}
                             title="Click to toggle stock availability"
                             className={`px-2 py-0.5 border text-[10px] font-bold uppercase cursor-pointer transition-colors ${
                               p.outOfStock
@@ -422,21 +433,13 @@ export function AdminCatalogPanel({
                           </button>
                         </div>
                       </td>
-                      <td className="border border-black p-2.5 font-mono space-x-2 whitespace-nowrap">
+                      <td className="border border-black p-2.5 font-mono whitespace-nowrap">
                         <button
                           type="button"
-                          onClick={() => {
-                            setEditingProduct(p);
-                            setError(null);
-                            setShowProductModal(true);
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteProduct(p);
                           }}
-                          className="underline cursor-pointer"
-                        >
-                          EDIT
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteProduct(p)}
                           className="underline text-red-700 cursor-pointer"
                         >
                           DELETE
@@ -492,7 +495,15 @@ export function AdminCatalogPanel({
               </thead>
               <tbody>
                 {categories.map((c) => (
-                  <tr key={c.id}>
+                  <tr
+                    key={c.id}
+                    onClick={() => {
+                      setEditingCategory(c);
+                      setError(null);
+                      setShowCategoryModal(true);
+                    }}
+                    className="hover:bg-[#F4F3EF] cursor-pointer transition-colors"
+                  >
                     <td className="border border-black p-2.5 font-mono font-bold">{c.code}</td>
                     <td className="border border-black p-2.5 font-bold">{c.title}</td>
                     <td className="border border-black p-2.5">{c.subtitle || '—'}</td>
@@ -500,21 +511,13 @@ export function AdminCatalogPanel({
                     <td className="border border-black p-2.5 font-mono">
                       {c.active ? 'ACTIVE' : 'HIDDEN'}
                     </td>
-                    <td className="border border-black p-2.5 font-mono space-x-2 whitespace-nowrap">
+                    <td className="border border-black p-2.5 font-mono whitespace-nowrap">
                       <button
                         type="button"
-                        onClick={() => {
-                          setEditingCategory(c);
-                          setError(null);
-                          setShowCategoryModal(true);
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteCategory(c);
                         }}
-                        className="underline cursor-pointer"
-                      >
-                        EDIT
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteCategory(c)}
                         className="underline text-red-700 cursor-pointer"
                       >
                         DELETE
@@ -530,7 +533,7 @@ export function AdminCatalogPanel({
         <div className="mt-6">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <p className="font-mono text-xs text-[#555555]">
-              Manage collections, assign products inside <strong>DETAILS</strong>, and set status to <strong>NEW ARRIVALS</strong> to feature in the storefront header.
+              Click any collection row to edit details &amp; assign products, and set status to <strong>NEW ARRIVALS</strong> to feature in the storefront header.
             </p>
             <button
               type="button"
@@ -563,7 +566,15 @@ export function AdminCatalogPanel({
                     (p) => (p.dropCode || '').toLowerCase() === d.code.toLowerCase()
                   ).length;
                   return (
-                    <tr key={d.id}>
+                    <tr
+                      key={d.id}
+                      onClick={() => {
+                        setEditingDrop(d);
+                        setError(null);
+                        setShowDropModal(true);
+                      }}
+                      className="hover:bg-[#F4F3EF] cursor-pointer transition-colors"
+                    >
                       <td className="border border-black p-2.5 font-mono font-bold">{d.code}</td>
                       <td className="border border-black p-2.5">
                         <p className="font-bold">{d.name}</p>
@@ -573,24 +584,17 @@ export function AdminCatalogPanel({
                           </p>
                         )}
                       </td>
-                      <td className="border border-black p-2.5 font-mono">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingDrop(d);
-                            setError(null);
-                            setShowDropModal(true);
-                          }}
-                          className="underline font-bold cursor-pointer"
-                        >
-                          {linkedCount} {linkedCount === 1 ? 'PRODUCT' : 'PRODUCTS'}
-                        </button>
+                      <td className="border border-black p-2.5 font-mono font-bold">
+                        {linkedCount} {linkedCount === 1 ? 'PRODUCT' : 'PRODUCTS'}
                       </td>
                       <td className="border border-black p-2.5 font-mono">
                         <button
                           type="button"
                           disabled={togglingDropId === d.id}
-                          onClick={() => handleToggleDropNewArrival(d)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleToggleDropNewArrival(d);
+                          }}
                           className={`inline-flex items-center gap-1.5 px-2.5 py-1 border border-black text-[11px] font-bold uppercase cursor-pointer transition-colors disabled:opacity-50 ${
                             d.newArrival
                               ? 'bg-black text-white'
@@ -604,21 +608,13 @@ export function AdminCatalogPanel({
                       <td className="border border-black p-2.5 font-mono">
                         {d.active ? 'ACTIVE' : 'HIDDEN'}
                       </td>
-                      <td className="border border-black p-2.5 font-mono space-x-3 whitespace-nowrap">
+                      <td className="border border-black p-2.5 font-mono whitespace-nowrap">
                         <button
                           type="button"
-                          onClick={() => {
-                            setEditingDrop(d);
-                            setError(null);
-                            setShowDropModal(true);
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteDrop(d);
                           }}
-                          className="underline font-bold cursor-pointer"
-                        >
-                          DETAILS
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteDrop(d)}
                           className="underline text-red-700 cursor-pointer"
                         >
                           DELETE

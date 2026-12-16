@@ -497,19 +497,18 @@ export function AdminOrdersPanel({
         <table className="w-full border-collapse border border-black text-left text-xs">
           <thead className="bg-[#F4F4F4] font-mono uppercase">
             <tr>
-              <th className="border border-black p-2.5 w-[15%] whitespace-nowrap">Code</th>
-              <th className="border border-black p-2.5 w-[20%]">Customer / Phone</th>
-              <th className="border border-black p-2.5 w-[27%]">Items</th>
+              <th className="border border-black p-2.5 w-[16%] whitespace-nowrap">Code</th>
+              <th className="border border-black p-2.5 w-[22%]">Customer / Phone</th>
+              <th className="border border-black p-2.5 w-[31%]">Items</th>
               <th className="border border-black p-2.5 w-[13%] whitespace-nowrap">Total</th>
               <th className="border border-black p-2.5 w-[18%] whitespace-nowrap">Status</th>
-              <th className="border border-black p-2.5 w-[7%] whitespace-nowrap text-right">Details</th>
             </tr>
           </thead>
           <tbody>
             {filteredOrders.length === 0 ? (
               <tr>
                 <td
-                  colSpan={6}
+                  colSpan={5}
                   className="border border-black p-8 text-center font-mono text-[#555555] uppercase"
                 >
                   NO ORDERS FOUND
@@ -520,15 +519,13 @@ export function AdminOrdersPanel({
                 const statusUpper = o.status.toUpperCase();
                 const nextStep = NEXT_STATUS_RULE[statusUpper];
                 return (
-                  <tr key={o.id} className="hover:bg-[#FAFAFA]">
+                  <tr
+                    key={o.id}
+                    onClick={() => setSelectedOrderId(o.id)}
+                    className="hover:bg-[#F4F3EF] cursor-pointer transition-colors"
+                  >
                     <td className="border border-black p-2.5 font-mono font-bold whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedOrderId(o.id)}
-                        className="hover:underline cursor-pointer text-left"
-                      >
-                        {o.orderCode}
-                      </button>
+                      <div className="underline-offset-2 hover:underline">{o.orderCode}</div>
                       <div className="text-[10px] font-normal text-[#555555]">
                         {new Date(o.createdAt).toLocaleDateString('vi-VN')}
                       </div>
@@ -573,22 +570,16 @@ export function AdminOrdersPanel({
                         {nextStep && (
                           <button
                             type="button"
-                            onClick={() => handleStatusChange(o.id, nextStep.next)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleStatusChange(o.id, nextStep.next);
+                            }}
                             className={`border px-2.5 py-1 font-mono text-[10px] font-bold uppercase transition-colors cursor-pointer ${getOrderStatusActionButtonClass(nextStep.next)}`}
                           >
                             → {nextStep.label}
                           </button>
                         )}
                       </div>
-                    </td>
-                    <td className="border border-black p-2.5 text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedOrderId(o.id)}
-                        className="border border-black bg-white px-3 py-1 font-mono text-[10px] font-bold uppercase hover:bg-black hover:text-white transition-colors cursor-pointer"
-                      >
-                        DETAILS
-                      </button>
                     </td>
                   </tr>
                 );
