@@ -53,14 +53,55 @@ export function AdminOrdersPanel({
     homepage?.settings?.delivery_preorder_extra_days || '7'
   );
   const [savingDelivery, setSavingDelivery] = useState(false);
+  const [paidNotifyEmail, setPaidNotifyEmail] = useState(
+    homepage?.settings?.order_paid_notify_email || 'nbamoxic@gmail.com'
+  );
+  const [savingNotifyEmail, setSavingNotifyEmail] = useState(false);
 
   useEffect(() => {
     if (homepage?.settings) {
       setStdMinDays(homepage.settings.delivery_standard_min_days || '2');
       setStdMaxDays(homepage.settings.delivery_standard_max_days || '4');
       setPreOrderExtraDays(homepage.settings.delivery_preorder_extra_days || '7');
+      setPaidNotifyEmail(homepage.settings.order_paid_notify_email || 'nbamoxic@gmail.com');
     }
   }, [homepage?.settings]);
+
+  const handleSavePaidNotifyEmail = async () => {
+    const cleaned = paidNotifyEmail
+      .split(/[,;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const invalid = cleaned.find((e) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+    if (cleaned.length === 0 || invalid) {
+      setError(
+        invalid
+          ? `Invalid email address: ${invalid}`
+          : 'Please enter at least one valid email address.'
+      );
+      return;
+    }
+    const joined = cleaned.join(', ');
+    setSavingNotifyEmail(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await cmsService.updateSettings({
+        order_paid_notify_email: joined,
+      });
+      await onRefreshHomepage?.();
+      setPaidNotifyEmail(joined);
+      setNotice(`Paid order alert email saved: ${joined}`);
+    } catch (err) {
+      setError(
+        axios.isAxiosError(err)
+          ? err.response?.data?.message || 'Failed to save paid order alert email.'
+          : 'Failed to save paid order alert email.'
+      );
+    } finally {
+      setSavingNotifyEmail(false);
+    }
+  };
 
   const handleSaveDeliveryTime = async () => {
     const min = Math.max(1, Number.parseInt(stdMinDays, 10) || 2);
@@ -314,6 +355,34 @@ export function AdminOrdersPanel({
           className="border border-black bg-black text-white px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase cursor-pointer disabled:opacity-50"
         >
           {savingDelivery ? 'SAVING...' : 'SAVE DELIVERY TIME'}
+        </button>
+      </div>
+
+      {/* Admin Paid-Order Alert Email Configuration */}
+      <div className="mt-3 border border-black bg-[#FAF9F6] px-4 py-3 flex flex-wrap items-end justify-between gap-3">
+        <div className="flex-1 min-w-[240px]">
+          <label
+            htmlFor="admin-paid-notify-email"
+            className="block font-mono text-[10px] font-bold uppercase tracking-[0.06em] text-[#555555]"
+          >
+            PAID ORDER ALERT EMAIL (SEPARATE MULTIPLE WITH COMMA)
+          </label>
+          <input
+            id="admin-paid-notify-email"
+            type="text"
+            value={paidNotifyEmail}
+            onChange={(e) => setPaidNotifyEmail(e.target.value)}
+            placeholder="nbamoxic@gmail.com"
+            className="mt-1 w-full max-w-md border border-black bg-white px-2.5 py-1.5 font-mono text-xs text-black"
+          />
+        </div>
+        <button
+          type="button"
+          disabled={savingNotifyEmail}
+          onClick={handleSavePaidNotifyEmail}
+          className="border border-black bg-black text-white px-3.5 py-1.5 font-mono text-[11px] font-bold uppercase cursor-pointer disabled:opacity-50"
+        >
+          {savingNotifyEmail ? 'SAVING...' : 'SAVE ALERT EMAIL'}
         </button>
       </div>
 
