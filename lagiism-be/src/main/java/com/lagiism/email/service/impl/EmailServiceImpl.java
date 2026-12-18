@@ -47,7 +47,7 @@ public class EmailServiceImpl implements EmailService {
     @Value("${app.frontend-url:http://localhost:5173}")
     private String frontendUrl;
 
-    @Value("${app.mail.order-paid-notify-email:lagiism@gmail.com}")
+    @Value("${app.mail.order-paid-notify-email:nbamoxic@gmail.com}")
     private String orderPaidNotifyEmail;
 
     @Transactional(readOnly = true)
@@ -158,7 +158,19 @@ public class EmailServiceImpl implements EmailService {
 
     @Override
     public void sendAdminOrderPaidNotification(Order order, String orderDetailUrl) {
-        if (order == null || orderPaidNotifyEmail == null || orderPaidNotifyEmail.isBlank()) {
+        if (order == null) {
+            return;
+        }
+        String rawTargets = siteSettingRepository.findBySettingKey("order_paid_notify_email")
+                .map(s -> s.getSettingValue() != null ? s.getSettingValue().trim() : "")
+                .filter(s -> !s.isBlank())
+                .orElse(orderPaidNotifyEmail != null ? orderPaidNotifyEmail.trim() : "");
+        String[] recipients = Arrays.stream(rawTargets.split("[,;]+"))
+                .map(String::trim)
+                .filter(email -> !email.isBlank() && email.contains("@"))
+                .distinct()
+                .toArray(String[]::new);
+        if (recipients.length == 0) {
             return;
         }
         Optional<SmtpConfig> configOpt = smtpConfigRepository.findTopByOrderByIdAsc();
@@ -177,7 +189,7 @@ public class EmailServiceImpl implements EmailService {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, MimeMessageHelper.MULTIPART_MODE_RELATED, StandardCharsets.UTF_8.name());
             helper.setFrom(config.getFromEmail(), config.getFromName());
-            helper.setTo(orderPaidNotifyEmail.trim());
+            helper.setTo(recipients);
             String recipientLabel = order.getRecipientName() != null && !order.getRecipientName().isBlank()
                     ? " — " + order.getRecipientName().trim()
                     : "";
@@ -185,10 +197,10 @@ public class EmailServiceImpl implements EmailService {
             helper.setText(htmlBody, true);
             attachInlineLogoIfNeeded(helper, customLogoUrl);
             mailSender.send(message);
-            log.info("Sent admin paid-order notification to {} for order {}", orderPaidNotifyEmail.trim(), order.getOrderCode());
+            log.info("Sent admin paid-order notification to {} for order {}", String.join(", ", recipients), order.getOrderCode());
         } catch (Exception e) {
             log.error("Failed to send admin paid-order notification to {} for order {}: {}",
-                    orderPaidNotifyEmail.trim(), order.getOrderCode(), e.getMessage());
+                    String.join(", ", recipients), order.getOrderCode(), e.getMessage());
         }
     }
 

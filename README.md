@@ -112,7 +112,7 @@ Key variables in `.env.example`:
 - **Auth & Security:** `JWT_SECRET`, `JWT_ACCESS_EXPIRATION_MS`, `JWT_REFRESH_EXPIRATION_MS`, `ENCRYPTION_KEY`, `CORS_ALLOWED_ORIGINS`, `GOOGLE_CLIENT_ID`, `VITE_GOOGLE_CLIENT_ID`
 - **Admin Bootstrap:** `ADMIN_EMAIL`, `ADMIN_PASSWORD` (seeded on startup only if no admin exists)
 - **Media (optional env fallback; can also be configured in Admin UI):** `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
-- **Email Notifications:** `ORDER_PAID_NOTIFY_EMAIL` (defaults to `lagiism@gmail.com` — receives an alert email whenever an order is paid)
+- **Email Notifications:** `ORDER_PAID_NOTIFY_EMAIL` (defaults to `nbamoxic@gmail.com`, and can be edited live in Admin Orders UI via `order_paid_notify_email` in `site_settings` with comma-separated multi-recipient support)
 - **Payments (PayOS):** `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`, `PAYOS_RETURN_URL`, `PAYOS_CANCEL_URL`, `PAYOS_QR_EXPIRY_SECONDS` (default `1200` / 20 minutes)
 - **Frontend:** `FRONTEND_URL`, `VITE_API_BASE_URL` (defaults to `http://localhost:8080/api` in dev)
 

@@ -90,4 +90,4 @@ app:
     api-key: ${GOONG_API_KEY:}
     base-url: ${GOONG_BASE_URL:https://rsapi.goong.io}
   mail:
-    order-paid-notify-email: ${ORDER_PAID_NOTIFY_EMAIL:lagiism@gmail.com}
+    order-paid-notify-email: ${ORDER_PAID_NOTIFY_EMAIL:nbamoxic@gmail.com}
