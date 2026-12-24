@@ -16,7 +16,7 @@ import {
   VoucherDto,
 } from '../../../types/api';
 import { BagItem } from '../../../types/store';
-import { loadPersistedBag, savePersistedBag } from '../../../utils/bagStorage';
+import { loadPersistedBag, savePersistedBag, syncBagWithCatalog } from '../../../utils/bagStorage';
 import { computeDeliveryEstimate } from '../../../utils/deliveryEstimate';
 import { isCheckoutEnabled, resolveInstagramDmUrl } from '../../../utils/instagramOrder';
 import { calculateBagSubtotal, formatVND } from '../../../utils/storeLogic';
@@ -124,7 +124,16 @@ export function CheckoutPage() {
         setFreeShippingEnabled(hpRes.value.settings.free_shipping_enabled === 'true');
       }
       if (vRes.status === 'fulfilled') setPublicVouchers(vRes.value);
-      if (pRes.status === 'fulfilled') setPublicProducts(pRes.value);
+      if (pRes.status === 'fulfilled') {
+        setPublicProducts(pRes.value);
+        setBagItems((prev) => {
+          const synced = syncBagWithCatalog(prev, pRes.value);
+          if (synced !== prev) {
+            savePersistedBag(synced);
+          }
+          return synced;
+        });
+      }
     });
     return () => {
       active = false;

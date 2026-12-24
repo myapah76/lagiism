@@ -68,6 +68,75 @@ export function loadPersistedBag(): BagItem[] {
   return parseBagJson(readBagCookie());
 }
 
+export interface CatalogSyncProduct {
+  id?: string | number;
+  slug?: string;
+  sku?: string;
+  name?: string;
+  priceVnd?: number;
+  image?: string;
+  imageUrl?: string;
+  colorName?: string;
+  preOrder?: boolean;
+  preOrderDays?: number | null;
+}
+
+/**
+ * Refresh persisted bag items against the latest live product catalog so
+ * updated Cloudinary images, names, prices, or pre-order flags stay in sync.
+ */
+export function syncBagWithCatalog(
+  items: BagItem[],
+  catalog: CatalogSyncProduct[]
+): BagItem[] {
+  if (items.length === 0 || catalog.length === 0) return items;
+
+  const byKey = new Map<string, CatalogSyncProduct>();
+  for (const p of catalog) {
+    if (typeof p.id === 'string' && p.id) byKey.set(p.id.trim().toLowerCase(), p);
+    if (p.slug) byKey.set(p.slug.trim().toLowerCase(), p);
+    if (p.sku) byKey.set(p.sku.trim().toLowerCase(), p);
+  }
+
+  let changed = false;
+  const next = items.map((item) => {
+    const match = byKey.get(item.productId.trim().toLowerCase());
+    if (!match) return item;
+
+    const latestImage = match.image || match.imageUrl || item.image;
+    const latestName = match.name || item.name;
+    const latestPrice = typeof match.priceVnd === 'number' ? match.priceVnd : item.priceVnd;
+    const latestColor = match.colorName || item.colorName;
+    const latestPreOrder =
+      typeof match.preOrder === 'boolean' ? match.preOrder : item.preOrder;
+    const latestPreOrderDays =
+      match.preOrderDays !== undefined ? match.preOrderDays : item.preOrderDays;
+
+    if (
+      latestImage !== item.image ||
+      latestName !== item.name ||
+      latestPrice !== item.priceVnd ||
+      latestColor !== item.colorName ||
+      latestPreOrder !== item.preOrder ||
+      latestPreOrderDays !== item.preOrderDays
+    ) {
+      changed = true;
+      return {
+        ...item,
+        image: latestImage,
+        name: latestName,
+        priceVnd: latestPrice,
+        colorName: latestColor,
+        preOrder: latestPreOrder,
+        preOrderDays: latestPreOrderDays,
+      };
+    }
+    return item;
+  });
+
+  return changed ? next : items;
+}
+
 export function savePersistedBag(items: BagItem[]): void {
   const serialized = JSON.stringify(items);
   if (typeof window !== 'undefined') {

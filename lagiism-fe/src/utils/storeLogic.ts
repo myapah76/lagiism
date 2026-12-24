@@ -114,7 +114,18 @@ export function addItemToBag(
   const existing = bag.find((item) => item.key === key);
   if (existing) {
     return bag.map((item) =>
-      item.key === key ? { ...item, quantity: item.quantity + 1 } : item
+      item.key === key
+        ? {
+            ...item,
+            name: product.name,
+            priceVnd: product.priceVnd,
+            image: product.image,
+            colorName: product.colorName,
+            preOrder: Boolean(product.preOrder),
+            preOrderDays: product.preOrderDays ?? null,
+            quantity: item.quantity + 1,
+          }
+        : item
     );
   }
   return [

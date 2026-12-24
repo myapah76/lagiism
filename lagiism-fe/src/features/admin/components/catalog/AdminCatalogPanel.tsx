@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { catalogService } from '../../../../services/catalog.service';
 import { CategoryDto, DropCollectionDto, ProductDto } from '../../../../types/api';
 import { groupProductsByFamily } from '../../../../utils/productVariants';
+import { AdminBulkActionBar, BulkActionItem } from '../common/AdminBulkActionBar';
 import { AdminPagination } from '../common/AdminPagination';
 import { CategoryEditorModal } from './CategoryEditorModal';
 import { DropEditorModal } from './DropEditorModal';
@@ -53,6 +54,11 @@ export function AdminCatalogPanel({
     null | { product: ProductDto; kind: 'active' | 'outOfStock'; nextValue: boolean }
   >(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [selectedProductIds, setSelectedProductIds] = useState<number[]>([]);
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<number[]>([]);
+  const [selectedDropIds, setSelectedDropIds] = useState<number[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkBusyLabel, setBulkBusyLabel] = useState<string | undefined>(undefined);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -87,7 +93,18 @@ export function AdminCatalogPanel({
 
   useEffect(() => {
     setProductPage(1);
+    setSelectedProductIds([]);
   }, [productSearch, categoryFilter, productPageSize]);
+
+  useEffect(() => {
+    setSelectedProductIds([]);
+    setSelectedCategoryIds([]);
+    setSelectedDropIds([]);
+  }, [subTab]);
+
+  useEffect(() => {
+    setSelectedProductIds([]);
+  }, [productPage]);
 
   const totalProductPages = Math.max(1, Math.ceil(filteredFamilies.length / productPageSize));
   const safeProductPage = Math.min(productPage, totalProductPages);
@@ -127,31 +144,419 @@ export function AdminCatalogPanel({
     }
   };
 
-  const handleDeleteProduct = async (p: ProductDto) => {
-    if (!window.confirm(`Delete product ${p.sku} (${p.name})?`)) return;
+  const runBulk = async <T,>(
+    items: T[],
+    actionLabel: string,
+    worker: (item: T) => Promise<unknown>,
+    onDoneClear: () => void
+  ) => {
+    if (items.length === 0) return;
+    setBulkBusy(true);
+    setBulkBusyLabel(`${actionLabel} (${items.length})...`);
     setError(null);
     setNotice(null);
-    try {
-      await catalogService.deleteProduct(p.id);
-      setNotice(`Deleted product ${p.sku}.`);
-      await onRefresh();
-    } catch (err) {
-      setError(extractErr(err, 'Failed to delete product.'));
+    let succeeded = 0;
+    const failures: string[] = [];
+    for (const item of items) {
+      try {
+        await worker(item);
+        succeeded += 1;
+      } catch (err) {
+        failures.push(extractErr(err, 'Request failed'));
+      }
+    }
+    setBulkBusy(false);
+    setBulkBusyLabel(undefined);
+    onDoneClear();
+    await onRefresh();
+    if (failures.length === 0) {
+      setNotice(`${actionLabel}: completed ${succeeded}/${items.length} items.`);
+    } else {
+      setError(
+        `${actionLabel}: ${succeeded}/${items.length} succeeded, ${failures.length} failed (${failures[0]}).`
+      );
     }
   };
 
-  const handleDeleteCategory = async (c: CategoryDto) => {
-    if (!window.confirm(`Delete category ${c.code} (${c.title})?`)) return;
-    setError(null);
-    setNotice(null);
-    try {
-      await catalogService.deleteCategory(c.id);
-      setNotice(`Deleted category ${c.code}.`);
-      await onRefresh();
-    } catch (err) {
-      setError(extractErr(err, 'Failed to delete category.'));
+  const toggleId = (list: number[], id: number) =>
+    list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
+
+  const visibleProductIds = useMemo(
+    () =>
+      paginatedFamilies.map((family) => {
+        const selectedId = selectedVariantByFamily[family.key];
+        const p = family.variants.find((v) => v.id === selectedId) || family.primary;
+        return p.id;
+      }),
+    [paginatedFamilies, selectedVariantByFamily]
+  );
+
+  const allVisibleProductsSelected =
+    visibleProductIds.length > 0 &&
+    visibleProductIds.every((id) => selectedProductIds.includes(id));
+
+  const selectedProducts = useMemo(
+    () => products.filter((p) => selectedProductIds.includes(p.id)),
+    [products, selectedProductIds]
+  );
+
+  const productBulkActions = useMemo<BulkActionItem[]>(() => {
+    if (selectedProducts.length === 0) return [];
+    const actions: BulkActionItem[] = [];
+    const count = selectedProducts.length;
+    const skuPreview = selectedProducts
+      .slice(0, 5)
+      .map((p) => p.sku)
+      .join(', ');
+    const skuSuffix = count > 5 ? ` (+${count - 5} more)` : '';
+
+    if (selectedProducts.every((p) => !p.active)) {
+      actions.push({
+        id: 'show-products',
+        label: `SHOW ON STOREFRONT (${count})`,
+        tone: 'success',
+        confirmTitle: `SHOW ${count} PRODUCTS ON STOREFRONT?`,
+        confirmMessage: `These products will become visible on the public website: ${skuPreview}${skuSuffix}.`,
+        onExecute: () =>
+          runBulk(
+            selectedProducts,
+            'Show products',
+            (p) => {
+              const { id, ...rest } = p;
+              return catalogService.updateProduct(id, { ...rest, active: true });
+            },
+            () => setSelectedProductIds([])
+          ),
+      });
     }
-  };
+
+    if (selectedProducts.every((p) => p.active)) {
+      actions.push({
+        id: 'hide-products',
+        label: `HIDE FROM STOREFRONT (${count})`,
+        tone: 'warning',
+        confirmTitle: `HIDE ${count} PRODUCTS FROM STOREFRONT?`,
+        confirmMessage: `These products will be hidden from the public website: ${skuPreview}${skuSuffix}.`,
+        onExecute: () =>
+          runBulk(
+            selectedProducts,
+            'Hide products',
+            (p) => {
+              const { id, ...rest } = p;
+              return catalogService.updateProduct(id, { ...rest, active: false });
+            },
+            () => setSelectedProductIds([])
+          ),
+      });
+    }
+
+    if (selectedProducts.every((p) => !p.outOfStock)) {
+      actions.push({
+        id: 'mark-oos',
+        label: `MARK OUT OF STOCK (${count})`,
+        tone: 'warning',
+        confirmTitle: `MARK ${count} PRODUCTS OUT OF STOCK?`,
+        confirmMessage: `Customers will be unable to order: ${skuPreview}${skuSuffix}.`,
+        onExecute: () =>
+          runBulk(
+            selectedProducts,
+            'Mark out of stock',
+            (p) => {
+              const { id, ...rest } = p;
+              return catalogService.updateProduct(id, { ...rest, outOfStock: true });
+            },
+            () => setSelectedProductIds([])
+          ),
+      });
+    }
+
+    if (selectedProducts.every((p) => Boolean(p.outOfStock))) {
+      actions.push({
+        id: 'mark-in-stock',
+        label: `MARK IN STOCK (${count})`,
+        tone: 'success',
+        onExecute: () =>
+          runBulk(
+            selectedProducts,
+            'Mark in stock',
+            (p) => {
+              const { id, ...rest } = p;
+              return catalogService.updateProduct(id, { ...rest, outOfStock: false });
+            },
+            () => setSelectedProductIds([])
+          ),
+      });
+    }
+
+    if (selectedProducts.every((p) => !p.preOrder)) {
+      actions.push({
+        id: 'preorder-on',
+        label: `SET PRE-ORDER ON (${count})`,
+        tone: 'primary',
+        onExecute: () =>
+          runBulk(
+            selectedProducts,
+            'Enable Pre-Order',
+            (p) => {
+              const { id, ...rest } = p;
+              return catalogService.updateProduct(id, { ...rest, preOrder: true });
+            },
+            () => setSelectedProductIds([])
+          ),
+      });
+    }
+
+    if (selectedProducts.every((p) => Boolean(p.preOrder))) {
+      actions.push({
+        id: 'preorder-off',
+        label: `SET PRE-ORDER OFF (${count})`,
+        tone: 'default',
+        onExecute: () =>
+          runBulk(
+            selectedProducts,
+            'Disable Pre-Order',
+            (p) => {
+              const { id, ...rest } = p;
+              return catalogService.updateProduct(id, { ...rest, preOrder: false });
+            },
+            () => setSelectedProductIds([])
+          ),
+      });
+    }
+
+    if (drops.length > 0) {
+      actions.push({
+        kind: 'select',
+        id: 'assign-drop',
+        placeholder: 'ASSIGN COLLECTION...',
+        applyLabel: 'ASSIGN',
+        options: [
+          { value: '__NONE__', label: '— REMOVE COLLECTION —' },
+          ...drops.map((d) => ({ value: d.code, label: `${d.name} (${d.code})` })),
+        ],
+        onExecute: (dropCode) =>
+          runBulk(
+            selectedProducts,
+            dropCode === '__NONE__' ? 'Remove collection' : `Assign collection ${dropCode}`,
+            (p) => {
+              const { id, ...rest } = p;
+              return catalogService.updateProduct(id, {
+                ...rest,
+                dropCode: dropCode === '__NONE__' ? null : dropCode,
+              });
+            },
+            () => setSelectedProductIds([])
+          ),
+      });
+    }
+
+    if (categories.length > 0) {
+      actions.push({
+        kind: 'select',
+        id: 'assign-category',
+        placeholder: 'ASSIGN CATEGORY...',
+        applyLabel: 'MOVE',
+        options: categories.map((c) => ({ value: c.code, label: `${c.code} — ${c.title}` })),
+        onExecute: (catCode) =>
+          runBulk(
+            selectedProducts,
+            `Move to category ${catCode}`,
+            (p) => {
+              const { id, ...rest } = p;
+              return catalogService.updateProduct(id, { ...rest, categoryCode: catCode });
+            },
+            () => setSelectedProductIds([])
+          ),
+      });
+    }
+
+    actions.push({
+      id: 'delete-products',
+      label: `DELETE (${count})`,
+      tone: 'danger',
+      confirmTitle: `DELETE ${count} SELECTED PRODUCTS?`,
+      confirmMessage: `This permanently deletes: ${skuPreview}${skuSuffix}. This action cannot be undone.`,
+      onExecute: () =>
+        runBulk(
+          selectedProducts,
+          'Delete products',
+          (p) => catalogService.deleteProduct(p.id),
+          () => setSelectedProductIds([])
+        ),
+    });
+
+    return actions;
+  }, [selectedProducts, drops, categories]);
+
+  const selectedCategories = useMemo(
+    () => categories.filter((c) => selectedCategoryIds.includes(c.id)),
+    [categories, selectedCategoryIds]
+  );
+
+  const allCategoriesSelected =
+    categories.length > 0 && categories.every((c) => selectedCategoryIds.includes(c.id));
+
+  const categoryBulkActions = useMemo<BulkActionItem[]>(() => {
+    if (selectedCategories.length === 0) return [];
+    const actions: BulkActionItem[] = [];
+    const count = selectedCategories.length;
+    const codePreview = selectedCategories.map((c) => c.code).join(', ');
+
+    if (selectedCategories.every((c) => !c.active)) {
+      actions.push({
+        id: 'activate-categories',
+        label: `ACTIVATE (${count})`,
+        tone: 'success',
+        onExecute: () =>
+          runBulk(
+            selectedCategories,
+            'Activate categories',
+            (c) => {
+              const { id, ...rest } = c;
+              return catalogService.updateCategory(id, { ...rest, active: true });
+            },
+            () => setSelectedCategoryIds([])
+          ),
+      });
+    }
+
+    if (selectedCategories.every((c) => c.active)) {
+      actions.push({
+        id: 'hide-categories',
+        label: `HIDE (${count})`,
+        tone: 'warning',
+        confirmTitle: `HIDE ${count} CATEGORIES?`,
+        confirmMessage: `Hidden categories will not appear on the storefront: ${codePreview}.`,
+        onExecute: () =>
+          runBulk(
+            selectedCategories,
+            'Hide categories',
+            (c) => {
+              const { id, ...rest } = c;
+              return catalogService.updateCategory(id, { ...rest, active: false });
+            },
+            () => setSelectedCategoryIds([])
+          ),
+      });
+    }
+
+    actions.push({
+      id: 'delete-categories',
+      label: `DELETE (${count})`,
+      tone: 'danger',
+      confirmTitle: `DELETE ${count} SELECTED CATEGORIES?`,
+      confirmMessage: `This permanently deletes categories: ${codePreview}.`,
+      onExecute: () =>
+        runBulk(
+          selectedCategories,
+          'Delete categories',
+          (c) => catalogService.deleteCategory(c.id),
+          () => setSelectedCategoryIds([])
+        ),
+    });
+
+    return actions;
+  }, [selectedCategories]);
+
+  const selectedDrops = useMemo(
+    () => drops.filter((d) => selectedDropIds.includes(d.id)),
+    [drops, selectedDropIds]
+  );
+
+  const allDropsSelected =
+    drops.length > 0 && drops.every((d) => selectedDropIds.includes(d.id));
+
+  const dropBulkActions = useMemo<BulkActionItem[]>(() => {
+    if (selectedDrops.length === 0) return [];
+    const actions: BulkActionItem[] = [];
+    const count = selectedDrops.length;
+    const namePreview = selectedDrops.map((d) => d.name).join(', ');
+
+    if (selectedDrops.every((d) => !d.newArrival)) {
+      actions.push({
+        id: 'set-new-arrivals',
+        label: `SET NEW ARRIVALS (${count})`,
+        tone: 'primary',
+        onExecute: () =>
+          runBulk(
+            selectedDrops,
+            'Feature in New Arrivals',
+            (d) => catalogService.setDropNewArrival(d.id, true),
+            () => setSelectedDropIds([])
+          ),
+      });
+    }
+
+    if (selectedDrops.every((d) => d.newArrival)) {
+      actions.push({
+        id: 'move-to-archive',
+        label: `MOVE TO ARCHIVE (${count})`,
+        tone: 'default',
+        onExecute: () =>
+          runBulk(
+            selectedDrops,
+            'Move to Archive',
+            (d) => catalogService.setDropNewArrival(d.id, false),
+            () => setSelectedDropIds([])
+          ),
+      });
+    }
+
+    if (selectedDrops.every((d) => !d.active)) {
+      actions.push({
+        id: 'activate-drops',
+        label: `ACTIVATE (${count})`,
+        tone: 'success',
+        onExecute: () =>
+          runBulk(
+            selectedDrops,
+            'Activate collections',
+            (d) => {
+              const { id, ...rest } = d;
+              return catalogService.updateDrop(id, { ...rest, active: true });
+            },
+            () => setSelectedDropIds([])
+          ),
+      });
+    }
+
+    if (selectedDrops.every((d) => d.active)) {
+      actions.push({
+        id: 'hide-drops',
+        label: `HIDE (${count})`,
+        tone: 'warning',
+        confirmTitle: `HIDE ${count} COLLECTIONS?`,
+        confirmMessage: `These collections will be hidden from the storefront: ${namePreview}.`,
+        onExecute: () =>
+          runBulk(
+            selectedDrops,
+            'Hide collections',
+            (d) => {
+              const { id, ...rest } = d;
+              return catalogService.updateDrop(id, { ...rest, active: false });
+            },
+            () => setSelectedDropIds([])
+          ),
+      });
+    }
+
+    actions.push({
+      id: 'delete-drops',
+      label: `DELETE (${count})`,
+      tone: 'danger',
+      confirmTitle: `DELETE ${count} SELECTED COLLECTIONS?`,
+      confirmMessage: `This permanently deletes collections: ${namePreview}.`,
+      onExecute: () =>
+        runBulk(
+          selectedDrops,
+          'Delete collections',
+          (d) => catalogService.deleteDrop(d.id),
+          () => setSelectedDropIds([])
+        ),
+    });
+
+    return actions;
+  }, [selectedDrops]);
 
   const handleToggleDropNewArrival = async (drop: DropCollectionDto) => {
     setTogglingDropId(drop.id);
@@ -170,19 +575,6 @@ export function AdminCatalogPanel({
       setError(extractErr(err, 'Failed to update New Arrivals status.'));
     } finally {
       setTogglingDropId(null);
-    }
-  };
-
-  const handleDeleteDrop = async (drop: DropCollectionDto) => {
-    if (!window.confirm(`Delete drop ${drop.name} (${drop.code})?`)) return;
-    setError(null);
-    setNotice(null);
-    try {
-      await catalogService.deleteDrop(drop.id);
-      setNotice(`Deleted drop ${drop.name}.`);
-      await onRefresh();
-    } catch (err) {
-      setError(extractErr(err, 'Failed to delete drop.'));
     }
   };
 
@@ -286,10 +678,32 @@ export function AdminCatalogPanel({
             </button>
           </div>
 
+          <AdminBulkActionBar
+            selectedCount={selectedProducts.length}
+            itemLabel={selectedProducts.length === 1 ? 'PRODUCT' : 'PRODUCTS'}
+            actions={productBulkActions}
+            onClear={() => setSelectedProductIds([])}
+            busy={bulkBusy}
+            busyLabel={bulkBusyLabel}
+          />
+
           <div className="overflow-x-auto">
             <table className="w-full border-collapse border border-black text-left text-xs">
               <thead className="bg-[#F4F4F4] font-mono uppercase">
                 <tr>
+                  <th className="border border-black p-2.5 w-10 text-center">
+                    <input
+                      type="checkbox"
+                      checked={allVisibleProductsSelected}
+                      onChange={() =>
+                        setSelectedProductIds(
+                          allVisibleProductsSelected ? [] : visibleProductIds
+                        )
+                      }
+                      aria-label="Select all visible products"
+                      className="w-4 h-4 accent-black cursor-pointer align-middle"
+                    />
+                  </th>
                   <th className="border border-black p-2.5">SKU</th>
                   <th className="border border-black p-2.5">Name</th>
                   <th className="border border-black p-2.5">Colors</th>
@@ -298,7 +712,6 @@ export function AdminCatalogPanel({
                   <th className="border border-black p-2.5">Sizes</th>
                   <th className="border border-black p-2.5">Price (VND)</th>
                   <th className="border border-black p-2.5">Status</th>
-                  <th className="border border-black p-2.5">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -316,6 +729,7 @@ export function AdminCatalogPanel({
                     const selectedId = selectedVariantByFamily[family.key];
                     const p =
                       family.variants.find((v) => v.id === selectedId) || family.primary;
+                    const isChecked = selectedProductIds.includes(p.id);
                     return (
                     <tr
                       key={family.key}
@@ -324,8 +738,24 @@ export function AdminCatalogPanel({
                         setError(null);
                         setShowProductModal(true);
                       }}
-                      className="hover:bg-[#F4F3EF] cursor-pointer transition-colors"
+                      className={`hover:bg-[#F4F3EF] cursor-pointer transition-colors ${
+                        isChecked ? 'bg-[#FAF8F2]' : ''
+                      }`}
                     >
+                      <td
+                        className="border border-black p-2.5 text-center"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() =>
+                            setSelectedProductIds((prev) => toggleId(prev, p.id))
+                          }
+                          aria-label={`Select product ${p.sku}`}
+                          className="w-4 h-4 accent-black cursor-pointer align-middle"
+                        />
+                      </td>
                       <td className="border border-black p-2.5 font-mono whitespace-nowrap">
                         {p.sku}
                       </td>
@@ -431,19 +861,12 @@ export function AdminCatalogPanel({
                           >
                             {p.outOfStock ? 'OUT OF STOCK' : 'IN STOCK'}
                           </button>
+                          {p.preOrder && (
+                            <span className="px-2 py-0.5 border border-black bg-black text-white text-[10px] font-bold uppercase">
+                              PRE-ORDER
+                            </span>
+                          )}
                         </div>
-                      </td>
-                      <td className="border border-black p-2.5 font-mono whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteProduct(p);
-                          }}
-                          className="underline text-red-700 cursor-pointer"
-                        >
-                          DELETE
-                        </button>
                       </td>
                     </tr>
                     );
@@ -481,20 +904,43 @@ export function AdminCatalogPanel({
             </button>
           </div>
 
+          <AdminBulkActionBar
+            selectedCount={selectedCategories.length}
+            itemLabel={selectedCategories.length === 1 ? 'CATEGORY' : 'CATEGORIES'}
+            actions={categoryBulkActions}
+            onClear={() => setSelectedCategoryIds([])}
+            busy={bulkBusy}
+            busyLabel={bulkBusyLabel}
+          />
+
           <div className="overflow-x-auto">
             <table className="w-full border-collapse border border-black text-left text-xs">
               <thead className="bg-[#F4F4F4] font-mono uppercase">
                 <tr>
+                  <th className="border border-black p-2.5 w-10 text-center">
+                    <input
+                      type="checkbox"
+                      checked={allCategoriesSelected}
+                      onChange={() =>
+                        setSelectedCategoryIds(
+                          allCategoriesSelected ? [] : categories.map((c) => c.id)
+                        )
+                      }
+                      aria-label="Select all categories"
+                      className="w-4 h-4 accent-black cursor-pointer align-middle"
+                    />
+                  </th>
                   <th className="border border-black p-2.5">Code</th>
                   <th className="border border-black p-2.5">Title</th>
                   <th className="border border-black p-2.5">Subtitle</th>
                   <th className="border border-black p-2.5">Order</th>
                   <th className="border border-black p-2.5">Status</th>
-                  <th className="border border-black p-2.5">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {categories.map((c) => (
+                {categories.map((c) => {
+                  const isChecked = selectedCategoryIds.includes(c.id);
+                  return (
                   <tr
                     key={c.id}
                     onClick={() => {
@@ -502,8 +948,24 @@ export function AdminCatalogPanel({
                       setError(null);
                       setShowCategoryModal(true);
                     }}
-                    className="hover:bg-[#F4F3EF] cursor-pointer transition-colors"
+                    className={`hover:bg-[#F4F3EF] cursor-pointer transition-colors ${
+                      isChecked ? 'bg-[#FAF8F2]' : ''
+                    }`}
                   >
+                    <td
+                      className="border border-black p-2.5 text-center"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={() =>
+                          setSelectedCategoryIds((prev) => toggleId(prev, c.id))
+                        }
+                        aria-label={`Select category ${c.code}`}
+                        className="w-4 h-4 accent-black cursor-pointer align-middle"
+                      />
+                    </td>
                     <td className="border border-black p-2.5 font-mono font-bold">{c.code}</td>
                     <td className="border border-black p-2.5 font-bold">{c.title}</td>
                     <td className="border border-black p-2.5">{c.subtitle || '—'}</td>
@@ -511,20 +973,9 @@ export function AdminCatalogPanel({
                     <td className="border border-black p-2.5 font-mono">
                       {c.active ? 'ACTIVE' : 'HIDDEN'}
                     </td>
-                    <td className="border border-black p-2.5 font-mono whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteCategory(c);
-                        }}
-                        className="underline text-red-700 cursor-pointer"
-                      >
-                        DELETE
-                      </button>
-                    </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -548,16 +999,35 @@ export function AdminCatalogPanel({
             </button>
           </div>
 
+          <AdminBulkActionBar
+            selectedCount={selectedDrops.length}
+            itemLabel={selectedDrops.length === 1 ? 'COLLECTION' : 'COLLECTIONS'}
+            actions={dropBulkActions}
+            onClear={() => setSelectedDropIds([])}
+            busy={bulkBusy}
+            busyLabel={bulkBusyLabel}
+          />
+
           <div className="overflow-x-auto">
             <table className="w-full border-collapse border border-black text-left text-xs">
               <thead className="bg-[#F4F4F4] font-mono uppercase">
                 <tr>
+                  <th className="border border-black p-2.5 w-10 text-center">
+                    <input
+                      type="checkbox"
+                      checked={allDropsSelected}
+                      onChange={() =>
+                        setSelectedDropIds(allDropsSelected ? [] : drops.map((d) => d.id))
+                      }
+                      aria-label="Select all collections"
+                      className="w-4 h-4 accent-black cursor-pointer align-middle"
+                    />
+                  </th>
                   <th className="border border-black p-2.5">Code</th>
                   <th className="border border-black p-2.5">Collection</th>
                   <th className="border border-black p-2.5">Products</th>
                   <th className="border border-black p-2.5">Status</th>
                   <th className="border border-black p-2.5">Visibility</th>
-                  <th className="border border-black p-2.5">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -565,6 +1035,7 @@ export function AdminCatalogPanel({
                   const linkedCount = products.filter(
                     (p) => (p.dropCode || '').toLowerCase() === d.code.toLowerCase()
                   ).length;
+                  const isChecked = selectedDropIds.includes(d.id);
                   return (
                     <tr
                       key={d.id}
@@ -573,8 +1044,24 @@ export function AdminCatalogPanel({
                         setError(null);
                         setShowDropModal(true);
                       }}
-                      className="hover:bg-[#F4F3EF] cursor-pointer transition-colors"
+                      className={`hover:bg-[#F4F3EF] cursor-pointer transition-colors ${
+                        isChecked ? 'bg-[#FAF8F2]' : ''
+                      }`}
                     >
+                      <td
+                        className="border border-black p-2.5 text-center"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() =>
+                            setSelectedDropIds((prev) => toggleId(prev, d.id))
+                          }
+                          aria-label={`Select collection ${d.code}`}
+                          className="w-4 h-4 accent-black cursor-pointer align-middle"
+                        />
+                      </td>
                       <td className="border border-black p-2.5 font-mono font-bold">{d.code}</td>
                       <td className="border border-black p-2.5">
                         <p className="font-bold">{d.name}</p>
@@ -607,18 +1094,6 @@ export function AdminCatalogPanel({
                       </td>
                       <td className="border border-black p-2.5 font-mono">
                         {d.active ? 'ACTIVE' : 'HIDDEN'}
-                      </td>
-                      <td className="border border-black p-2.5 font-mono whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteDrop(d);
-                          }}
-                          className="underline text-red-700 cursor-pointer"
-                        >
-                          DELETE
-                        </button>
                       </td>
                     </tr>
                   );
