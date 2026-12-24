@@ -2,7 +2,9 @@ import { X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { adminService } from '../../../../services/admin.service';
 import { AccountDto, OrderDto } from '../../../../types/api';
+import { copyTextToClipboard } from '../../../../utils/instagramOrder';
 import { formatVND } from '../../../../utils/storeLogic';
+import { AdminBulkActionBar, BulkActionItem } from '../common/AdminBulkActionBar';
 
 interface AdminAccountsPanelProps {
   accounts: AccountDto[];
@@ -14,6 +16,8 @@ export function AdminAccountsPanel({
   onCreateOrderForUser,
 }: AdminAccountsPanelProps) {
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
   const [selectedUser, setSelectedUser] = useState<AccountDto | null>(null);
   const [userOrders, setUserOrders] = useState<OrderDto[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
@@ -42,6 +46,40 @@ export function AdminAccountsPanel({
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [selectedUser]);
+
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [searchQuery]);
+
+  const selectedUsers = useMemo(
+    () => filteredUsers.filter((u) => selectedIds.includes(u.id)),
+    [filteredUsers, selectedIds]
+  );
+
+  const allSelected =
+    filteredUsers.length > 0 && filteredUsers.every((u) => selectedIds.includes(u.id));
+
+  const userBulkActions = useMemo<BulkActionItem[]>(() => {
+    if (selectedUsers.length === 0) return [];
+    const emails = selectedUsers.map((u) => u.email).filter(Boolean);
+    if (emails.length === 0) return [];
+    return [
+      {
+        id: 'copy-emails',
+        label: `COPY EMAILS (${emails.length})`,
+        tone: 'primary',
+        onExecute: async () => {
+          const ok = await copyTextToClipboard(emails.join(', '));
+          setNotice(
+            ok
+              ? `Copied ${emails.length} email(s) to clipboard.`
+              : 'Could not copy to clipboard in this browser.'
+          );
+          setSelectedIds([]);
+        },
+      },
+    ];
+  }, [selectedUsers]);
 
   const handleViewOrders = async (user: AccountDto) => {
     setSelectedUser(user);
@@ -89,16 +127,41 @@ export function AdminAccountsPanel({
         </div>
       </div>
 
-      <div className="mt-6 overflow-x-auto">
+      {notice && (
+        <div className="mt-4 border border-black bg-[#F4F4F4] px-4 py-2.5 font-mono text-xs">
+          {notice}
+        </div>
+      )}
+
+      <div className="mt-6">
+        <AdminBulkActionBar
+          selectedCount={selectedUsers.length}
+          itemLabel={selectedUsers.length === 1 ? 'USER' : 'USERS'}
+          actions={userBulkActions}
+          onClear={() => setSelectedIds([])}
+        />
+      </div>
+
+      <div className="overflow-x-auto">
         <table className="w-full border-collapse border border-black text-left text-xs">
           <thead className="bg-[#F4F4F4] font-mono uppercase">
             <tr>
+              <th className="border border-black p-2.5 w-10 text-center">
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={() =>
+                    setSelectedIds(allSelected ? [] : filteredUsers.map((u) => u.id))
+                  }
+                  aria-label="Select all visible users"
+                  className="w-4 h-4 accent-black cursor-pointer align-middle"
+                />
+              </th>
               <th className="border border-black p-2.5">Name</th>
               <th className="border border-black p-2.5">Phone</th>
               <th className="border border-black p-2.5">Email</th>
               <th className="border border-black p-2.5">Role</th>
               <th className="border border-black p-2.5">Provider</th>
-              <th className="border border-black p-2.5">Orders</th>
             </tr>
           </thead>
           <tbody>
@@ -112,8 +175,34 @@ export function AdminAccountsPanel({
                 </td>
               </tr>
             ) : (
-              filteredUsers.map((u) => (
-                <tr key={u.id}>
+              filteredUsers.map((u) => {
+                const isChecked = selectedIds.includes(u.id);
+                return (
+                <tr
+                  key={u.id}
+                  onClick={() => handleViewOrders(u)}
+                  className={`hover:bg-[#F4F3EF] cursor-pointer transition-colors ${
+                    isChecked ? 'bg-[#FAF8F2]' : ''
+                  }`}
+                >
+                  <td
+                    className="border border-black p-2.5 text-center"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      onChange={() =>
+                        setSelectedIds((prev) =>
+                          prev.includes(u.id)
+                            ? prev.filter((id) => id !== u.id)
+                            : [...prev, u.id]
+                        )
+                      }
+                      aria-label={`Select user ${u.email}`}
+                      className="w-4 h-4 accent-black cursor-pointer align-middle"
+                    />
+                  </td>
                   <td className="border border-black p-2.5 font-bold">{u.fullName}</td>
                   <td className="border border-black p-2.5 font-mono">
                     {u.phone || '—'}
@@ -125,24 +214,9 @@ export function AdminAccountsPanel({
                   <td className="border border-black p-2.5 font-mono">
                     {u.authProvider || 'LOCAL'}
                   </td>
-                  <td className="border border-black p-2.5 font-mono space-x-2 whitespace-nowrap">
-                    <button
-                      type="button"
-                      onClick={() => handleViewOrders(u)}
-                      className="underline font-bold cursor-pointer"
-                    >
-                      VIEW ORDERS
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onCreateOrderForUser(u)}
-                      className="underline text-[#555555] hover:text-black cursor-pointer"
-                    >
-                      + ORDER
-                    </button>
-                  </td>
                 </tr>
-              ))
+                );
+              })
             )}
           </tbody>
         </table>

@@ -1,8 +1,9 @@
 import axios from 'axios';
-import { Pencil, Plus, Tag, Trash2, X } from 'lucide-react';
-import { FormEvent, useState } from 'react';
+import { Plus, Tag, X } from 'lucide-react';
+import { FormEvent, useMemo, useState } from 'react';
 import { voucherService } from '../../../../services/voucher.service';
 import { CategoryDto, SaveVoucherRequest, VoucherDto } from '../../../../types/api';
+import { AdminBulkActionBar, BulkActionItem } from '../common/AdminBulkActionBar';
 
 interface AdminVouchersPanelProps {
   vouchers: VoucherDto[];
@@ -35,6 +36,9 @@ export function AdminVouchersPanel({
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<SaveVoucherRequest>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkBusyLabel, setBulkBusyLabel] = useState<string | undefined>(undefined);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -104,42 +108,31 @@ export function AdminVouchersPanel({
     }
   };
 
-  const handleDelete = async (v: VoucherDto) => {
-    if (!window.confirm(`Delete voucher ${v.code}?`)) return;
-    setError(null);
-    setNotice(null);
-    try {
-      await voucherService.deleteVoucher(v.id);
-      setNotice(`Deleted voucher ${v.code}.`);
-      await onRefresh();
-    } catch (err) {
-      setError(
-        axios.isAxiosError(err)
-          ? err.response?.data?.message || 'Failed to delete voucher.'
-          : 'Failed to delete voucher.'
-      );
-    }
-  };
+  const toVoucherPayload = (
+    v: VoucherDto,
+    overrides: Partial<SaveVoucherRequest> = {}
+  ): SaveVoucherRequest => ({
+    code: v.code,
+    title: v.title,
+    description: v.description || '',
+    discountType: v.discountType === 'PERCENT' ? 'PERCENT' : 'FIXED',
+    discountValue: v.discountValue,
+    maxDiscountVnd: v.maxDiscountVnd ?? null,
+    minOrderVnd: v.minOrderVnd || 0,
+    requiredCategories: v.requiredCategories || [],
+    isPublic: v.isPublic,
+    active: v.active,
+    usageLimit: v.usageLimit ?? null,
+    startsAt: v.startsAt ?? null,
+    expiresAt: v.expiresAt ?? null,
+    ...overrides,
+  });
 
   const handleToggleActive = async (v: VoucherDto) => {
     setError(null);
     setNotice(null);
     try {
-      await voucherService.updateVoucher(v.id, {
-        code: v.code,
-        title: v.title,
-        description: v.description || '',
-        discountType: v.discountType === 'PERCENT' ? 'PERCENT' : 'FIXED',
-        discountValue: v.discountValue,
-        maxDiscountVnd: v.maxDiscountVnd ?? null,
-        minOrderVnd: v.minOrderVnd || 0,
-        requiredCategories: v.requiredCategories || [],
-        isPublic: v.isPublic,
-        active: !v.active,
-        usageLimit: v.usageLimit ?? null,
-        startsAt: v.startsAt ?? null,
-        expiresAt: v.expiresAt ?? null,
-      });
+      await voucherService.updateVoucher(v.id, toVoucherPayload(v, { active: !v.active }));
       setNotice(`Voucher ${v.code} is now ${!v.active ? 'ACTIVE' : 'INACTIVE'}.`);
       await onRefresh();
     } catch (err) {
@@ -150,6 +143,120 @@ export function AdminVouchersPanel({
       );
     }
   };
+
+  const selectedVouchers = useMemo(
+    () => vouchers.filter((v) => selectedIds.includes(v.id)),
+    [vouchers, selectedIds]
+  );
+
+  const allSelected =
+    vouchers.length > 0 && vouchers.every((v) => selectedIds.includes(v.id));
+
+  const runBulkVouchers = async (
+    items: VoucherDto[],
+    label: string,
+    worker: (v: VoucherDto) => Promise<unknown>
+  ) => {
+    if (items.length === 0) return;
+    setBulkBusy(true);
+    setBulkBusyLabel(`${label} (${items.length})...`);
+    setError(null);
+    setNotice(null);
+    let succeeded = 0;
+    const failures: string[] = [];
+    for (const v of items) {
+      try {
+        await worker(v);
+        succeeded += 1;
+      } catch (err) {
+        failures.push(
+          axios.isAxiosError(err) ? err.response?.data?.message || v.code : v.code
+        );
+      }
+    }
+    setBulkBusy(false);
+    setBulkBusyLabel(undefined);
+    setSelectedIds([]);
+    await onRefresh();
+    if (failures.length === 0) {
+      setNotice(`${label}: completed ${succeeded}/${items.length} vouchers.`);
+    } else {
+      setError(
+        `${label}: ${succeeded}/${items.length} succeeded, ${failures.length} failed (${failures[0]}).`
+      );
+    }
+  };
+
+  const voucherBulkActions = useMemo<BulkActionItem[]>(() => {
+    if (selectedVouchers.length === 0) return [];
+    const actions: BulkActionItem[] = [];
+    const count = selectedVouchers.length;
+    const codePreview = selectedVouchers.map((v) => v.code).join(', ');
+
+    if (selectedVouchers.every((v) => !v.active)) {
+      actions.push({
+        id: 'activate-vouchers',
+        label: `ACTIVATE (${count})`,
+        tone: 'success',
+        onExecute: () =>
+          runBulkVouchers(selectedVouchers, 'Activate vouchers', (v) =>
+            voucherService.updateVoucher(v.id, toVoucherPayload(v, { active: true }))
+          ),
+      });
+    }
+
+    if (selectedVouchers.every((v) => v.active)) {
+      actions.push({
+        id: 'deactivate-vouchers',
+        label: `DEACTIVATE (${count})`,
+        tone: 'warning',
+        confirmTitle: `DEACTIVATE ${count} VOUCHERS?`,
+        confirmMessage: `These vouchers will no longer be usable at checkout: ${codePreview}.`,
+        onExecute: () =>
+          runBulkVouchers(selectedVouchers, 'Deactivate vouchers', (v) =>
+            voucherService.updateVoucher(v.id, toVoucherPayload(v, { active: false }))
+          ),
+      });
+    }
+
+    if (selectedVouchers.every((v) => !v.isPublic)) {
+      actions.push({
+        id: 'set-public-vouchers',
+        label: `SET PUBLIC (${count})`,
+        tone: 'primary',
+        onExecute: () =>
+          runBulkVouchers(selectedVouchers, 'Set vouchers public', (v) =>
+            voucherService.updateVoucher(v.id, toVoucherPayload(v, { isPublic: true }))
+          ),
+      });
+    }
+
+    if (selectedVouchers.every((v) => v.isPublic)) {
+      actions.push({
+        id: 'set-private-vouchers',
+        label: `SET PRIVATE (${count})`,
+        tone: 'default',
+        onExecute: () =>
+          runBulkVouchers(selectedVouchers, 'Set vouchers private', (v) =>
+            voucherService.updateVoucher(v.id, toVoucherPayload(v, { isPublic: false }))
+          ),
+      });
+    }
+
+    actions.push({
+      id: 'delete-vouchers',
+      label: `DELETE (${count})`,
+      tone: 'danger',
+      confirmTitle: `DELETE ${count} SELECTED VOUCHERS?`,
+      confirmMessage: `This permanently deletes vouchers: ${codePreview}.`,
+      onExecute: () =>
+        runBulkVouchers(selectedVouchers, 'Delete vouchers', (v) =>
+          voucherService.deleteVoucher(v.id)
+        ),
+    });
+
+    return actions;
+  }, [selectedVouchers]);
 
   const availableCategoryCodes = Array.from(
     new Set([
@@ -191,17 +298,38 @@ export function AdminVouchersPanel({
         </div>
       )}
 
-      <div className="mt-5 overflow-x-auto">
+      <div className="mt-5">
+        <AdminBulkActionBar
+          selectedCount={selectedVouchers.length}
+          itemLabel={selectedVouchers.length === 1 ? 'VOUCHER' : 'VOUCHERS'}
+          actions={voucherBulkActions}
+          onClear={() => setSelectedIds([])}
+          busy={bulkBusy}
+          busyLabel={bulkBusyLabel}
+        />
+      </div>
+
+      <div className="overflow-x-auto">
         <table className="w-full border-collapse border border-black text-left text-xs">
           <thead className="bg-[#F4F4F4] font-mono uppercase">
             <tr>
+              <th className="border border-black p-2.5 w-10 text-center">
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={() =>
+                    setSelectedIds(allSelected ? [] : vouchers.map((v) => v.id))
+                  }
+                  aria-label="Select all vouchers"
+                  className="w-4 h-4 accent-black cursor-pointer align-middle"
+                />
+              </th>
               <th className="border border-black p-2.5">Code</th>
               <th className="border border-black p-2.5">Title & Requirements</th>
               <th className="border border-black p-2.5">Discount</th>
               <th className="border border-black p-2.5">Visibility</th>
               <th className="border border-black p-2.5">Usage</th>
               <th className="border border-black p-2.5">Status</th>
-              <th className="border border-black p-2.5">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -215,8 +343,34 @@ export function AdminVouchersPanel({
                 </td>
               </tr>
             ) : (
-              vouchers.map((v) => (
-                <tr key={v.id}>
+              vouchers.map((v) => {
+                const isChecked = selectedIds.includes(v.id);
+                return (
+                <tr
+                  key={v.id}
+                  onClick={() => openEdit(v)}
+                  className={`hover:bg-[#F4F3EF] cursor-pointer transition-colors ${
+                    isChecked ? 'bg-[#FAF8F2]' : ''
+                  }`}
+                >
+                  <td
+                    className="border border-black p-2.5 text-center"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      onChange={() =>
+                        setSelectedIds((prev) =>
+                          prev.includes(v.id)
+                            ? prev.filter((id) => id !== v.id)
+                            : [...prev, v.id]
+                        )
+                      }
+                      aria-label={`Select voucher ${v.code}`}
+                      className="w-4 h-4 accent-black cursor-pointer align-middle"
+                    />
+                  </td>
                   <td className="border border-black p-2.5 font-mono font-bold whitespace-nowrap">
                     <span className="inline-flex items-center gap-1.5">
                       <Tag size={12} />
@@ -265,7 +419,10 @@ export function AdminVouchersPanel({
                     {v.usedCount}
                     {v.usageLimit ? ` / ${v.usageLimit}` : ' / ∞'}
                   </td>
-                  <td className="border border-black p-2.5 font-mono">
+                  <td
+                    className="border border-black p-2.5 font-mono"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <button
                       type="button"
                       onClick={() => handleToggleActive(v)}
@@ -278,26 +435,9 @@ export function AdminVouchersPanel({
                       {v.active ? 'ACTIVE' : 'INACTIVE'}
                     </button>
                   </td>
-                  <td className="border border-black p-2.5 font-mono space-x-2 whitespace-nowrap">
-                    <button
-                      type="button"
-                      onClick={() => openEdit(v)}
-                      className="inline-flex items-center gap-1 underline cursor-pointer"
-                    >
-                      <Pencil size={11} />
-                      EDIT
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(v)}
-                      className="inline-flex items-center gap-1 underline text-red-700 cursor-pointer"
-                    >
-                      <Trash2 size={11} />
-                      DELETE
-                    </button>
-                  </td>
                 </tr>
-              ))
+                );
+              })
             )}
           </tbody>
         </table>

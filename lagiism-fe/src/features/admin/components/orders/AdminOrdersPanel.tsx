@@ -3,6 +3,7 @@ import { Check, ChevronDown, ShoppingBag, Truck } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { adminService } from '../../../../services/admin.service';
 import { cmsService } from '../../../../services/cms.service';
+import { useAuthStore } from '../../../../stores/auth.store';
 import { AccountDto, HomepageAggregateDto, OrderDto, ProductDto } from '../../../../types/api';
 import { CHECKOUT_ENABLED_SETTING_KEY, isCheckoutEnabled } from '../../../../utils/instagramOrder';
 import {
@@ -11,6 +12,7 @@ import {
 } from '../../../../utils/orderStatus';
 import { getPlatformColorTheme } from '../../../../utils/platformColors';
 import { formatVND } from '../../../../utils/storeLogic';
+import { AdminBulkActionBar, BulkActionItem } from '../common/AdminBulkActionBar';
 import { AdminPagination } from '../common/AdminPagination';
 import { AdminOrderDetailModal, NEXT_STATUS_RULE } from './AdminOrderDetailModal';
 import { CreateOrderModal } from './CreateOrderModal';
@@ -41,6 +43,10 @@ export function AdminOrdersPanel({
   onRefresh,
   onRefreshHomepage,
 }: AdminOrdersPanelProps) {
+  const currentUser = useAuthStore((s) => s.user);
+  const isAdmin =
+    currentUser?.role === 'ADMIN' || (currentUser?.roles || []).includes('ADMIN');
+
   const [togglingFreeShipping, setTogglingFreeShipping] = useState(false);
   const freeShippingEnabled = homepage?.settings?.free_shipping_enabled === 'true';
   const [togglingCheckout, setTogglingCheckout] = useState(false);
@@ -189,6 +195,9 @@ export function AdminOrdersPanel({
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [modalPreselectedUser, setModalPreselectedUser] = useState<AccountDto | null>(null);
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
+  const [selectedOrderIds, setSelectedOrderIds] = useState<number[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkBusyLabel, setBulkBusyLabel] = useState<string | undefined>(undefined);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [notice, setNotice] = useState<string | null>(null);
@@ -241,7 +250,12 @@ export function AdminOrdersPanel({
 
   useEffect(() => {
     setCurrentPage(1);
+    setSelectedOrderIds([]);
   }, [searchQuery, sourceFilter, statusFilter, pageSize]);
+
+  useEffect(() => {
+    setSelectedOrderIds([]);
+  }, [currentPage]);
 
   const totalOrderPages = Math.max(1, Math.ceil(filteredOrders.length / pageSize));
   const safeOrderPage = Math.min(currentPage, totalOrderPages);
@@ -249,6 +263,113 @@ export function AdminOrdersPanel({
     const start = (safeOrderPage - 1) * pageSize;
     return filteredOrders.slice(start, start + pageSize);
   }, [filteredOrders, safeOrderPage, pageSize]);
+
+  const visibleOrderIds = useMemo(() => paginatedOrders.map((o) => o.id), [paginatedOrders]);
+  const allVisibleOrdersSelected =
+    visibleOrderIds.length > 0 && visibleOrderIds.every((id) => selectedOrderIds.includes(id));
+
+  const selectedOrders = useMemo(
+    () => orders.filter((o) => selectedOrderIds.includes(o.id)),
+    [orders, selectedOrderIds]
+  );
+
+  const runBulkOrders = async (
+    targetOrders: OrderDto[],
+    actionLabel: string,
+    worker: (order: OrderDto) => Promise<unknown>
+  ) => {
+    if (targetOrders.length === 0) return;
+    setBulkBusy(true);
+    setBulkBusyLabel(`${actionLabel} (${targetOrders.length})...`);
+    setError(null);
+    setNotice(null);
+    let succeeded = 0;
+    const failures: string[] = [];
+    for (const order of targetOrders) {
+      try {
+        await worker(order);
+        succeeded += 1;
+      } catch (err) {
+        failures.push(
+          axios.isAxiosError(err) ? err.response?.data?.message || order.orderCode : order.orderCode
+        );
+      }
+    }
+    setBulkBusy(false);
+    setBulkBusyLabel(undefined);
+    setSelectedOrderIds([]);
+    await onRefresh();
+    if (failures.length === 0) {
+      setNotice(`${actionLabel}: completed ${succeeded}/${targetOrders.length} orders.`);
+    } else {
+      setError(
+        `${actionLabel}: ${succeeded}/${targetOrders.length} succeeded, ${failures.length} failed (${failures[0]}).`
+      );
+    }
+  };
+
+  const orderBulkActions = useMemo<BulkActionItem[]>(() => {
+    if (selectedOrders.length === 0) return [];
+    const actions: BulkActionItem[] = [];
+    const count = selectedOrders.length;
+    const codePreview = selectedOrders
+      .slice(0, 5)
+      .map((o) => o.orderCode)
+      .join(', ');
+    const codeSuffix = count > 5 ? ` (+${count - 5} more)` : '';
+
+    const uniqueStatuses = Array.from(new Set(selectedOrders.map((o) => o.status.toUpperCase())));
+    if (uniqueStatuses.length === 1) {
+      const nextStep = NEXT_STATUS_RULE[uniqueStatuses[0]];
+      if (nextStep) {
+        actions.push({
+          id: `advance-${nextStep.next}`,
+          label: `→ ${nextStep.label} (${count})`,
+          tone: nextStep.next === 'DELIVERED' ? 'success' : 'primary',
+          confirmTitle: `UPDATE ${count} ORDERS TO ${nextStep.next}?`,
+          confirmMessage: `Selected orders: ${codePreview}${codeSuffix}.`,
+          onExecute: () =>
+            runBulkOrders(selectedOrders, `Set ${nextStep.next}`, (o) =>
+              adminService.updateOrderStatus(o.id, nextStep.next)
+            ),
+        });
+      }
+    }
+
+    if (
+      selectedOrders.every((o) => {
+        const st = o.status.toUpperCase();
+        return st !== 'DELIVERED' && st !== 'CANCELLED';
+      })
+    ) {
+      actions.push({
+        id: 'cancel-orders',
+        label: `CANCEL ORDERS (${count})`,
+        tone: 'warning',
+        confirmTitle: `CANCEL ${count} SELECTED ORDERS?`,
+        confirmMessage: `These orders will be marked as CANCELLED: ${codePreview}${codeSuffix}.`,
+        onExecute: () =>
+          runBulkOrders(selectedOrders, 'Cancel orders', (o) =>
+            adminService.updateOrderStatus(o.id, 'CANCELLED')
+          ),
+      });
+    }
+
+    if (isAdmin) {
+      actions.push({
+        id: 'delete-orders',
+        label: `DELETE ORDERS (${count})`,
+        tone: 'danger',
+        confirmTitle: `PERMANENTLY DELETE ${count} ORDERS?`,
+        confirmMessage: `This permanently deletes ${codePreview}${codeSuffix} from the database. This cannot be undone.`,
+        requireTypedConfirm: 'DELETE',
+        onExecute: () =>
+          runBulkOrders(selectedOrders, 'Delete orders', (o) => adminService.deleteOrder(o.id)),
+      });
+    }
+
+    return actions;
+  }, [selectedOrders, isAdmin]);
 
   const handleOpenNewOrder = () => {
     setModalPreselectedUser(null);
@@ -609,12 +730,34 @@ export function AdminOrdersPanel({
       </div>
 
       {/* Orders Table */}
-      <div className="mt-5 overflow-x-auto">
+      <div className="mt-5">
+        <AdminBulkActionBar
+          selectedCount={selectedOrders.length}
+          itemLabel={selectedOrders.length === 1 ? 'ORDER' : 'ORDERS'}
+          actions={orderBulkActions}
+          onClear={() => setSelectedOrderIds([])}
+          busy={bulkBusy}
+          busyLabel={bulkBusyLabel}
+        />
+      </div>
+
+      <div className="overflow-x-auto">
         <table className="w-full border-collapse border border-black text-left text-xs">
           <thead className="bg-[#F4F4F4] font-mono uppercase">
             <tr>
-              <th className="border border-black p-2.5 w-[16%] whitespace-nowrap">Code</th>
-              <th className="border border-black p-2.5 w-[22%]">Customer / Phone</th>
+              <th className="border border-black p-2.5 w-10 text-center">
+                <input
+                  type="checkbox"
+                  checked={allVisibleOrdersSelected}
+                  onChange={() =>
+                    setSelectedOrderIds(allVisibleOrdersSelected ? [] : visibleOrderIds)
+                  }
+                  aria-label="Select all visible orders"
+                  className="w-4 h-4 accent-black cursor-pointer align-middle"
+                />
+              </th>
+              <th className="border border-black p-2.5 w-[15%] whitespace-nowrap">Code</th>
+              <th className="border border-black p-2.5 w-[21%]">Customer / Phone</th>
               <th className="border border-black p-2.5 w-[31%]">Items</th>
               <th className="border border-black p-2.5 w-[13%] whitespace-nowrap">Total</th>
               <th className="border border-black p-2.5 w-[18%] whitespace-nowrap">Status</th>
@@ -624,7 +767,7 @@ export function AdminOrdersPanel({
             {filteredOrders.length === 0 ? (
               <tr>
                 <td
-                  colSpan={5}
+                  colSpan={6}
                   className="border border-black p-8 text-center font-mono text-[#555555] uppercase"
                 >
                   NO ORDERS FOUND
@@ -634,12 +777,33 @@ export function AdminOrdersPanel({
               paginatedOrders.map((o) => {
                 const statusUpper = o.status.toUpperCase();
                 const nextStep = NEXT_STATUS_RULE[statusUpper];
+                const isChecked = selectedOrderIds.includes(o.id);
                 return (
                   <tr
                     key={o.id}
                     onClick={() => setSelectedOrderId(o.id)}
-                    className="hover:bg-[#F4F3EF] cursor-pointer transition-colors"
+                    className={`hover:bg-[#F4F3EF] cursor-pointer transition-colors ${
+                      isChecked ? 'bg-[#FAF8F2]' : ''
+                    }`}
                   >
+                    <td
+                      className="border border-black p-2.5 text-center"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={() =>
+                          setSelectedOrderIds((prev) =>
+                            prev.includes(o.id)
+                              ? prev.filter((id) => id !== o.id)
+                              : [...prev, o.id]
+                          )
+                        }
+                        aria-label={`Select order ${o.orderCode}`}
+                        className="w-4 h-4 accent-black cursor-pointer align-middle"
+                      />
+                    </td>
                     <td className="border border-black p-2.5 font-mono font-bold whitespace-nowrap">
                       <div className="underline-offset-2 hover:underline">{o.orderCode}</div>
                       <div className="text-[10px] font-normal text-[#555555]">
