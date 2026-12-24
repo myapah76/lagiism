@@ -2,6 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Footer } from '../../../components/common/Footer';
 import { Header } from '../../../components/common/Header';
+import {
+  InstagramOrderModal,
+  InstagramOrderModalState,
+} from '../../../components/common/InstagramOrderModal';
 import { StorefrontToast, StorefrontToastState } from '../../../components/common/StorefrontToast';
 import { AboutView } from '../../about/components/AboutView';
 import { AuthModal } from '../../auth/components/AuthModal';
@@ -35,7 +39,7 @@ import {
   ShopAllCategory,
   SizeOption,
 } from '../../../types/store';
-import { loadPersistedBag, savePersistedBag } from '../../../utils/bagStorage';
+import { loadPersistedBag, savePersistedBag, syncBagWithCatalog } from '../../../utils/bagStorage';
 import {
   copyTextToClipboard,
   formatProductInstagramMessage,
@@ -119,6 +123,7 @@ export function StorefrontApp() {
   const [bag, setBag] = useState<BagItem[]>(() => loadPersistedBag());
   const { isBagOpen, setBagOpen } = useUiStore();
   const [toast, setToast] = useState<StorefrontToastState | null>(null);
+  const [igOrderModal, setIgOrderModal] = useState<InstagramOrderModalState | null>(null);
   const toastHideTimerRef = useRef<number | null>(null);
   const toastClearTimerRef = useRef<number | null>(null);
 
@@ -159,6 +164,9 @@ export function StorefrontApp() {
 
   useEffect(() => {
     seedProductCache(products);
+    if (products.length > 0) {
+      setBag((prev) => syncBagWithCatalog(prev, products));
+    }
   }, [products]);
 
   useEffect(() => {
@@ -469,12 +477,9 @@ export function StorefrontApp() {
     if (!checkoutEnabled) {
       const message = formatProductInstagramMessage(product, size);
       const igUrl = resolveInstagramDmUrl(homepage?.settings);
-      void copyTextToClipboard(message);
-      showToast({
-        title: 'ĐÃ SAO CHÉP THÔNG TIN — ĐANG MỞ INSTAGRAM',
-        subtitle: `${product.name} · SIZE ${size}`,
+      void copyTextToClipboard(message).then((copied) => {
+        setIgOrderModal({ message, igUrl, copied });
       });
-      window.open(igUrl, '_blank', 'noopener,noreferrer');
       return;
     }
     setBag((prev) => addItemToBag(prev, product, size));
@@ -519,12 +524,9 @@ export function StorefrontApp() {
     if (!checkoutEnabled) {
       const message = formatSetInstagramMessage(payload);
       const igUrl = resolveInstagramDmUrl(homepage?.settings);
-      void copyTextToClipboard(message);
-      showToast({
-        title: 'ĐÃ SAO CHÉP THÔNG TIN SET — ĐANG MỞ INSTAGRAM',
-        subtitle: [payload.topProduct?.name, payload.bottomProduct?.name].filter(Boolean).join(' + '),
+      void copyTextToClipboard(message).then((copied) => {
+        setIgOrderModal({ message, igUrl, copied });
       });
-      window.open(igUrl, '_blank', 'noopener,noreferrer');
       return;
     }
     setBag((prev) => addSetSelectionToBag(prev, payload));
@@ -899,6 +901,8 @@ export function StorefrontApp() {
       )}
 
       <StorefrontToast toast={toast} />
+
+      <InstagramOrderModal state={igOrderModal} onClose={() => setIgOrderModal(null)} />
 
       <AuthModal />
     </div>
