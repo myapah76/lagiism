@@ -18,6 +18,7 @@ import {
 import { BagItem } from '../../../types/store';
 import { loadPersistedBag, savePersistedBag } from '../../../utils/bagStorage';
 import { computeDeliveryEstimate } from '../../../utils/deliveryEstimate';
+import { isCheckoutEnabled, resolveInstagramDmUrl } from '../../../utils/instagramOrder';
 import { calculateBagSubtotal, formatVND } from '../../../utils/storeLogic';
 import { AddressAutocomplete, VnLocation } from '../components/AddressAutocomplete';
 
@@ -101,6 +102,8 @@ export function CheckoutPage() {
 
   const isVietnam = countryId === 'VN';
   const activeCountry = countryOptions.find((c) => c.code === countryId);
+  const checkoutEnabled = isCheckoutEnabled(siteSettings);
+  const instagramDmUrl = resolveInstagramDmUrl(siteSettings);
 
   useEffect(() => {
     if (!initialized) {
@@ -485,7 +488,34 @@ export function CheckoutPage() {
       </header>
 
       <main className="w-full px-4 md:px-8 py-8 md:py-12">
-        {displayItems.length === 0 && !confirmedOrder ? (
+        {!checkoutEnabled && !confirmedOrder ? (
+          <div className="border-0 rounded-none bg-[#F8F8F8] p-10 md:p-12 text-center space-y-4 max-w-lg mx-auto">
+            <ShoppingBag size={28} className="mx-auto text-[#6E6D68]" aria-hidden="true" />
+            <h1 className="text-xl font-normal uppercase tracking-[0.04em]">
+              ĐẶT HÀNG QUA INSTAGRAM
+            </h1>
+            <p className="text-xs font-normal text-[#555555] leading-relaxed">
+              Thanh toán trực tuyến trên website hiện đang tạm đóng. Vui lòng nhắn tin trực tiếp qua
+              Instagram LAGIISM để được hỗ trợ đặt hàng nhanh nhất.
+            </p>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+              <a
+                href={instagramDmUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full sm:w-auto inline-block bg-[#111111] text-white rounded-none px-6 py-3 text-xs font-normal uppercase tracking-[0.08em] hover:bg-[#2A2A2A] transition-colors"
+              >
+                NHẮN INSTAGRAM ĐẶT HÀNG
+              </a>
+              <Link
+                to="/shop"
+                className="w-full sm:w-auto inline-block bg-white text-[#111111] rounded-none px-6 py-3 text-xs font-normal uppercase tracking-[0.08em] hover:bg-[#EAE8E1] transition-colors"
+              >
+                QUAY LẠI CỬA HÀNG
+              </Link>
+            </div>
+          </div>
+        ) : displayItems.length === 0 && !confirmedOrder ? (
           <div className="border-0 rounded-none bg-[#F8F8F8] p-12 text-center space-y-4 max-w-lg mx-auto">
             <ShoppingBag size={28} className="mx-auto text-[#6E6D68]" aria-hidden="true" />
             <h1 className="text-xl font-bold uppercase tracking-[-0.02em]">

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Footer } from '../../../components/common/Footer';
 import { Header } from '../../../components/common/Header';
+import { StorefrontToast, StorefrontToastState } from '../../../components/common/StorefrontToast';
 import { AboutView } from '../../about/components/AboutView';
 import { AuthModal } from '../../auth/components/AuthModal';
 import { BagDrawer } from '../../bag/components/BagDrawer';
@@ -35,6 +36,13 @@ import {
   SizeOption,
 } from '../../../types/store';
 import { loadPersistedBag, savePersistedBag } from '../../../utils/bagStorage';
+import {
+  copyTextToClipboard,
+  formatProductInstagramMessage,
+  formatSetInstagramMessage,
+  isCheckoutEnabled,
+  resolveInstagramDmUrl,
+} from '../../../utils/instagramOrder';
 import {
   cacheSingleProduct,
   fetchProductDetail,
@@ -110,6 +118,44 @@ export function StorefrontApp() {
   const [publicCategories, setPublicCategories] = useState<CategoryDto[]>([]);
   const [bag, setBag] = useState<BagItem[]>(() => loadPersistedBag());
   const { isBagOpen, setBagOpen } = useUiStore();
+  const [toast, setToast] = useState<StorefrontToastState | null>(null);
+  const toastHideTimerRef = useRef<number | null>(null);
+  const toastClearTimerRef = useRef<number | null>(null);
+
+  const checkoutEnabled = isCheckoutEnabled(homepage?.settings);
+
+  const showToast = (options: {
+    title: string;
+    subtitle?: string;
+    actionLabel?: string;
+    onAction?: () => void;
+  }) => {
+    if (toastHideTimerRef.current) window.clearTimeout(toastHideTimerRef.current);
+    if (toastClearTimerRef.current) window.clearTimeout(toastClearTimerRef.current);
+
+    const id = Date.now();
+    setToast({ id, ...options, visible: true });
+
+    toastHideTimerRef.current = window.setTimeout(() => {
+      setToast((prev) => (prev && prev.id === id ? { ...prev, visible: false } : prev));
+      toastClearTimerRef.current = window.setTimeout(() => {
+        setToast((prev) => (prev && prev.id === id ? null : prev));
+      }, 320);
+    }, 2600);
+  };
+
+  useEffect(() => {
+    if (!checkoutEnabled && isBagOpen) {
+      setBagOpen(false);
+    }
+  }, [checkoutEnabled, isBagOpen, setBagOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (toastHideTimerRef.current) window.clearTimeout(toastHideTimerRef.current);
+      if (toastClearTimerRef.current) window.clearTimeout(toastClearTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     seedProductCache(products);
@@ -420,12 +466,32 @@ export function StorefrontApp() {
 
   const handleQuickAdd = (product: Product, size: SizeOption) => {
     if (product.outOfStock) return;
+    if (!checkoutEnabled) {
+      const message = formatProductInstagramMessage(product, size);
+      const igUrl = resolveInstagramDmUrl(homepage?.settings);
+      void copyTextToClipboard(message);
+      showToast({
+        title: 'ĐÃ SAO CHÉP THÔNG TIN — ĐANG MỞ INSTAGRAM',
+        subtitle: `${product.name} · SIZE ${size}`,
+      });
+      window.open(igUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
     setBag((prev) => addItemToBag(prev, product, size));
-    setBagOpen(true);
+    showToast({
+      title: 'ĐÃ THÊM VÀO GIỎ HÀNG',
+      subtitle: `${product.name} · SIZE ${size}${product.colorName ? ` · ${product.colorName}` : ''}`,
+      actionLabel: 'XEM GIỎ',
+      onAction: () => setBagOpen(true),
+    });
   };
 
   const handleBuyNow = (product: Product, size: SizeOption) => {
     if (product.outOfStock) return;
+    if (!checkoutEnabled) {
+      handleQuickAdd(product, size);
+      return;
+    }
     const nextBag = addItemToBag(bag, product, size);
     setBag(nextBag);
     savePersistedBag(nextBag);
@@ -435,6 +501,7 @@ export function StorefrontApp() {
   };
 
   const handleProceedToCheckout = () => {
+    if (!checkoutEnabled) return;
     savePersistedBag(bag);
     setBagOpen(false);
     navigate('/checkout');
@@ -449,8 +516,24 @@ export function StorefrontApp() {
     inclusionMode: SetInclusionMode;
     setCode?: string;
   }) => {
+    if (!checkoutEnabled) {
+      const message = formatSetInstagramMessage(payload);
+      const igUrl = resolveInstagramDmUrl(homepage?.settings);
+      void copyTextToClipboard(message);
+      showToast({
+        title: 'ĐÃ SAO CHÉP THÔNG TIN SET — ĐANG MỞ INSTAGRAM',
+        subtitle: [payload.topProduct?.name, payload.bottomProduct?.name].filter(Boolean).join(' + '),
+      });
+      window.open(igUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
     setBag((prev) => addSetSelectionToBag(prev, payload));
-    setBagOpen(true);
+    showToast({
+      title: 'ĐÃ THÊM SET VÀO GIỎ HÀNG',
+      subtitle: [payload.topProduct?.name, payload.bottomProduct?.name].filter(Boolean).join(' + '),
+      actionLabel: 'XEM GIỎ',
+      onAction: () => setBagOpen(true),
+    });
   };
 
   const handleSelectCategoryStrip = (category: ProductCategory) => {
@@ -642,6 +725,7 @@ export function StorefrontApp() {
       <Header
         activeView={activeView}
         bagCount={bagCount}
+        checkoutEnabled={checkoutEnabled}
         searchQuery={searchQuery}
         products={products}
         categories={publicCategories}
@@ -705,6 +789,7 @@ export function StorefrontApp() {
             {showShopTheSet && (
               <ShopTheSet
                 products={products}
+                checkoutEnabled={checkoutEnabled}
                 onAddSetToBag={handleAddSetToBag}
                 onSelectProduct={handleSelectProduct}
               />
@@ -750,6 +835,7 @@ export function StorefrontApp() {
                 sizeGuides={sizeGuides}
                 colorVariants={detailColorVariants}
                 relatedProducts={detailRelated}
+                checkoutEnabled={checkoutEnabled}
                 onBack={() =>
                   window.history.length > 1 ? navigate(-1) : navigate('/shop')
                 }
@@ -797,18 +883,22 @@ export function StorefrontApp() {
         categories={publicCategories}
       />
 
-      <BagDrawer
-        isOpen={isBagOpen}
-        items={bag}
-        settings={homepage?.settings}
-        onClose={() => setBagOpen(false)}
-        onUpdateQty={(key, delta) =>
-          setBag((prev) => updateBagItemQuantity(prev, key, delta))
-        }
-        onRemoveItem={(key) => setBag((prev) => removeBagItem(prev, key))}
-        onClearBag={() => setBag([])}
-        onProceedToCheckout={handleProceedToCheckout}
-      />
+      {checkoutEnabled && (
+        <BagDrawer
+          isOpen={isBagOpen}
+          items={bag}
+          settings={homepage?.settings}
+          onClose={() => setBagOpen(false)}
+          onUpdateQty={(key, delta) =>
+            setBag((prev) => updateBagItemQuantity(prev, key, delta))
+          }
+          onRemoveItem={(key) => setBag((prev) => removeBagItem(prev, key))}
+          onClearBag={() => setBag([])}
+          onProceedToCheckout={handleProceedToCheckout}
+        />
+      )}
+
+      <StorefrontToast toast={toast} />
 
       <AuthModal />
     </div>

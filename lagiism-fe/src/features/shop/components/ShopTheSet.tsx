@@ -19,6 +19,7 @@ import { Turntable3DCanvas } from './Turntable3DCanvas';
 
 interface ShopTheSetProps {
   products?: Product[];
+  checkoutEnabled?: boolean;
   onAddSetToBag: (payload: {
     topProduct?: Product;
     bottomProduct?: Product;
@@ -55,6 +56,7 @@ function productToArtifact(product: Product, index: number): CustomizeArtifact {
 
 export const ShopTheSet: React.FC<ShopTheSetProps> = ({
   products = [],
+  checkoutEnabled = true,
   onAddSetToBag,
   onSelectProduct,
 }) => {
@@ -199,9 +201,11 @@ export const ShopTheSet: React.FC<ShopTheSetProps> = ({
       ? 'SELECT AT LEAST 1 GARMENT'
       : hasOutOfStockSelection
         ? 'OUT OF STOCK — UNAVAILABLE'
-        : isPresetMatch
-          ? 'ADD SET TO BAG'
-          : 'ADD SELECTION TO BAG';
+        : !checkoutEnabled
+          ? 'NHẮN INSTAGRAM ĐẶT SET NÀY'
+          : isPresetMatch
+            ? 'ADD SET TO BAG'
+            : 'ADD SELECTION TO BAG';
 
   return (
     <section
