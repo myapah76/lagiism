@@ -1,9 +1,10 @@
 import axios from 'axios';
-import { Check, ChevronDown, Truck } from 'lucide-react';
+import { Check, ChevronDown, ShoppingBag, Truck } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { adminService } from '../../../../services/admin.service';
 import { cmsService } from '../../../../services/cms.service';
 import { AccountDto, HomepageAggregateDto, OrderDto, ProductDto } from '../../../../types/api';
+import { CHECKOUT_ENABLED_SETTING_KEY, isCheckoutEnabled } from '../../../../utils/instagramOrder';
 import {
   getOrderStatusActionButtonClass,
   getOrderStatusBadgeClass,
@@ -42,6 +43,8 @@ export function AdminOrdersPanel({
 }: AdminOrdersPanelProps) {
   const [togglingFreeShipping, setTogglingFreeShipping] = useState(false);
   const freeShippingEnabled = homepage?.settings?.free_shipping_enabled === 'true';
+  const [togglingCheckout, setTogglingCheckout] = useState(false);
+  const checkoutEnabled = isCheckoutEnabled(homepage?.settings);
 
   const [stdMinDays, setStdMinDays] = useState(
     homepage?.settings?.delivery_standard_min_days || '2'
@@ -154,6 +157,30 @@ export function AdminOrdersPanel({
       setTogglingFreeShipping(false);
     }
   };
+
+  const handleToggleCheckoutEnabled = async () => {
+    setTogglingCheckout(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const next = !checkoutEnabled;
+      await cmsService.updateSettings({ [CHECKOUT_ENABLED_SETTING_KEY]: String(next) });
+      await onRefreshHomepage?.();
+      setNotice(
+        next
+          ? 'WEBSITE CHECKOUT is now ON — customers can add to bag and checkout online.'
+          : 'WEBSITE CHECKOUT is now OFF — cart/checkout hidden; storefront switched to Instagram DM ordering (auto-copy product info).'
+      );
+    } catch (err) {
+      setError(
+        axios.isAxiosError(err)
+          ? err.response?.data?.message || 'Failed to update website checkout mode.'
+          : 'Failed to update website checkout mode.'
+      );
+    } finally {
+      setTogglingCheckout(false);
+    }
+  };
   const [searchQuery, setSearchQuery] = useState('');
   const [sourceFilter, setSourceFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -258,6 +285,26 @@ export function AdminOrdersPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+          <button
+            type="button"
+            disabled={togglingCheckout}
+            onClick={handleToggleCheckoutEnabled}
+            className={`inline-flex items-center gap-1.5 border px-3.5 py-2.5 font-mono text-xs font-bold uppercase cursor-pointer transition-colors disabled:opacity-50 ${
+              checkoutEnabled
+                ? 'bg-black text-white border-black hover:bg-[#222222]'
+                : 'bg-amber-600 text-white border-amber-700 hover:bg-amber-700'
+            }`}
+          >
+            <ShoppingBag size={14} aria-hidden="true" />
+            <span>
+              {togglingCheckout
+                ? 'SAVING...'
+                : checkoutEnabled
+                  ? 'WEBSITE CHECKOUT: ON'
+                  : 'WEBSITE CHECKOUT: OFF (IG DM)'}
+            </span>
+          </button>
+
           <button
             type="button"
             disabled={togglingFreeShipping}

@@ -15,6 +15,7 @@ interface ProductDetailViewProps {
   colorVariants?: Product[];
   relatedProducts: Product[];
   sizeGuides?: SizeGuideChart[];
+  checkoutEnabled?: boolean;
   onBack: () => void;
   onAddToBag: (product: Product, size: SizeOption) => void;
   onBuyNow: (product: Product, size: SizeOption) => void;
@@ -27,6 +28,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   colorVariants = [],
   relatedProducts,
   sizeGuides = [],
+  checkoutEnabled = true,
   onBack,
   onAddToBag,
   onBuyNow,
@@ -338,31 +340,57 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
               )}
             </div>
 
-            {/* Primary CTAs — Borderless White -> Black Hover */}
+            {/* Primary CTAs — Online Bag/Checkout or Instagram DM Mode */}
             <div className="mt-7 space-y-2.5">
-              <button
-                type="button"
-                data-testid="pdp-add-to-bag"
-                disabled={Boolean(product.outOfStock)}
-                onClick={() => {
-                  if (!product.outOfStock) onAddToBag(product, selectedSize);
-                }}
-                className="w-full bg-white text-black border-0 rounded-none py-4 text-xs font-bold uppercase tracking-[0.08em] hover:bg-black hover:text-white disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
-              >
-                {product.outOfStock
-                  ? 'OUT OF STOCK — UNAVAILABLE'
-                  : `ADD TO BAG — ${formatVND(product.priceVnd)}`}
-              </button>
+              {checkoutEnabled ? (
+                <>
+                  <button
+                    type="button"
+                    data-testid="pdp-add-to-bag"
+                    disabled={Boolean(product.outOfStock)}
+                    onClick={() => {
+                      if (!product.outOfStock) onAddToBag(product, selectedSize);
+                    }}
+                    className="w-full bg-white text-black border-0 rounded-none py-4 text-xs font-normal uppercase tracking-[0.08em] hover:bg-black hover:text-white disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  >
+                    {product.outOfStock
+                      ? 'OUT OF STOCK — UNAVAILABLE'
+                      : `ADD TO BAG — ${formatVND(product.priceVnd)}`}
+                  </button>
 
-              {!product.outOfStock && (
-                <button
-                  type="button"
-                  data-testid="pdp-buy-now"
-                  onClick={() => onBuyNow(product, selectedSize)}
-                  className="w-full bg-white text-black border-0 rounded-none py-4 text-xs font-bold uppercase tracking-[0.08em] hover:bg-black hover:text-white transition-colors cursor-pointer"
-                >
-                  BUY NOW — GO TO CHECKOUT
-                </button>
+                  {!product.outOfStock && (
+                    <button
+                      type="button"
+                      data-testid="pdp-buy-now"
+                      onClick={() => onBuyNow(product, selectedSize)}
+                      className="w-full bg-white text-black border-0 rounded-none py-4 text-xs font-normal uppercase tracking-[0.08em] hover:bg-black hover:text-white transition-colors cursor-pointer"
+                    >
+                      BUY NOW — GO TO CHECKOUT
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    data-testid="pdp-order-instagram"
+                    disabled={Boolean(product.outOfStock)}
+                    onClick={() => {
+                      if (!product.outOfStock) onAddToBag(product, selectedSize);
+                    }}
+                    className="w-full bg-[#111111] text-[#F4F3EF] border-0 rounded-none py-4 text-xs font-normal uppercase tracking-[0.08em] hover:bg-[#2A2A2A] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  >
+                    {product.outOfStock
+                      ? 'OUT OF STOCK — UNAVAILABLE'
+                      : `NHẮN INSTAGRAM ĐẶT HÀNG — ${formatVND(product.priceVnd)}`}
+                  </button>
+                  {!product.outOfStock && (
+                    <p className="font-mono text-[10px] font-normal text-[#555555] leading-relaxed">
+                      Thông tin sản phẩm (tên, size {selectedSize}, giá, link) sẽ tự động sao chép
+                      vào bộ nhớ tạm để bạn dán nhanh vào tin nhắn Instagram.
+                    </p>
+                  )}
+                </>
               )}
             </div>
 

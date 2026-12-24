@@ -11,6 +11,7 @@ import { formatVND } from '../../utils/storeLogic';
 interface HeaderProps {
   activeView: ActiveView;
   bagCount: number;
+  checkoutEnabled?: boolean;
   searchQuery: string;
   products?: Product[];
   categories?: CategoryDto[];
@@ -95,6 +96,7 @@ function getMegaMenuLinks(
 export const Header: React.FC<HeaderProps> = ({
   activeView,
   bagCount,
+  checkoutEnabled = true,
   searchQuery,
   products = [],
   categories = [],
@@ -403,18 +405,20 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             )}
 
-            <button
-              type="button"
-              data-testid="header-bag-button"
-              onClick={() => {
-                setProfileMenuOpen(false);
-                closeMegaMenu();
-                onOpenBag();
-              }}
-              className="inline-flex items-center font-mono text-[11px] font-normal tracking-widest uppercase text-[#111111] hover:text-[#9E3E24] whitespace-nowrap cursor-pointer transition-colors"
-            >
-              BAG ({bagCount})
-            </button>
+            {checkoutEnabled && (
+              <button
+                type="button"
+                data-testid="header-bag-button"
+                onClick={() => {
+                  setProfileMenuOpen(false);
+                  closeMegaMenu();
+                  onOpenBag();
+                }}
+                className="inline-flex items-center font-mono text-[11px] font-normal tracking-widest uppercase text-[#111111] hover:text-[#9E3E24] whitespace-nowrap cursor-pointer transition-colors"
+              >
+                BAG ({bagCount})
+              </button>
+            )}
           </div>
         </div>
 
