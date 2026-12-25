@@ -29,6 +29,9 @@ public class OrderItem {
     @Column(nullable = false, length = 16)
     private String size;
 
+    @Column(name = "original_size", length = 16)
+    private String originalSize;
+
     @Column(name = "color_name", length = 80)
     private String colorName;
 

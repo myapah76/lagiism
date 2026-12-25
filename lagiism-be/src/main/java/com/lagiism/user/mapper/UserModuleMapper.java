@@ -75,6 +75,9 @@ public class UserModuleMapper {
                 order.getNote(),
                 order.getShippingCode(),
                 order.getTrackingUrl(),
+                order.isResized(),
+                order.getResizedAt(),
+                order.getResizeNote(),
                 itemDtos,
                 order.getCreatedAt()
         );
@@ -86,6 +89,7 @@ public class UserModuleMapper {
                 item.getProductSlug(),
                 item.getProductName(),
                 item.getSize(),
+                item.getOriginalSize(),
                 item.getColorName(),
                 item.getUnitPriceVnd(),
                 item.getQuantity(),

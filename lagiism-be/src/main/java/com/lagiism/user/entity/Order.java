@@ -121,6 +121,16 @@ public class Order {
     @Column(name = "tracking_url", columnDefinition = "TEXT")
     private String trackingUrl;
 
+    @Column(nullable = false)
+    @Builder.Default
+    private boolean resized = false;
+
+    @Column(name = "resized_at")
+    private Instant resizedAt;
+
+    @Column(name = "resize_note", columnDefinition = "TEXT")
+    private String resizeNote;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     @Builder.Default
     private List<OrderItem> items = new ArrayList<>();

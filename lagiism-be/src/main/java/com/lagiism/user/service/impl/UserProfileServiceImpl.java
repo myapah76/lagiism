@@ -9,6 +9,7 @@ import com.lagiism.catalog.entity.Product;
 import com.lagiism.catalog.repository.ProductRepository;
 import com.lagiism.cms.repository.SiteSettingRepository;
 import com.lagiism.email.service.EmailService;
+import com.lagiism.inventory.service.InventoryService;
 import com.lagiism.location.service.AddressAutocompleteService;
 import com.lagiism.payment.service.PayOsService;
 import com.lagiism.shared.BadRequestException;
@@ -52,6 +53,7 @@ public class UserProfileServiceImpl implements UserProfileService {
     private final AuditLogService auditLogService;
     private final PayOsService payOsService;
     private final EmailService emailService;
+    private final InventoryService inventoryService;
     private final AddressAutocompleteService addressAutocompleteService;
     private final VoucherService voucherService;
 
@@ -293,6 +295,9 @@ public class UserProfileServiceImpl implements UserProfileService {
         Order saved = orderRepository.save(order);
         auditLogService.record(actorEmail, "ORDER_STATUS_UPDATED", "ORDER", saved.getOrderCode(),
                 "Status updated to " + saved.getStatus());
+        if ("CANCELLED".equals(nextStatus) && !"CANCELLED".equalsIgnoreCase(previousStatus)) {
+            restoreInventoryForOrder(saved);
+        }
         if ("CONFIRMED".equals(nextStatus) && !"CONFIRMED".equalsIgnoreCase(previousStatus)) {
             emailService.sendOrderCreatedEmail(saved, buildOrderDetailUrl(saved));
         } else if ("CANCELLED".equals(nextStatus) && !"CANCELLED".equalsIgnoreCase(previousStatus)) {
@@ -422,9 +427,13 @@ public class UserProfileServiceImpl implements UserProfileService {
         if (order.getPayosOrderCode() != null) {
             payOsService.cancelPaymentLink(order.getPayosOrderCode(), "Order cancelled by customer");
         }
+        boolean wasAlreadyCancelled = "CANCELLED".equalsIgnoreCase(order.getStatus());
         order.setStatus("CANCELLED");
         order.setPaymentStatus("CANCELLED");
         Order saved = orderRepository.save(order);
+        if (!wasAlreadyCancelled) {
+            restoreInventoryForOrder(saved);
+        }
         auditLogService.record("customer", "ORDER_CANCELLED", "ORDER", saved.getOrderCode(),
                 "Unpaid order cancelled by customer during checkout");
         return mapper.toOrderDto(saved);
@@ -512,8 +521,77 @@ public class UserProfileServiceImpl implements UserProfileService {
                 + ", paymentStatus=" + order.getPaymentStatus()
                 + ", recipient=" + order.getRecipientName()
                 + ", totalVnd=" + order.getTotalVnd() + ")";
+        if (!"CANCELLED".equalsIgnoreCase(order.getStatus())) {
+            restoreInventoryForOrder(order);
+        }
         orderRepository.delete(order);
         auditLogService.record(actorEmail, "ORDER_DELETED_BY_ADMIN", "ORDER", code, summary);
+    }
+
+    @Transactional
+    public OrderDto resizeOrderByAdmin(Long orderId, ResizeOrderRequest request, String actorEmail) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + orderId));
+        if ("CANCELLED".equalsIgnoreCase(order.getStatus())) {
+            throw new BadRequestException("Cannot resize a cancelled order");
+        }
+
+        java.util.Map<Long, OrderItem> itemById = new java.util.HashMap<>();
+        for (OrderItem item : order.getItems()) {
+            if (item.getId() != null) {
+                itemById.put(item.getId(), item);
+            }
+        }
+
+        List<String> changes = new java.util.ArrayList<>();
+        for (ResizeOrderRequest.ItemResize reqItem : request.items()) {
+            OrderItem item = itemById.get(reqItem.orderItemId());
+            if (item == null) {
+                throw new BadRequestException("Order item not found on order: " + reqItem.orderItemId());
+            }
+            String oldSize = item.getSize() != null ? item.getSize().trim().toUpperCase() : "";
+            String newSize = reqItem.newSize().trim().toUpperCase();
+            if (newSize.isEmpty()) {
+                throw new BadRequestException("New size cannot be empty");
+            }
+            if (!oldSize.equals(newSize)) {
+                if (item.getOriginalSize() == null || item.getOriginalSize().isBlank()) {
+                    item.setOriginalSize(oldSize);
+                }
+                inventoryService.adjustStockBySlugAndSize(item.getProductSlug(), oldSize, item.getQuantity());
+                inventoryService.adjustStockBySlugAndSize(item.getProductSlug(), newSize, -item.getQuantity());
+                item.setSize(newSize);
+                changes.add(item.getProductName() + ": " + oldSize + " -> " + newSize + " (x" + item.getQuantity() + ")");
+            }
+        }
+
+        if (changes.isEmpty()) {
+            throw new BadRequestException("No size changes detected");
+        }
+
+        order.setResized(true);
+        order.setResizedAt(Instant.now());
+        if (request.resizeNote() != null && !request.resizeNote().isBlank()) {
+            order.setResizeNote(request.resizeNote().trim());
+        }
+        Order saved = orderRepository.save(order);
+        auditLogService.record(actorEmail, "ORDER_RESIZED", "ORDER", saved.getOrderCode(),
+                "Resized items: " + String.join("; ", changes));
+        return mapper.toOrderDto(saved);
+    }
+
+    private void deductInventoryForOrder(Order order) {
+        if (order == null || order.getItems() == null) return;
+        for (OrderItem item : order.getItems()) {
+            inventoryService.adjustStockBySlugAndSize(item.getProductSlug(), item.getSize(), -item.getQuantity());
+        }
+    }
+
+    private void restoreInventoryForOrder(Order order) {
+        if (order == null || order.getItems() == null) return;
+        for (OrderItem item : order.getItems()) {
+            inventoryService.adjustStockBySlugAndSize(item.getProductSlug(), item.getSize(), item.getQuantity());
+        }
     }
 
     private Order syncOrderPaymentInternal(Order order, boolean generateIfMissing) {
@@ -723,6 +801,7 @@ public class UserProfileServiceImpl implements UserProfileService {
         }
 
         Order saved = orderRepository.save(order);
+        deductInventoryForOrder(saved);
         if (!isTransferPayment(paymentMethod)) {
             emailService.sendOrderCreatedEmail(saved, buildOrderDetailUrl(saved));
         }

@@ -5,6 +5,7 @@ public record OrderItemDto(
         String productSlug,
         String productName,
         String size,
+        String originalSize,
         String colorName,
         long unitPriceVnd,
         int quantity,
