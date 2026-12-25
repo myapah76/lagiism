@@ -25,4 +25,5 @@ public interface UserProfileService {
     int expireOverduePaymentQrs();
     OrderDto updateOrderTracking(Long orderId, UpdateOrderTrackingRequest request, String actorEmail);
     OrderDto updateOrderCustomerInfo(Long orderId, UpdateOrderCustomerInfoRequest request, String actorEmail);
+    OrderDto resizeOrderByAdmin(Long orderId, ResizeOrderRequest request, String actorEmail);
 }

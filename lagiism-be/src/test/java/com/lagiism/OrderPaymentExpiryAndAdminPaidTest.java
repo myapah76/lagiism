@@ -5,6 +5,7 @@ import com.lagiism.account.service.AuditLogService;
 import com.lagiism.catalog.repository.ProductRepository;
 import com.lagiism.cms.repository.SiteSettingRepository;
 import com.lagiism.email.service.EmailService;
+import com.lagiism.inventory.service.InventoryService;
 import com.lagiism.location.service.AddressAutocompleteService;
 import com.lagiism.payment.config.PayOsProperties;
 import com.lagiism.payment.dto.PayOsPaymentLinkResult;
@@ -43,6 +44,7 @@ class OrderPaymentExpiryAndAdminPaidTest {
     @Mock private AuditLogService auditLogService;
     @Mock private PayOsService payOsService;
     @Mock private EmailService emailService;
+    @Mock private InventoryService inventoryService;
     @Mock private AddressAutocompleteService addressAutocompleteService;
     @Mock private VoucherService voucherService;
 
@@ -59,6 +61,7 @@ class OrderPaymentExpiryAndAdminPaidTest {
                 auditLogService,
                 payOsService,
                 emailService,
+                inventoryService,
                 addressAutocompleteService,
                 voucherService
         );

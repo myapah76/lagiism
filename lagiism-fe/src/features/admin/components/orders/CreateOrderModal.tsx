@@ -17,7 +17,12 @@ import { AddressAutocomplete, VnLocation } from '../../../checkout/components/Ad
 interface DraftOrderItem {
   productId: number;
   size: string;
-  quantity: number;
+  quantityInput: string;
+}
+
+function parseDraftQty(raw: string): number {
+  const n = Number.parseInt(raw.trim(), 10);
+  return Number.isNaN(n) || n < 0 ? 0 : n;
 }
 
 interface CreateOrderModalProps {
@@ -191,7 +196,8 @@ export function CreateOrderModal({
   const draftTotal = useMemo(() => {
     return draftItems.reduce((sum, item) => {
       const prod = products.find((p) => p.id === item.productId);
-      return sum + (prod ? prod.priceVnd * item.quantity : 0);
+      const qty = parseDraftQty(item.quantityInput);
+      return sum + (prod ? prod.priceVnd * qty : 0);
     }, 0);
   }, [draftItems, products]);
 
@@ -224,7 +230,7 @@ export function CreateOrderModal({
   };
 
   const handleAddProductToDraft = (product: ProductDto) => {
-    setDraftItems((prev) => [...prev, { productId: product.id, size: '', quantity: 1 }]);
+    setDraftItems((prev) => [...prev, { productId: product.id, size: '', quantityInput: '0' }]);
     if (appliedVoucher) {
       setAppliedVoucher(null);
       setVoucherMessage(null);
@@ -241,6 +247,10 @@ export function CreateOrderModal({
       setVoucherMessage({ type: 'err', text: 'Add at least one product before applying a voucher.' });
       return;
     }
+    if (draftItems.some((item) => parseDraftQty(item.quantityInput) < 1)) {
+      setVoucherMessage({ type: 'err', text: 'Enter quantity (at least 1) for every item first.' });
+      return;
+    }
     setVoucherInput(trimmed);
     setCheckingVoucher(true);
     setVoucherMessage(null);
@@ -252,7 +262,7 @@ export function CreateOrderModal({
           return {
             productSlug: p.slug,
             unitPriceVnd: p.priceVnd,
-            quantity: di.quantity,
+            quantity: parseDraftQty(di.quantityInput),
           };
         })
         .filter((x): x is NonNullable<typeof x> => x !== null);
@@ -306,6 +316,11 @@ export function CreateOrderModal({
       return;
     }
 
+    if (draftItems.some((item) => parseDraftQty(item.quantityInput) < 1)) {
+      setError('Please enter a valid quantity (at least 1) for every item.');
+      return;
+    }
+
     if (isVietnam && !selectedLocation && !savedUserCity.trim()) {
       setError('Vui lòng chọn Tỉnh/Thành phố & Phường/Xã.');
       return;
@@ -330,7 +345,7 @@ export function CreateOrderModal({
           size: di.size,
           colorName: p.colorName,
           unitPriceVnd: p.priceVnd,
-          quantity: di.quantity,
+          quantity: parseDraftQty(di.quantityInput),
           imageUrl: p.imageUrl,
         };
       })
@@ -659,7 +674,7 @@ export function CreateOrderModal({
           <div className="border border-black p-3 space-y-3 bg-[#FAFAFA]">
             <div className="flex items-center justify-between">
               <span className="font-mono text-[11px] font-bold uppercase">
-                ORDER ITEMS ({draftItems.reduce((sum, i) => sum + i.quantity, 0)})
+                ORDER ITEMS ({draftItems.reduce((sum, i) => sum + parseDraftQty(i.quantityInput), 0)})
               </span>
             </div>
 
@@ -726,6 +741,8 @@ export function CreateOrderModal({
                 {draftItems.map((item, idx) => {
                   const prod = products.find((p) => p.id === item.productId);
                   const missingSize = !item.size;
+                  const parsedQty = parseDraftQty(item.quantityInput);
+                  const invalidQty = parsedQty < 1;
                   return (
                     <div
                       key={`${item.productId}-${idx}`}
@@ -736,7 +753,7 @@ export function CreateOrderModal({
                           {prod?.name || `Product #${item.productId}`}
                         </div>
                         <div className="font-mono text-[10px] text-[#555555]">
-                          {prod ? formatVND(prod.priceVnd * item.quantity) : ''}
+                          {prod ? formatVND(prod.priceVnd * parsedQty) : ''}
                         </div>
                       </div>
                       <select
@@ -767,15 +784,22 @@ export function CreateOrderModal({
                         ))}
                       </select>
                       <input
-                        type="number"
-                        min={1}
-                        value={item.quantity}
+                        type="text"
+                        inputMode="numeric"
+                        value={item.quantityInput}
+                        placeholder="QTY *"
+                        onFocus={(e) => {
+                          if (e.target.value === '0') {
+                            e.target.select();
+                          }
+                        }}
                         onChange={(e) => {
+                          const digitsOnly = e.target.value.replace(/[^0-9]/g, '');
+                          const cleaned =
+                            digitsOnly.length > 1 ? digitsOnly.replace(/^0+/, '') || '0' : digitsOnly;
                           setDraftItems((prev) =>
                             prev.map((row, i) =>
-                              i === idx
-                                ? { ...row, quantity: Math.max(1, Number(e.target.value)) }
-                                : row
+                              i === idx ? { ...row, quantityInput: cleaned } : row
                             )
                           );
                           if (appliedVoucher) {
@@ -784,7 +808,11 @@ export function CreateOrderModal({
                           }
                         }}
                         aria-label="Item quantity"
-                        className="col-span-2 border border-black bg-white px-1.5 py-1 font-mono text-xs"
+                        className={`col-span-2 border px-1.5 py-1 font-mono text-xs font-bold text-center ${
+                          invalidQty
+                            ? 'border-red-700 bg-red-50 text-red-700 placeholder:text-red-500'
+                            : 'border-black bg-white text-black'
+                        }`}
                       />
                       <button
                         type="button"

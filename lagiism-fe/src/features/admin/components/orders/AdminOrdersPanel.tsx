@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { Check, ChevronDown, ShoppingBag, Truck } from 'lucide-react';
+import { Boxes, Check, ChevronDown, ShoppingBag, Truck } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { adminService } from '../../../../services/admin.service';
 import { cmsService } from '../../../../services/cms.service';
@@ -14,6 +14,7 @@ import { getPlatformColorTheme } from '../../../../utils/platformColors';
 import { formatVND } from '../../../../utils/storeLogic';
 import { AdminBulkActionBar, BulkActionItem } from '../common/AdminBulkActionBar';
 import { AdminPagination } from '../common/AdminPagination';
+import { AdminInventoryModal } from './AdminInventoryModal';
 import { AdminOrderDetailModal, NEXT_STATUS_RULE } from './AdminOrderDetailModal';
 import { CreateOrderModal } from './CreateOrderModal';
 
@@ -193,6 +194,7 @@ export function AdminOrdersPanel({
   const [openDropdown, setOpenDropdown] = useState<'status' | 'channel' | null>(null);
   const filterBarRef = useRef<HTMLDivElement | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showInventoryModal, setShowInventoryModal] = useState(false);
   const [modalPreselectedUser, setModalPreselectedUser] = useState<AccountDto | null>(null);
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
   const [selectedOrderIds, setSelectedOrderIds] = useState<number[]>([]);
@@ -444,6 +446,15 @@ export function AdminOrdersPanel({
                   ? 'FREE SHIPPING: ON (0₫)'
                   : 'FREE SHIPPING: OFF'}
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowInventoryModal(true)}
+            className="inline-flex items-center gap-1.5 border border-black bg-white text-black px-3.5 py-2.5 font-mono text-xs font-bold uppercase hover:bg-black hover:text-white cursor-pointer transition-colors"
+          >
+            <Boxes size={14} aria-hidden="true" />
+            <span>INVENTORY</span>
           </button>
 
           <button
@@ -805,7 +816,14 @@ export function AdminOrdersPanel({
                       />
                     </td>
                     <td className="border border-black p-2.5 font-mono font-bold whitespace-nowrap">
-                      <div className="underline-offset-2 hover:underline">{o.orderCode}</div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="underline-offset-2 hover:underline">{o.orderCode}</span>
+                        {o.resized && (
+                          <span className="border border-amber-700 bg-amber-100 text-amber-900 px-1 py-0.5 text-[9px] font-bold uppercase">
+                            RESIZED
+                          </span>
+                        )}
+                      </div>
                       <div className="text-[10px] font-normal text-[#555555]">
                         {new Date(o.createdAt).toLocaleDateString('vi-VN')}
                       </div>
@@ -883,6 +901,7 @@ export function AdminOrdersPanel({
 
       <AdminOrderDetailModal
         order={orders.find((o) => o.id === selectedOrderId) || null}
+        products={products}
         onClose={() => setSelectedOrderId(null)}
         onUpdated={(_updated, msg) => {
           setNotice(msg);
@@ -893,6 +912,11 @@ export function AdminOrdersPanel({
           setNotice(`Order ${orderCode} permanently deleted.`);
           onRefresh();
         }}
+      />
+
+      <AdminInventoryModal
+        isOpen={showInventoryModal}
+        onClose={() => setShowInventoryModal(false)}
       />
 
       <CreateOrderModal

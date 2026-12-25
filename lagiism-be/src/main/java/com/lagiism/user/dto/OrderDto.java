@@ -37,6 +37,9 @@ public record OrderDto(
         String note,
         String shippingCode,
         String trackingUrl,
+        boolean resized,
+        Instant resizedAt,
+        String resizeNote,
         List<OrderItemDto> items,
         Instant createdAt
 ) {}

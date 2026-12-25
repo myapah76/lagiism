@@ -161,6 +161,12 @@ public class EmailServiceImpl implements EmailService {
         if (order == null) {
             return;
         }
+        // Admin paid-order alert emails are ONLY sent for customer Website orders (never manual Instagram/Admin orders)
+        if (!"WEBSITE".equalsIgnoreCase(order.getOrderSource())) {
+            log.debug("Skipping admin paid-order alert for non-WEBSITE order {} (source={})",
+                    order.getOrderCode(), order.getOrderSource());
+            return;
+        }
         String rawTargets = siteSettingRepository.findBySettingKey("order_paid_notify_email")
                 .map(s -> s.getSettingValue() != null ? s.getSettingValue().trim() : "")
                 .filter(s -> !s.isBlank())
@@ -183,7 +189,15 @@ public class EmailServiceImpl implements EmailService {
         JavaMailSenderImpl mailSender = buildMailSender(config);
         String customLogoUrl = resolvePublicLogoUrl();
         Context ctx = buildOrderEmailContext(order, orderDetailUrl, customLogoUrl);
-        String htmlBody = templateEngine.process("email/order-created", ctx);
+        String baseUrl = frontendUrl != null ? frontendUrl.replaceAll("/+$", "") : "http://localhost:5173";
+        ctx.setVariable("adminOrdersUrl", baseUrl + "/admin/orders");
+        ctx.setVariable("orderSource", order.getOrderSource() != null ? order.getOrderSource() : "WEBSITE");
+        ctx.setVariable("paymentStatus", order.getPaymentStatus() != null ? order.getPaymentStatus() : "PAID");
+        ctx.setVariable("recipientName", order.getRecipientName() != null ? order.getRecipientName().trim() : "Khách hàng");
+        ctx.setVariable("customerEmail", resolveOrderEmail(order));
+        ctx.setVariable("orderNote", order.getNote());
+        ctx.setVariable("hasDiscount", order.getDiscountVnd() > 0);
+        String htmlBody = templateEngine.process("email/admin-order-paid-alert", ctx);
 
         try {
             MimeMessage message = mailSender.createMimeMessage();
@@ -193,13 +207,13 @@ public class EmailServiceImpl implements EmailService {
             String recipientLabel = order.getRecipientName() != null && !order.getRecipientName().isBlank()
                     ? " — " + order.getRecipientName().trim()
                     : "";
-            helper.setSubject("[LAGIISM] Đơn hàng mới đã thanh toán #" + order.getOrderCode() + recipientLabel);
+            helper.setSubject("[LAGIISM ADMIN] Đơn Website mới đã thanh toán #" + order.getOrderCode() + recipientLabel);
             helper.setText(htmlBody, true);
             attachInlineLogoIfNeeded(helper, customLogoUrl);
             mailSender.send(message);
-            log.info("Sent admin paid-order notification to {} for order {}", String.join(", ", recipients), order.getOrderCode());
+            log.info("Sent admin paid-order alert to {} for WEBSITE order {}", String.join(", ", recipients), order.getOrderCode());
         } catch (Exception e) {
-            log.error("Failed to send admin paid-order notification to {} for order {}: {}",
+            log.error("Failed to send admin paid-order alert to {} for order {}: {}",
                     String.join(", ", recipients), order.getOrderCode(), e.getMessage());
         }
     }

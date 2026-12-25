@@ -9,6 +9,8 @@ import {
   CloudinaryUploadResult,
   OrderDto,
   OrderPlatformDto,
+  ProductInventoryDto,
+  ResizeOrderRequest,
   SmtpConfigDto,
 } from '../types/api';
 
@@ -88,6 +90,20 @@ export const adminService = {
 
   deleteOrder(orderId: number): Promise<void> {
     return apiDelete(`${API_ENDPOINTS.ADMIN.ORDERS}/${orderId}`);
+  },
+
+  resizeOrder(orderId: number, payload: ResizeOrderRequest): Promise<OrderDto> {
+    return apiPut<OrderDto>(`${API_ENDPOINTS.ADMIN.ORDERS}/${orderId}/resize`, payload);
+  },
+
+  listInventory(): Promise<ProductInventoryDto[]> {
+    return apiGet<ProductInventoryDto[]>(API_ENDPOINTS.ADMIN.INVENTORY);
+  },
+
+  updateInventory(
+    items: Array<{ productId: number; size: string; stockQuantity: number }>
+  ): Promise<ProductInventoryDto[]> {
+    return apiPut<ProductInventoryDto[]>(API_ENDPOINTS.ADMIN.INVENTORY, { items });
   },
 
   listPlatforms(): Promise<OrderPlatformDto[]> {

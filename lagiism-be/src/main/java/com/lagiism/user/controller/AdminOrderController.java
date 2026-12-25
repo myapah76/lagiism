@@ -4,6 +4,7 @@ import com.lagiism.shared.ApiResponse;
 import com.lagiism.user.dto.AdminCreateOrderRequest;
 import com.lagiism.user.dto.MarkOrderPaidRequest;
 import com.lagiism.user.dto.OrderDto;
+import com.lagiism.user.dto.ResizeOrderRequest;
 import com.lagiism.user.dto.UpdateOrderCustomerInfoRequest;
 import com.lagiism.user.dto.UpdateOrderStatusRequest;
 import com.lagiism.user.dto.UpdateOrderTrackingRequest;
@@ -60,6 +61,14 @@ public class AdminOrderController {
                                                     Authentication authentication) {
         return ApiResponse.ok("Order customer information updated",
                 userProfileService.updateOrderCustomerInfo(id, request, authentication.getName()));
+    }
+
+    @PutMapping("/{id}/resize")
+    public ApiResponse<OrderDto> resizeOrder(@PathVariable Long id,
+                                             @Valid @RequestBody ResizeOrderRequest request,
+                                             Authentication authentication) {
+        return ApiResponse.ok("Order resized",
+                userProfileService.resizeOrderByAdmin(id, request, authentication.getName()));
     }
 
     @PostMapping("/{id}/payment/sync")

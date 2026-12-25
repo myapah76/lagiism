@@ -26,7 +26,8 @@ lagiism/
 │       │   ├── cloudinary/       # Dynamic AES-256-GCM Cloudinary config & safe image upload
 │       │   ├── cms/              # Public homepage aggregate & Admin CMS
 │       │   ├── database/         # Admin DB status, pg_dump export, preview & restore
-│       │   ├── email/            # Dynamic AES-256-GCM SMTP config & bilingual order/OTP emails
+│       │   ├── email/            # Dynamic AES-256-GCM SMTP config & bilingual order/admin-alert/OTP emails
+│       │   ├── inventory/        # Per-size product inventory tracking & auto-sync with orders/resizes
 │       │   ├── location/         # Vietnam & global address autocomplete, verified_addresses cache & geocoder
 │       │   ├── payment/          # PayOS bank-transfer QR creation, status sync & HMAC webhook
 │       │   ├── platform/         # Order sales channel / platform CRUD
@@ -76,8 +77,10 @@ lagiism/
 - **Orders, Platforms & Vouchers (`/admin/orders`, `/admin/orders/platforms`, `/admin/vouchers`):**
   - Paginated & searchable orders list (`10 / 20 / 50` per page) with custom colored status & platform channel filter dropdowns, color-coded status badges, one-click colored next-status buttons (`PENDING → CONFIRMED → SHIPPING → DELIVERED`), multi-select checkboxes with an intersection-rule **Bulk Action Bar** (`AdminBulkActionBar`) across Orders, Catalog (Products / Categories / Collections), Vouchers, Platforms, and Users (replacing per-row `Actions` columns with click-row editing), a 1-click **FREE SHIPPING (`0₫`)** toggle, a 1-click **WEBSITE CHECKOUT (`ON` / `OFF (IG DM)`)** toggle (`checkout_enabled` in `site_settings`), and configurable **Delivery Time & Pre-Order Extra Days** settings synced to checkout and order emails.
   - **Voucher Manager (`/admin/vouchers`):** Full CRUD for fixed/percentage and combo-category vouchers (seeded with public `COMBO100K` for ≥1 `TOP` + ≥1 `BOTTOM`), public checkout suggestion toggle, usage limits, and active status, paired with a dedicated public `/vouchers` full-details page linked from Checkout and Footer.
-  - Order Detail modal with editable customer & shipping info (with optional linked user-profile sync toggle and confirmation warning), shipping code & tracking URL editor, status progression rules, and cancel confirmation.
-  - Manual order creation for registered users (auto-syncing missing profile defaults) or social/guest orders (defaulting to `BANK` payment).
+  - Order Detail modal with editable customer & shipping info (with optional linked user-profile sync toggle and confirmation warning), **Order Resize** with **Hold-to-Confirm** (marks orders as `RESIZED`, preserves original size, and swaps per-size inventory automatically), shipping code & tracking URL editor, status progression rules, and cancel confirmation.
+  - **Inventory Management (`INVENTORY` modal in Admin Orders):** Per-product, per-size stock editor (`product_size_inventory`) displaying on-hand stock alongside active ordered and delivered counts; stock is automatically deducted on order creation, swapped on order resize, and restored on cancellation/deletion.
+  - Manual order creation for registered users (auto-syncing missing profile defaults) or social/guest orders (defaulting to `BANK` payment), with red-marked validation for both required Size and Quantity (`0` default until valid number entered).
+  - Dedicated **Admin Paid-Order Alert** email template (`email/admin-order-paid-alert.html`) sent exclusively for paid `WEBSITE` orders (manual `INSTAGRAM`/admin orders never trigger admin alerts, while still sending customer confirmation emails when a customer email is present).
   - Full CRUD for sales channels/platforms (`WEBSITE` and `INSTAGRAM` seeded as locked defaults) with brand logo color themes and order counts.
 - **Catalog (`/admin/catalog/products`, `/admin/catalog/categories`, `/admin/catalog/collections`):** Paginated product CRUD with drag-and-drop Front, Back, and Extra Detail Gallery multi-image uploaders (auto-compressed client-side for large images), prominent **Storefront Visibility (`ACTIVE` / `INACTIVE`)** and **Stock Status (`IN STOCK` / `OUT OF STOCK`)** toggles with confirmation warning popups, colorway switcher + `+ ADD COLOR`, inline HEX color picker, live dot-formatted VND pricing, category management, and **Collections** management with `NEW ARRIVALS` / `ARCHIVE` status toggles and direct product assignment.
 - **CMS (`/admin/cms`, `/admin/cms/about`, `/admin/cms/footer`, `/admin/cms/policies`, `/admin/cms/size-guides`, `/admin/cms/shop-the-set`):**
@@ -152,7 +155,7 @@ All REST endpoints return the unified `ApiResponse<T>` envelope (`{ success, mes
 | **Public** | `GET /api/public/health`, `GET /api/public/homepage`, `GET /api/public/catalog/products`, `GET /api/public/catalog/categories`, `GET /api/public/catalog/drops`, `GET /api/public/catalog/new-arrivals`, `GET /api/v1/locations/autocomplete`, `POST /api/public/orders`, `GET /api/public/orders/{orderCode}?token=...`, `POST /api/public/orders/{orderCode}/cancel?token=...`, `POST /api/public/payments/payos/webhook`, `POST /api/public/payments/payos/{orderCode}/sync`, `POST /api/public/payments/payos/{orderCode}/recreate` |
 | **User** | `GET/PUT /api/user/profile`, `GET/POST /api/user/orders` |
 | **Admin** | `/api/admin/cms/*`, `/api/admin/catalog/products`, `/api/admin/catalog/categories`, `/api/admin/accounts`, `/api/admin/orders` (+ `/{id}/status`, `/{id}/tracking`, `/{id}/customer-info`, `/{id}/payment/sync`), `/api/admin/platforms`, `/api/admin/audit-logs`, `/api/admin/smtp`, `/api/admin/cloudinary`, `/api/admin/media/upload`, `/api/admin/database/*` |
-| **Admin** | `/api/admin/cms/*`, `/api/admin/catalog/products`, `/api/admin/catalog/categories`, `/api/admin/catalog/drops` (+ `/{id}/new-arrival`), `/api/admin/accounts`, `/api/admin/orders` (+ `DELETE /{id}` [ADMIN-only], `/{id}/status`, `/{id}/tracking`, `/{id}/customer-info`, `/{id}/payment/sync`, `/{id}/payment/mark-paid` [ADMIN-only, requires proof image]), `/api/admin/vouchers`, `/api/admin/platforms`, `/api/admin/audit-logs`, `/api/admin/smtp`, `/api/admin/cloudinary`, `/api/admin/media/upload`, `/api/admin/database/*` |
+| **Admin** | `/api/admin/cms/*`, `/api/admin/catalog/products`, `/api/admin/catalog/categories`, `/api/admin/catalog/drops` (+ `/{id}/new-arrival`), `/api/admin/accounts`, `/api/admin/orders` (+ `DELETE /{id}` [ADMIN-only], `/{id}/status`, `/{id}/tracking`, `/{id}/customer-info`, `/{id}/resize`, `/{id}/payment/sync`, `/{id}/payment/mark-paid` [ADMIN-only, requires proof image]), `/api/admin/inventory`, `/api/admin/vouchers`, `/api/admin/platforms`, `/api/admin/audit-logs`, `/api/admin/smtp`, `/api/admin/cloudinary`, `/api/admin/media/upload`, `/api/admin/database/*` |
 
 ---
 
@@ -181,6 +184,7 @@ Migrations live in `lagiism-be/src/main/resources/db/migration/` (`V1` through `
 - `V23`: Vouchers (`vouchers` + `COMBO100K` seed), product pre-order flags, and order delivery/voucher fields
 - `V24`: Order manual payment proof image fields (`payment_proof_image_url`, `payment_proof_public_id`) on `orders`
 - `V25`: Multi-image manual payment proof storage (`payment_proof_image_urls`) on `orders`
+- `V26`: Per-size inventory table (`product_size_inventory`) & order resize metadata (`resized`, `resized_at`, `resize_note`, `order_items.original_size`)
 
 ---
 
