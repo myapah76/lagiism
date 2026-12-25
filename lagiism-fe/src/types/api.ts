@@ -30,6 +30,7 @@ export interface OrderItemDto {
   productSlug: string;
   productName: string;
   size: string;
+  originalSize?: string | null;
   colorName?: string;
   unitPriceVnd: number;
   quantity: number;
@@ -70,8 +71,42 @@ export interface OrderDto {
   note?: string;
   shippingCode?: string | null;
   trackingUrl?: string | null;
+  resized?: boolean;
+  resizedAt?: string | null;
+  resizeNote?: string | null;
   items: OrderItemDto[];
   createdAt: string;
+}
+
+export interface ResizeOrderRequest {
+  items: Array<{
+    orderItemId: number;
+    newSize: string;
+  }>;
+  resizeNote?: string;
+}
+
+export interface SizeInventoryDto {
+  size: string;
+  stockQuantity: number;
+  activeOrderedQuantity: number;
+  deliveredQuantity: number;
+}
+
+export interface ProductInventoryDto {
+  productId: number;
+  slug: string;
+  sku: string;
+  name: string;
+  categoryCode: string;
+  colorName: string;
+  imageUrl?: string;
+  active: boolean;
+  outOfStock: boolean;
+  totalStock: number;
+  totalActiveOrdered: number;
+  totalDelivered: number;
+  sizes: SizeInventoryDto[];
 }
 
 export interface CreateOrderRequest {

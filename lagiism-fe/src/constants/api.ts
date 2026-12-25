@@ -54,6 +54,7 @@ export const API_ENDPOINTS = {
     DROPS: '/admin/catalog/drops',
     ACCOUNTS: '/admin/accounts',
     ORDERS: '/admin/orders',
+    INVENTORY: '/admin/inventory',
     VOUCHERS: '/admin/vouchers',
     PLATFORMS: '/admin/platforms',
     AUDIT_LOGS: '/admin/audit-logs',

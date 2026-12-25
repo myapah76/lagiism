@@ -1,10 +1,10 @@
 import axios from 'axios';
-import { AlertTriangle, CheckCircle2, ExternalLink, ImagePlus, Pencil, Trash2, Truck, X } from 'lucide-react';
-import { DragEvent, FormEvent, useEffect, useState } from 'react';
+import { AlertTriangle, CheckCircle2, ExternalLink, ImagePlus, Pencil, Ruler, Trash2, Truck, X } from 'lucide-react';
+import { DragEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { PaymentQrCard } from '../../../payment/components/PaymentQrCard';
 import { adminService } from '../../../../services/admin.service';
 import { useAuthStore } from '../../../../stores/auth.store';
-import { OrderDto } from '../../../../types/api';
+import { OrderDto, ProductDto } from '../../../../types/api';
 import { getOrderStatusBadgeClass } from '../../../../utils/orderStatus';
 import { getPlatformColorTheme } from '../../../../utils/platformColors';
 import { formatVND } from '../../../../utils/storeLogic';
@@ -19,6 +19,7 @@ const NON_CANCEL_STATUSES = ['PENDING', 'CONFIRMED', 'SHIPPING', 'DELIVERED'] as
 
 interface AdminOrderDetailModalProps {
   order: OrderDto | null;
+  products?: ProductDto[];
   onClose: () => void;
   onUpdated: (updated: OrderDto, message: string) => void;
   onDeleted?: (orderId: number, orderCode: string) => void;
@@ -26,6 +27,7 @@ interface AdminOrderDetailModalProps {
 
 export function AdminOrderDetailModal({
   order,
+  products = [],
   onClose,
   onUpdated,
   onDeleted,
@@ -58,6 +60,13 @@ export function AdminOrderDetailModal({
   const [deleteConfirmInput, setDeleteConfirmInput] = useState('');
   const [deletingOrder, setDeletingOrder] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [resizingMode, setResizingMode] = useState(false);
+  const [resizeDraftSizes, setResizeDraftSizes] = useState<Record<number, string>>({});
+  const [resizeNote, setResizeNote] = useState('');
+  const [savingResize, setSavingResize] = useState(false);
+  const [holdProgress, setHoldProgress] = useState(0);
+  const holdTimerRef = useRef<number | null>(null);
+  const holdStartRef = useRef<number>(0);
   const [localError, setLocalError] = useState<string | null>(null);
   const [localNotice, setLocalNotice] = useState<string | null>(null);
 
@@ -80,6 +89,10 @@ export function AdminOrderDetailModal({
     setPendingConfirmDelete(false);
     setDeleteConfirmInput('');
     setDeleteError(null);
+    setResizingMode(false);
+    setResizeDraftSizes({});
+    setResizeNote(order.resizeNote || '');
+    setHoldProgress(0);
     setLocalError(null);
     setLocalNotice(null);
   }, [
@@ -710,29 +723,229 @@ export function AdminOrderDetailModal({
             </div>
           )}
 
-        {/* Order Items */}
+        {/* Order Items + Resize with Hold-to-Confirm */}
         <div className="border border-black">
-          <div className="bg-[#F4F4F4] px-4 py-2 border-b border-black font-mono text-[10px] font-bold uppercase tracking-[0.08em]">
-            ITEMS ({order.items.length})
-          </div>
-          <div className="divide-y divide-[#E0E0E0]">
-            {order.items.map((item) => (
-              <div
-                key={item.id}
-                className="px-4 py-3 flex items-center justify-between gap-3 text-xs"
-              >
-                <div className="min-w-0">
-                  <span className="font-bold uppercase">{item.productName}</span>
-                  <span className="ml-2 font-mono text-[11px] text-[#555555]">
-                    SIZE {item.size} × {item.quantity}
-                  </span>
-                </div>
-                <span className="font-mono font-bold shrink-0">
-                  {formatVND(item.unitPriceVnd * item.quantity)}
+          <div className="bg-[#F4F4F4] px-4 py-2 border-b border-black flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.08em]">
+              <span>ITEMS ({order.items.length})</span>
+              {order.resized && (
+                <span className="border border-amber-700 bg-amber-100 text-amber-900 px-1.5 py-0.5 text-[9px] font-bold">
+                  RESIZED
                 </span>
-              </div>
-            ))}
+              )}
+            </div>
+            {currentStatus !== 'CANCELLED' && (
+              <button
+                type="button"
+                disabled={savingResize}
+                onClick={() => {
+                  if (resizingMode) {
+                    setResizingMode(false);
+                    setHoldProgress(0);
+                  } else {
+                    const initial: Record<number, string> = {};
+                    order.items.forEach((it) => {
+                      initial[it.id] = it.size;
+                    });
+                    setResizeDraftSizes(initial);
+                    setResizeNote(order.resizeNote || '');
+                    setResizingMode(true);
+                  }
+                }}
+                className={`inline-flex items-center gap-1 border px-2.5 py-1 font-mono text-[10px] font-bold uppercase cursor-pointer transition-colors ${
+                  resizingMode
+                    ? 'border-black bg-black text-white'
+                    : 'border-black bg-white text-black hover:bg-black hover:text-white'
+                }`}
+              >
+                <Ruler size={11} aria-hidden="true" />
+                <span>{resizingMode ? 'CANCEL RESIZE' : 'RESIZE ORDER'}</span>
+              </button>
+            )}
           </div>
+
+          {order.resized && order.resizeNote && !resizingMode && (
+            <div className="px-4 py-2 bg-amber-50 border-b border-amber-200 font-mono text-[10px] text-amber-900">
+              RESIZE NOTE: {order.resizeNote}
+            </div>
+          )}
+
+          <div className="divide-y divide-[#E0E0E0]">
+            {order.items.map((item) => {
+              const matchedProduct = products.find(
+                (p) => p.slug.toLowerCase() === item.productSlug.toLowerCase()
+              );
+              const sizeChoices = Array.from(
+                new Set([
+                  item.size,
+                  ...(matchedProduct?.sizes && matchedProduct.sizes.length > 0
+                    ? matchedProduct.sizes
+                    : ['1', '2', '3', '4', 'S', 'M', 'L', 'XL']),
+                ])
+              );
+              const draftSize = resizeDraftSizes[item.id] ?? item.size;
+              const isItemChanged = resizingMode && draftSize !== item.size;
+
+              return (
+                <div
+                  key={item.id}
+                  className={`px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs ${
+                    isItemChanged ? 'bg-[#FFFBEB]' : ''
+                  }`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <span className="font-bold uppercase">{item.productName}</span>
+                    <span className="ml-2 font-mono text-[11px] text-[#555555]">
+                      SIZE {item.size} × {item.quantity}
+                    </span>
+                    {item.originalSize && item.originalSize !== item.size && (
+                      <span className="ml-2 font-mono text-[10px] text-amber-800 uppercase">
+                        (WAS {item.originalSize})
+                      </span>
+                    )}
+                  </div>
+
+                  {resizingMode ? (
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-mono text-[10px] uppercase text-[#555555]">NEW SIZE:</span>
+                      <select
+                        value={draftSize}
+                        onChange={(e) =>
+                          setResizeDraftSizes((prev) => ({
+                            ...prev,
+                            [item.id]: e.target.value,
+                          }))
+                        }
+                        aria-label={`New size for ${item.productName}`}
+                        className={`border px-2 py-1 font-mono text-xs font-bold uppercase cursor-pointer ${
+                          isItemChanged
+                            ? 'border-amber-700 bg-amber-50 text-amber-900'
+                            : 'border-black bg-white text-black'
+                        }`}
+                      >
+                        {sizeChoices.map((sz) => (
+                          <option key={sz} value={sz}>
+                            {sz}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : (
+                    <span className="font-mono font-bold shrink-0">
+                      {formatVND(item.unitPriceVnd * item.quantity)}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {resizingMode && (() => {
+            const changedItems = order.items
+              .filter((it) => (resizeDraftSizes[it.id] ?? it.size) !== it.size)
+              .map((it) => ({
+                orderItemId: it.id,
+                newSize: resizeDraftSizes[it.id] ?? it.size,
+              }));
+            const hasChanges = changedItems.length > 0;
+
+            const stopHold = () => {
+              if (holdTimerRef.current) {
+                window.clearInterval(holdTimerRef.current);
+                holdTimerRef.current = null;
+              }
+              setHoldProgress(0);
+            };
+
+            const executeResize = async () => {
+              stopHold();
+              if (!hasChanges || savingResize) return;
+              setSavingResize(true);
+              setLocalError(null);
+              setLocalNotice(null);
+              try {
+                const updated = await adminService.resizeOrder(order.id, {
+                  items: changedItems,
+                  resizeNote: resizeNote.trim() || undefined,
+                });
+                setResizingMode(false);
+                setLocalNotice(
+                  `Order ${updated.orderCode} marked as RESIZED & inventory adjusted.`
+                );
+                onUpdated(updated, `Order ${updated.orderCode} resized & inventory updated.`);
+              } catch (err) {
+                setLocalError(
+                  axios.isAxiosError(err)
+                    ? err.response?.data?.message || 'Failed to resize order.'
+                    : 'Failed to resize order.'
+                );
+              } finally {
+                setSavingResize(false);
+              }
+            };
+
+            const startHold = () => {
+              if (!hasChanges || savingResize) return;
+              stopHold();
+              holdStartRef.current = Date.now();
+              const HOLD_MS = 1200;
+              holdTimerRef.current = window.setInterval(() => {
+                const elapsed = Date.now() - holdStartRef.current;
+                const pct = Math.min(100, Math.round((elapsed / HOLD_MS) * 100));
+                setHoldProgress(pct);
+                if (elapsed >= HOLD_MS) {
+                  void executeResize();
+                }
+              }, 30);
+            };
+
+            return (
+              <div className="px-4 py-3 border-t border-black bg-[#FAF9F6] space-y-2.5">
+                <div>
+                  <label className="block font-mono text-[10px] font-bold uppercase text-[#555555] mb-1">
+                    RESIZE NOTE (OPTIONAL)
+                  </label>
+                  <input
+                    type="text"
+                    value={resizeNote}
+                    onChange={(e) => setResizeNote(e.target.value)}
+                    placeholder="e.g. Khách đổi size 1 -> 2..."
+                    className="w-full border border-black bg-white px-2.5 py-1.5 text-xs text-black"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] uppercase text-[#555555]">
+                    {hasChanges
+                      ? `${changedItems.length} ITEM(S) CHANGED · INVENTORY WILL AUTO-SWAP`
+                      : 'SELECT A DIFFERENT SIZE ABOVE TO ENABLE RESIZE'}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={!hasChanges || savingResize}
+                    onPointerDown={startHold}
+                    onPointerUp={stopHold}
+                    onPointerLeave={stopHold}
+                    onPointerCancel={stopHold}
+                    className="relative overflow-hidden border-2 border-black bg-white text-black px-5 py-2.5 font-mono text-[11px] font-bold uppercase select-none cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-y-0 left-0 bg-amber-400 transition-[width] duration-75"
+                      style={{ width: `${holdProgress}%` }}
+                    />
+                    <span className="relative z-10">
+                      {savingResize
+                        ? 'RESIZING...'
+                        : holdProgress > 0
+                          ? `HOLDING... ${holdProgress}%`
+                          : 'HOLD TO CONFIRM RESIZE'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+
           <div className="px-4 py-3 border-t border-black bg-[#FAFAFA] flex items-center justify-between font-mono text-xs font-bold">
             <span>TOTAL</span>
             <span>{formatVND(order.totalVnd)}</span>
@@ -803,9 +1016,6 @@ export function AdminOrderDetailModal({
             <p className="font-mono text-[11px] font-bold uppercase">
               UPDATE STATUS
             </p>
-            <span className="font-mono text-[10px] text-[#555555] uppercase">
-              FLOW: PENDING → CONFIRMED → SHIPPING → DELIVERED
-            </span>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
